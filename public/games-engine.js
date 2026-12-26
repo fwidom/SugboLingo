@@ -349,6 +349,353 @@
   }
 
   // =========================================================================
+  // BESPOKE ARCADE SVG LOGOS (10 UNIQUE VIBRANT GAME EMBLEMS)
+  // =========================================================================
+  function renderGameLogoSvg(gameId) {
+    const gloss = `<path d="M12,18 Q40,6 68,18 L68,28 Q40,18 12,28 Z" fill="rgba(255,255,255,0.22)"/>`;
+    const rim = `<rect x="2" y="2" width="76" height="76" rx="20" fill="none" stroke="rgba(255,255,255,0.34)" stroke-width="2"/>`;
+
+    switch (gameId) {
+      case "falling_words":
+        return `
+          <svg viewBox="0 0 80 80" class="w-full h-full block" aria-hidden="true">
+            <defs>
+              <linearGradient id="gl_fw_bg" x1="0" y1="0" x2="1" y2="1">
+                <stop offset="0%" stop-color="#34d399"/>
+                <stop offset="52%" stop-color="#059669"/>
+                <stop offset="100%" stop-color="#065f46"/>
+              </linearGradient>
+              <linearGradient id="gl_fw_bar" x1="0" y1="0" x2="1" y2="0">
+                <stop offset="0%" stop-color="#fde047"/>
+                <stop offset="100%" stop-color="#f59e0b"/>
+              </linearGradient>
+            </defs>
+            <rect width="80" height="80" rx="22" fill="url(#gl_fw_bg)"/>
+            ${gloss}
+            <!-- Kinetic meteor rain trails -->
+            <line x1="22" y1="10" x2="22" y2="26" stroke="#a7f3d0" stroke-width="2.6" stroke-linecap="round" opacity="0.7"/>
+            <line x1="42" y1="7" x2="42" y2="22" stroke="#fef08a" stroke-width="3" stroke-linecap="round" opacity="0.85"/>
+            <line x1="60" y1="13" x2="60" y2="29" stroke="#a7f3d0" stroke-width="2.4" stroke-linecap="round" opacity="0.7"/>
+            <!-- Falling letter tiles -->
+            <g transform="translate(13,22) rotate(-8)">
+              <rect width="18" height="18" rx="5" fill="#ffffff" stroke="#065f46" stroke-width="1.5"/>
+              <text x="9" y="13.5" text-anchor="middle" fill="#047857" font-size="12" font-weight="900" font-family="Plus Jakarta Sans,sans-serif">B</text>
+            </g>
+            <g transform="translate(32,17) rotate(6)">
+              <rect width="20" height="20" rx="5.5" fill="#fef08a" stroke="#b45309" stroke-width="1.5"/>
+              <text x="10" y="14.5" text-anchor="middle" fill="#92400e" font-size="13" font-weight="900" font-family="Plus Jakarta Sans,sans-serif">A</text>
+            </g>
+            <g transform="translate(50,31) rotate(-5)">
+              <rect width="18" height="18" rx="5" fill="#ffffff" stroke="#065f46" stroke-width="1.5"/>
+              <text x="9" y="13.5" text-anchor="middle" fill="#047857" font-size="12" font-weight="900" font-family="Plus Jakarta Sans,sans-serif">G</text>
+            </g>
+            <!-- Glowing arcade catcher paddle -->
+            <rect x="13" y="59" width="54" height="9" rx="4.5" fill="url(#gl_fw_bar)" stroke="#ffffff" stroke-width="1.6"/>
+            <path d="M22,63.5 H58" stroke="#ffffff" stroke-width="1.8" stroke-linecap="round" opacity="0.65"/>
+            ${rim}
+          </svg>
+        `;
+
+      case "crossword":
+        return `
+          <svg viewBox="0 0 80 80" class="w-full h-full block" aria-hidden="true">
+            <defs>
+              <linearGradient id="gl_cw_bg" x1="0" y1="0" x2="1" y2="1">
+                <stop offset="0%" stop-color="#38bdf8"/>
+                <stop offset="55%" stop-color="#0284c7"/>
+                <stop offset="100%" stop-color="#1e3a8a"/>
+              </linearGradient>
+            </defs>
+            <rect width="80" height="80" rx="22" fill="url(#gl_cw_bg)"/>
+            ${gloss}
+            <!-- Interlocking 3D crossword tiles -->
+            <g font-family="Plus Jakarta Sans,sans-serif" font-weight="900" font-size="12.5" text-anchor="middle">
+              <!-- Top vertical tile -->
+              <rect x="31" y="13" width="18" height="18" rx="4.5" fill="#ffffff" stroke="#0369a1" stroke-width="1.4"/>
+              <text x="40" y="26.5" fill="#0c4a6e">B</text>
+              <!-- Left horizontal tile -->
+              <rect x="12" y="32" width="18" height="18" rx="4.5" fill="#ffffff" stroke="#0369a1" stroke-width="1.4"/>
+              <text x="21" y="45.5" fill="#0c4a6e">S</text>
+              <!-- Glowing gold center intersection tile -->
+              <rect x="31" y="32" width="18" height="18" rx="4.5" fill="#fde047" stroke="#ca8a04" stroke-width="1.6"/>
+              <text x="40" y="45.5" fill="#78350f">U</text>
+              <!-- Right horizontal tile -->
+              <rect x="50" y="32" width="18" height="18" rx="4.5" fill="#ffffff" stroke="#0369a1" stroke-width="1.4"/>
+              <text x="59" y="45.5" fill="#0c4a6e">G</text>
+              <!-- Bottom vertical tile -->
+              <rect x="31" y="51" width="18" height="18" rx="4.5" fill="#e0f2fe" stroke="#0369a1" stroke-width="1.4"/>
+              <text x="40" y="64.5" fill="#0c4a6e">O</text>
+            </g>
+            <!-- Tiny sparkle -->
+            <path d="M61,16 L62.8,20.2 L67,22 L62.8,23.8 L61,28 L59.2,23.8 L55,22 L59.2,20.2 Z" fill="#fef08a"/>
+            ${rim}
+          </svg>
+        `;
+
+      case "word_search":
+        return `
+          <svg viewBox="0 0 80 80" class="w-full h-full block" aria-hidden="true">
+            <defs>
+              <linearGradient id="gl_ws_bg" x1="0" y1="0" x2="1" y2="1">
+                <stop offset="0%" stop-color="#a78bfa"/>
+                <stop offset="52%" stop-color="#7c3aed"/>
+                <stop offset="100%" stop-color="#4c1d95"/>
+              </linearGradient>
+            </defs>
+            <rect width="80" height="80" rx="22" fill="url(#gl_ws_bg)"/>
+            ${gloss}
+            <!-- Crisp letter matrix card -->
+            <rect x="13" y="14" width="46" height="46" rx="10" fill="rgba(255,255,255,0.95)"/>
+            <!-- Diagonal neon highlight capsule -->
+            <line x1="22" y1="23" x2="49" y2="50" stroke="#a3e635" stroke-width="11" stroke-linecap="round" opacity="0.65"/>
+            <g fill="#4c1d95" font-family="Plus Jakarta Sans,sans-serif" font-weight="900" font-size="10.5" text-anchor="middle">
+              <text x="23" y="27">K</text><text x="36" y="27" opacity="0.45">M</text><text x="49" y="27" opacity="0.45">T</text>
+              <text x="23" y="40" opacity="0.45">N</text><text x="36" y="40">A</text><text x="49" y="40" opacity="0.45">L</text>
+              <text x="23" y="53" opacity="0.45">P</text><text x="36" y="53" opacity="0.45">S</text><text x="49" y="53">O</text>
+            </g>
+            <!-- Glossy magnifying glass -->
+            <g transform="translate(52,50)">
+              <line x1="8" y1="8" x2="17" y2="17" stroke="#fde047" stroke-width="6.5" stroke-linecap="round"/>
+              <line x1="8" y1="8" x2="17" y2="17" stroke="#92400e" stroke-width="2" stroke-linecap="round"/>
+              <circle r="13" fill="rgba(224,231,255,0.32)" stroke="#fde047" stroke-width="4.2"/>
+              <path d="M-6,-5 A8,8 0 0 1 3,-7" fill="none" stroke="#ffffff" stroke-width="2.2" stroke-linecap="round"/>
+            </g>
+            ${rim}
+          </svg>
+        `;
+
+      case "memory_flip":
+        return `
+          <svg viewBox="0 0 80 80" class="w-full h-full block" aria-hidden="true">
+            <defs>
+              <linearGradient id="gl_mf_bg" x1="0" y1="0" x2="1" y2="1">
+                <stop offset="0%" stop-color="#fbbf24"/>
+                <stop offset="52%" stop-color="#f59e0b"/>
+                <stop offset="100%" stop-color="#b45309"/>
+              </linearGradient>
+            </defs>
+            <rect width="80" height="80" rx="22" fill="url(#gl_mf_bg)"/>
+            ${gloss}
+            <!-- Back card (deep navy with star emblem) -->
+            <g transform="translate(15,17) rotate(-11)">
+              <rect width="31" height="42" rx="7" fill="#1e293b" stroke="#fef3c7" stroke-width="2.2"/>
+              <rect x="4" y="4" width="23" height="34" rx="4" fill="none" stroke="rgba(251,191,36,0.45)" stroke-width="1.3" stroke-dasharray="3 2.5"/>
+              <polygon points="15.5,12 18,17.5 24,18.2 19.5,22.2 20.8,28 15.5,25 10.2,28 11.5,22.2 7,18.2 13,17.5" fill="#fde047"/>
+            </g>
+            <!-- Front flipped card (bright white with emerald match check) -->
+            <g transform="translate(36,21) rotate(9)">
+              <rect width="31" height="42" rx="7" fill="#ffffff" stroke="#92400e" stroke-width="1.8"/>
+              <circle cx="15.5" cy="18" r="9.5" fill="#d1fae5"/>
+              <path d="M11,18.5 L14.2,21.8 L20.5,14.8" fill="none" stroke="#059669" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+              <rect x="8" y="31.5" width="15" height="3.2" rx="1.6" fill="#cbd5e1"/>
+            </g>
+            <!-- Sparkle stars -->
+            <path d="M64,13 L65.5,16.5 L69,18 L65.5,19.5 L64,23 L62.5,19.5 L59,18 L62.5,16.5 Z" fill="#ffffff"/>
+            ${rim}
+          </svg>
+        `;
+
+      case "scramble":
+        return `
+          <svg viewBox="0 0 80 80" class="w-full h-full block" aria-hidden="true">
+            <defs>
+              <linearGradient id="gl_sc_bg" x1="0" y1="0" x2="1" y2="1">
+                <stop offset="0%" stop-color="#2dd4bf"/>
+                <stop offset="52%" stop-color="#0d9488"/>
+                <stop offset="100%" stop-color="#115e59"/>
+              </linearGradient>
+            </defs>
+            <rect width="80" height="80" rx="22" fill="url(#gl_sc_bg)"/>
+            ${gloss}
+            <!-- Swirling golden shuffle arcs -->
+            <path d="M22,22 A24,24 0 0 1 60,25" fill="none" stroke="#fde047" stroke-width="3.2" stroke-linecap="round"/>
+            <polygon points="62,28 53,26 60,19" fill="#fde047"/>
+            <path d="M58,58 A24,24 0 0 1 20,55" fill="none" stroke="#99f6e4" stroke-width="3.2" stroke-linecap="round"/>
+            <polygon points="18,52 27,54 20,61" fill="#99f6e4"/>
+            <!-- Tumbling 3D letter tiles -->
+            <g transform="translate(14,29) rotate(-13)">
+              <rect width="20" height="20" rx="5.5" fill="#ffffff" stroke="#0f766e" stroke-width="1.6"/>
+              <text x="10" y="14.5" text-anchor="middle" fill="#0f766e" font-size="13" font-weight="900" font-family="Plus Jakarta Sans,sans-serif">K</text>
+            </g>
+            <g transform="translate(31,24) rotate(7)">
+              <rect width="21" height="21" rx="5.5" fill="#fef08a" stroke="#b45309" stroke-width="1.6"/>
+              <text x="10.5" y="15.2" text-anchor="middle" fill="#92400e" font-size="13.5" font-weight="900" font-family="Plus Jakarta Sans,sans-serif">A</text>
+            </g>
+            <g transform="translate(46,35) rotate(-9)">
+              <rect width="20" height="20" rx="5.5" fill="#ffffff" stroke="#0f766e" stroke-width="1.6"/>
+              <text x="10" y="14.5" text-anchor="middle" fill="#0f766e" font-size="13" font-weight="900" font-family="Plus Jakarta Sans,sans-serif">L</text>
+            </g>
+            ${rim}
+          </svg>
+        `;
+
+      case "speed_blitz":
+        return `
+          <svg viewBox="0 0 80 80" class="w-full h-full block" aria-hidden="true">
+            <defs>
+              <linearGradient id="gl_sb_bg" x1="0" y1="0" x2="1" y2="1">
+                <stop offset="0%" stop-color="#fb923c"/>
+                <stop offset="50%" stop-color="#ea580c"/>
+                <stop offset="100%" stop-color="#9a3412"/>
+              </linearGradient>
+              <linearGradient id="gl_sb_bolt" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0%" stop-color="#fef9c3"/>
+                <stop offset="100%" stop-color="#facc15"/>
+              </linearGradient>
+            </defs>
+            <rect width="80" height="80" rx="22" fill="url(#gl_sb_bg)"/>
+            ${gloss}
+            <!-- Racing stopwatch shell -->
+            <rect x="34" y="10" width="12" height="5" rx="2.5" fill="#fed7aa"/>
+            <circle cx="40" cy="43" r="24" fill="rgba(15,23,42,0.34)" stroke="#ffedd5" stroke-width="3.2"/>
+            <circle cx="40" cy="43" r="18.5" fill="none" stroke="rgba(254,215,170,0.45)" stroke-width="2" stroke-dasharray="3 4.2"/>
+            <!-- Massive electrifying lightning bolt -->
+            <polygon points="44,17 25,45 38,45 33,67 56,37 43,37" fill="url(#gl_sb_bolt)" stroke="#7c2d12" stroke-width="2" stroke-linejoin="round"/>
+            <!-- Energy sparks -->
+            <circle cx="17" cy="26" r="2.4" fill="#fef08a"/>
+            <circle cx="64" cy="54" r="2.6" fill="#fef08a"/>
+            ${rim}
+          </svg>
+        `;
+
+      case "true_false":
+        return `
+          <svg viewBox="0 0 80 80" class="w-full h-full block" aria-hidden="true">
+            <defs>
+              <clipPath id="gl_tf_clip">
+                <rect width="80" height="80" rx="22"/>
+              </clipPath>
+              <linearGradient id="gl_tf_yes" x1="0" y1="0" x2="1" y2="1">
+                <stop offset="0%" stop-color="#4ade80"/>
+                <stop offset="100%" stop-color="#15803d"/>
+              </linearGradient>
+              <linearGradient id="gl_tf_no" x1="0" y1="0" x2="1" y2="1">
+                <stop offset="0%" stop-color="#fb7185"/>
+                <stop offset="100%" stop-color="#be123c"/>
+              </linearGradient>
+            </defs>
+            <g clip-path="url(#gl_tf_clip)">
+              <!-- Split Emerald / Crimson duotone -->
+              <polygon points="0,0 80,0 0,80" fill="url(#gl_tf_yes)"/>
+              <polygon points="80,0 80,80 0,80" fill="url(#gl_tf_no)"/>
+              <!-- Gleaming diagonal slash divider -->
+              <line x1="76" y1="4" x2="4" y2="76" stroke="#ffffff" stroke-width="4.5" opacity="0.92"/>
+              ${gloss}
+              <!-- Bold Checkmark -->
+              <path d="M14,27 L22,35 L36,19" fill="none" stroke="#ffffff" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/>
+              <!-- Bold X -->
+              <path d="M47,47 L63,63 M63,47 L47,63" fill="none" stroke="#ffffff" stroke-width="5.8" stroke-linecap="round"/>
+            </g>
+            ${rim}
+          </svg>
+        `;
+
+      case "hangman":
+        return `
+          <svg viewBox="0 0 80 80" class="w-full h-full block" aria-hidden="true">
+            <defs>
+              <linearGradient id="gl_hm_bg" x1="0" y1="0" x2="1" y2="1">
+                <stop offset="0%" stop-color="#6366f1"/>
+                <stop offset="55%" stop-color="#4338ca"/>
+                <stop offset="100%" stop-color="#1e1b4b"/>
+              </linearGradient>
+              <radialGradient id="gl_hm_glow" cx="50%" cy="44%" r="44%">
+                <stop offset="0%" stop-color="#fef08a" stop-opacity="0.72"/>
+                <stop offset="100%" stop-color="#fef08a" stop-opacity="0"/>
+              </radialGradient>
+            </defs>
+            <rect width="80" height="80" rx="22" fill="url(#gl_hm_bg)"/>
+            ${gloss}
+            <circle cx="40" cy="36" r="30" fill="url(#gl_hm_glow)"/>
+            <!-- Filipino Parol lantern ring & flowing tassels -->
+            <circle cx="40" cy="36" r="22" fill="none" stroke="#fde047" stroke-width="2.4" opacity="0.9"/>
+            <path d="M31,55 L26,71 L33,67 Z" fill="#f43f5e"/>
+            <path d="M49,55 L54,71 L47,67 Z" fill="#38bdf8"/>
+            <path d="M40,56 L40,72" stroke="#fde047" stroke-width="3" stroke-linecap="round"/>
+            <!-- Radiant 5-point Parol star -->
+            <polygon points="40,12 46.2,27.2 62.5,28.5 50,39.2 53.8,55 40,46.2 26.2,55 30,39.2 17.5,28.5 33.8,27.2"
+                     fill="#facc15" stroke="#ffffff" stroke-width="1.8" stroke-linejoin="round"/>
+            <polygon points="40,22 43.2,30.5 52,31.2 45.2,36.8 47.4,45.5 40,40.6 32.6,45.5 34.8,36.8 28,31.2 36.8,30.5"
+                     fill="#fef9c3"/>
+            <!-- Twinkling sky dots -->
+            <circle cx="15" cy="18" r="2" fill="#e0e7ff"/>
+            <circle cx="65" cy="17" r="1.8" fill="#fef08a"/>
+            ${rim}
+          </svg>
+        `;
+
+      case "sentence_builder":
+        return `
+          <svg viewBox="0 0 80 80" class="w-full h-full block" aria-hidden="true">
+            <defs>
+              <linearGradient id="gl_snb_bg" x1="0" y1="0" x2="1" y2="1">
+                <stop offset="0%" stop-color="#22d3ee"/>
+                <stop offset="55%" stop-color="#0284c7"/>
+                <stop offset="100%" stop-color="#0c4a6e"/>
+              </linearGradient>
+            </defs>
+            <rect width="80" height="80" rx="22" fill="url(#gl_snb_bg)"/>
+            ${gloss}
+            <!-- Colorful interlocking word-block sentence bricks -->
+            <rect x="11" y="19" width="26" height="15" rx="6" fill="#fef08a" stroke="#ca8a04" stroke-width="1.4"/>
+            <rect x="17" y="25" width="14" height="3.2" rx="1.6" fill="#92400e"/>
+
+            <rect x="41" y="19" width="28" height="15" rx="6" fill="#ffffff" stroke="#0369a1" stroke-width="1.4"/>
+            <rect x="47" y="25" width="16" height="3.2" rx="1.6" fill="#0284c7"/>
+
+            <rect x="11" y="39" width="36" height="15" rx="6" fill="#ffffff" stroke="#0369a1" stroke-width="1.4"/>
+            <rect x="17" y="45" width="24" height="3.2" rx="1.6" fill="#0369a1"/>
+
+            <rect x="51" y="39" width="18" height="15" rx="6" fill="#86efac" stroke="#15803d" stroke-width="1.4"/>
+            <path d="M56.5,46.8 L59,49.4 L64.5,43.8" fill="none" stroke="#14532d" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>
+
+            <!-- Speech tail / flow bar -->
+            <rect x="19" y="59" width="42" height="7" rx="3.5" fill="rgba(255,255,255,0.34)"/>
+            <rect x="19" y="59" width="28" height="7" rx="3.5" fill="#fde047"/>
+            ${rim}
+          </svg>
+        `;
+
+      case "type_rush":
+      default:
+        return `
+          <svg viewBox="0 0 80 80" class="w-full h-full block" aria-hidden="true">
+            <defs>
+              <linearGradient id="gl_tr_bg" x1="0" y1="0" x2="1" y2="1">
+                <stop offset="0%" stop-color="#a3e635"/>
+                <stop offset="52%" stop-color="#65a30d"/>
+                <stop offset="100%" stop-color="#365314"/>
+              </linearGradient>
+            </defs>
+            <rect width="80" height="80" rx="22" fill="url(#gl_tr_bg)"/>
+            ${gloss}
+            <!-- Kinetic speed lines -->
+            <line x1="12" y1="18" x2="36" y2="18" stroke="#ecfccb" stroke-width="3" stroke-linecap="round" opacity="0.8"/>
+            <line x1="22" y1="25" x2="54" y2="25" stroke="#fef08a" stroke-width="2.6" stroke-linecap="round" opacity="0.85"/>
+            <!-- 3D mechanical keycaps -->
+            <g font-family="Plus Jakarta Sans,sans-serif" font-weight="900" text-anchor="middle">
+              <!-- Key S -->
+              <rect x="11" y="32" width="21" height="21" rx="6" fill="#3f6212"/>
+              <rect x="11" y="29" width="21" height="20" rx="6" fill="#ffffff" stroke="#365314" stroke-width="1.3"/>
+              <text x="21.5" y="43.2" fill="#365314" font-size="12.5">S</text>
+              <!-- Key G -->
+              <rect x="35" y="32" width="21" height="21" rx="6" fill="#3f6212"/>
+              <rect x="35" y="29" width="21" height="20" rx="6" fill="#fef08a" stroke="#a16207" stroke-width="1.3"/>
+              <text x="45.5" y="43.2" fill="#713f12" font-size="12.5">G</text>
+              <!-- Space / Enter bar -->
+              <rect x="18" y="56" width="49" height="12" rx="5" fill="#1a2e05"/>
+              <rect x="18" y="53.5" width="49" height="11.5" rx="5" fill="#ecfccb" stroke="#365314" stroke-width="1.3"/>
+              <path d="M46,59.5 H36 M39,56.8 L36,59.5 L39,62.2" fill="none" stroke="#365314" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+            </g>
+            <!-- Turbo spark -->
+            <polygon points="65,14 60,25 65,25 62,34 71,22 66,22" fill="#fde047" stroke="#365314" stroke-width="1" stroke-linejoin="round"/>
+            ${rim}
+          </svg>
+        `;
+    }
+  }
+
+  // =========================================================================
   // HUB VIEW RENDERER
   // =========================================================================
   function renderHub() {
@@ -366,76 +713,42 @@
     stageEl.classList.add("hidden");
     stageEl.innerHTML = "";
 
-    const poolInfo = getStudiedPool();
-    const poolSummaryEl = document.getElementById("gamesPoolSummary");
-    const poolNoticeEl = document.getElementById("gamesPoolNotice");
-
-    if (poolSummaryEl) {
-      if (!poolInfo.usedStarterFallback) {
-        poolSummaryEl.textContent = `Drawing random words exclusively from your ${poolInfo.studiedCount} studied words.`;
-      } else if (poolInfo.studiedCount > 0) {
-        poolSummaryEl.textContent = `Using your ${poolInfo.studiedCount} studied words plus Lesson 1–2 starter words until you study 8+ words.`;
-      } else {
-        poolSummaryEl.textContent = `Previewing with Lesson 1–2 starter words — complete lessons to fill the arcade with your own studied vocabulary.`;
-      }
-    }
-
-    if (poolNoticeEl) {
-      poolNoticeEl.classList.toggle("hidden", !poolInfo.usedStarterFallback);
-    }
-
-    document.querySelectorAll("#gamesLangFilter button").forEach((btn) => {
-      const active = btn.dataset.lang === langPref;
-      btn.className = active
-        ? "px-3 py-1.5 rounded-xl bg-emerald-600 text-white text-xs font-extrabold transition whitespace-nowrap"
-        : "px-3 py-1.5 rounded-xl text-slate-600 hover:text-slate-900 text-xs font-bold transition whitespace-nowrap games-lang-idle";
-    });
-
     const accentMap = {
-      emerald: { bg: "bg-emerald-50", text: "text-emerald-600", border: "hover:border-emerald-400" },
-      sky: { bg: "bg-sky-50", text: "text-sky-600", border: "hover:border-sky-400" },
-      violet: { bg: "bg-violet-50", text: "text-violet-600", border: "hover:border-violet-400" },
-      amber: { bg: "bg-amber-50", text: "text-amber-600", border: "hover:border-amber-400" },
-      teal: { bg: "bg-teal-50", text: "text-teal-600", border: "hover:border-teal-400" },
-      orange: { bg: "bg-orange-50", text: "text-orange-600", border: "hover:border-orange-400" },
-      rose: { bg: "bg-rose-50", text: "text-rose-600", border: "hover:border-rose-400" },
-      indigo: { bg: "bg-indigo-50", text: "text-indigo-600", border: "hover:border-indigo-400" },
-      cyan: { bg: "bg-cyan-50", text: "text-cyan-600", border: "hover:border-cyan-400" },
-      lime: { bg: "bg-lime-50", text: "text-lime-700", border: "hover:border-lime-400" },
+      emerald: { color: "#10b981", glow: "rgba(16, 185, 129, 0.36)", text: "text-emerald-600" },
+      sky: { color: "#0284c7", glow: "rgba(2, 132, 199, 0.36)", text: "text-sky-600" },
+      violet: { color: "#7c3aed", glow: "rgba(124, 58, 237, 0.36)", text: "text-violet-600" },
+      amber: { color: "#f59e0b", glow: "rgba(245, 158, 11, 0.38)", text: "text-amber-600" },
+      teal: { color: "#0d9488", glow: "rgba(13, 148, 136, 0.36)", text: "text-teal-600" },
+      orange: { color: "#ea580c", glow: "rgba(234, 88, 12, 0.38)", text: "text-orange-600" },
+      rose: { color: "#e11d48", glow: "rgba(225, 29, 72, 0.36)", text: "text-rose-600" },
+      indigo: { color: "#4f46e5", glow: "rgba(79, 70, 229, 0.38)", text: "text-indigo-500" },
+      cyan: { color: "#0891b2", glow: "rgba(8, 145, 178, 0.36)", text: "text-cyan-600" },
+      lime: { color: "#65a30d", glow: "rgba(101, 163, 13, 0.36)", text: "text-lime-600" },
     };
 
     const gridEl = document.getElementById("gamesCatalogGrid");
     if (gridEl) {
-      gridEl.innerHTML = GAME_CATALOG.map((g, idx) => {
+      gridEl.innerHTML = GAME_CATALOG.map((g) => {
         const a = accentMap[g.accent] || accentMap.emerald;
         const best = gameScores.bests[g.id];
         return `
-          <button type="button" data-game-id="${g.id}" class="game-card surface-card text-left bg-white rounded-2xl border-2 border-slate-200 ${a.border} p-4 sm:p-5 transition flex flex-col justify-between gap-3 group min-w-0">
-            <div class="space-y-2.5 min-w-0">
-              <div class="flex items-start justify-between gap-3">
-                <div class="w-11 h-11 rounded-2xl ${a.bg} ${a.text} flex items-center justify-center shrink-0 group-hover:scale-105 transition-transform game-icon-box">
-                  <i data-lucide="${g.icon}" class="w-5 h-5"></i>
-                </div>
-                <div class="text-right text-[11px] font-bold word-sub tabular-nums">
-                  <div>${esc(g.tag)}</div>
-                  <div class="${best ? "text-amber-600 font-extrabold" : "opacity-60"} mt-0.5">${best ? `Best: ${best}` : "New"}</div>
-                </div>
-              </div>
-              <div>
-                <h3 class="word-headword text-base font-extrabold tracking-tight">${idx + 1}. ${esc(g.title)}</h3>
-                <p class="word-sub text-xs leading-relaxed mt-1">${esc(g.desc)}</p>
-              </div>
+          <button type="button" data-game-id="${g.id}" class="game-tile group min-w-0" style="--tile-accent: ${a.color}; --tile-glow: ${a.glow};">
+            ${
+              best
+                ? `<span class="absolute top-2.5 right-2.5 px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-amber-500/15 text-amber-600 tabular-nums">&starf; ${best}</span>`
+                : ""
+            }
+            <div class="game-tile-logo shrink-0">
+              ${renderGameLogoSvg(g.id)}
             </div>
-            <div class="flex items-center justify-between pt-2 border-t border-slate-100 game-card-foot text-xs font-extrabold ${a.text}">
-              <span>Play Mini-Game</span>
-              <span class="group-hover:translate-x-0.5 transition-transform">&rarr;</span>
+            <div class="min-w-0 w-full space-y-0.5">
+              <div class="word-headword game-tile-title font-extrabold tracking-tight leading-snug">${esc(g.title)}</div>
+              <div class="text-[10px] font-extrabold uppercase tracking-wider ${a.text} opacity-90">${esc(g.tag)}</div>
             </div>
           </button>
         `;
       }).join("");
     }
-
-    if (window.lucide) lucide.createIcons();
   }
 
   // =========================================================================
@@ -2745,17 +3058,6 @@
         if (!card) return;
         fx().click();
         launchGame(card.dataset.gameId);
-      });
-    }
-    const langBar = document.getElementById("gamesLangFilter");
-    if (langBar && !langBar.dataset.bound) {
-      langBar.dataset.bound = "1";
-      langBar.addEventListener("click", (e) => {
-        const btn = e.target.closest("button[data-lang]");
-        if (!btn) return;
-        langPref = btn.dataset.lang;
-        fx().click();
-        renderHub();
       });
     }
   }

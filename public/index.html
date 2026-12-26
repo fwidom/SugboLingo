@@ -727,6 +727,62 @@
     .game-card:active {
       transform: translateY(1px);
     }
+    .game-tile {
+      container-type: inline-size;
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      background-color: #ffffff;
+      border: 2px solid #e2e8f0;
+      border-bottom-width: 4px;
+      border-radius: 1.5rem;
+      padding: 1.1rem 0.75rem 1rem;
+      gap: 0.7rem;
+      box-shadow: 0 6px 18px -12px rgba(15, 23, 42, 0.22);
+      transition: transform 0.16s cubic-bezier(0.22, 1, 0.36, 1), border-color 0.16s ease, box-shadow 0.16s ease;
+    }
+    .game-tile:hover {
+      transform: translateY(-3px);
+      border-color: var(--tile-accent, #58cc02);
+      box-shadow: 0 14px 26px -12px var(--tile-glow, rgba(88, 204, 2, 0.38));
+    }
+    .game-tile:active {
+      transform: translateY(2px);
+      border-bottom-width: 2px;
+    }
+    .game-tile:focus-visible {
+      outline: 3px solid var(--tile-accent, #58cc02);
+      outline-offset: 2px;
+    }
+    .game-tile-logo {
+      width: 4.5rem;
+      height: 4.5rem;
+      border-radius: 1.25rem;
+      filter: drop-shadow(0 8px 12px var(--tile-glow, rgba(15, 23, 42, 0.18)));
+      transition: transform 0.2s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    .game-tile:hover .game-tile-logo {
+      transform: scale(1.07) rotate(-2deg);
+    }
+    .game-tile-title {
+      font-size: 0.92rem;
+      line-height: 1.2;
+    }
+    @container (min-width: 175px) {
+      .game-tile {
+        padding: 1.25rem 0.9rem 1.1rem;
+      }
+      .game-tile-logo {
+        width: 5.1rem;
+        height: 5.1rem;
+      }
+      .game-tile-title {
+        font-size: 1rem;
+      }
+    }
     .cw-void {
       background-color: #0f172a;
       opacity: 0.12;
@@ -736,6 +792,15 @@
       background-color: #1c2c33;
       border-color: #2c404a;
       box-shadow: 0 3px 0 rgba(2, 6, 23, 0.35);
+    }
+    body.dark-mode .game-tile {
+      background-color: #1c2c33;
+      border-color: #2c404a;
+      box-shadow: 0 8px 20px -12px rgba(2, 6, 23, 0.65);
+    }
+    body.dark-mode .game-tile:hover {
+      background-color: #21343d;
+      border-color: var(--tile-accent, #58cc02);
     }
     body.dark-mode .game-card-foot {
       border-color: #2c404a;
@@ -747,12 +812,6 @@
       background-color: #152329;
       border-color: #364f5b;
       color: #e2e8f0;
-    }
-    body.dark-mode .games-lang-idle {
-      color: #94a3b8;
-    }
-    body.dark-mode .games-lang-idle:hover {
-      color: #f8fafc;
     }
     body.dark-mode .cw-void {
       background-color: #091114;
@@ -1494,46 +1553,9 @@
 
     <!-- VIEW 4B: GAMES ARCADE (10 VOCABULARY RECALL MINI-GAMES) -->
     <section id="view-games" class="hidden space-y-4 sm:space-y-5 fade-in min-w-0">
-      <div id="gamesHubWrap" class="space-y-4 sm:space-y-5">
-        <!-- Arcade Hero Banner -->
-        <div class="surface-card bg-gradient-to-br from-[#58cc02] via-emerald-600 to-teal-700 text-white rounded-3xl p-5 sm:p-6 shadow-md relative overflow-hidden">
-          <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 relative z-10">
-            <div class="space-y-1.5 min-w-0">
-              <div class="inline-flex items-center gap-1.5 text-[11px] font-extrabold uppercase tracking-wider text-emerald-100">
-                <i data-lucide="gamepad-2" class="w-3.5 h-3.5"></i>
-                <span>Recall Arcade &bull; 10 Mini-Games</span>
-              </div>
-              <h2 class="text-2xl sm:text-3xl font-black tracking-tight">Cebuano Word Games</h2>
-              <p id="gamesPoolSummary" class="text-xs sm:text-sm text-emerald-50/95 max-w-xl leading-relaxed">
-                Sharpen fast recall with random words drawn from your studied vocabulary.
-              </p>
-            </div>
-            <div class="shrink-0">
-              <div class="text-[10px] font-extrabold uppercase tracking-wider text-emerald-100 mb-1.5 sm:text-right">Meaning Clues</div>
-              <div id="gamesLangFilter" class="inline-flex items-center gap-1 p-1 rounded-2xl bg-white/95 shadow-sm">
-                <button type="button" data-lang="mixed" class="px-3 py-1.5 rounded-xl bg-emerald-600 text-white text-xs font-extrabold transition whitespace-nowrap">Mix EN+TL</button>
-                <button type="button" data-lang="english" class="px-3 py-1.5 rounded-xl text-slate-600 hover:text-slate-900 text-xs font-bold transition whitespace-nowrap games-lang-idle">English</button>
-                <button type="button" data-lang="tagalog" class="px-3 py-1.5 rounded-xl text-slate-600 hover:text-slate-900 text-xs font-bold transition whitespace-nowrap games-lang-idle">Tagalog</button>
-              </div>
-            </div>
-          </div>
-        </div>
-
-        <!-- Starter Pool Info Banner (shown only if < 8 words studied so far) -->
-        <div id="gamesPoolNotice" class="hidden surface-card bg-amber-50 border-2 border-amber-200 rounded-2xl p-3.5 sm:p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-          <div class="flex items-start gap-2.5 min-w-0">
-            <i data-lucide="sparkles" class="w-5 h-5 text-amber-600 shrink-0 mt-0.5"></i>
-            <div class="text-xs sm:text-sm text-amber-950 leading-relaxed min-w-0">
-              <strong>Starter Preview Active:</strong> Complete Lesson 1 (8+ words) so every game pulls exclusively from the Cebuano words you&apos;ve personally studied!
-            </div>
-          </div>
-          <button type="button" id="gamesGoLearnBtn" class="duo-btn px-4 py-2 rounded-xl bg-amber-500 hover:bg-amber-600 text-white font-extrabold text-xs uppercase border-b-4 border-amber-700 shrink-0">
-            Go to Learn
-          </button>
-        </div>
-
-        <!-- 10 Mini-Games Catalog Grid -->
-        <div id="gamesCatalogGrid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3.5"></div>
+      <div id="gamesHubWrap" class="min-w-0">
+        <!-- 10 Mini-Games Arcade Tile Grid -->
+        <div id="gamesCatalogGrid" class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3 sm:gap-4"></div>
       </div>
 
       <!-- Active Game Stage Container -->
@@ -2008,7 +2030,7 @@
   <script src="/fx-engine.js?v=24"></script>
   <script src="/archipelago-data.js?v=30"></script>
   <script src="/archipelago-map.js?v=36"></script>
-  <script src="/games-engine.js?v=16"></script>
+  <script src="/games-engine.js?v=17"></script>
   <script>
     // =========================================================================
     // EMBEDDED GZIPPED BASE64 DATABASE (5,000 REAL CEBUANO WORDS, 500 LESSONS)
@@ -5539,14 +5561,6 @@
           }
         });
       });
-
-      const gamesGoLearnBtn = document.getElementById("gamesGoLearnBtn");
-      if (gamesGoLearnBtn) {
-        gamesGoLearnBtn.addEventListener("click", () => {
-          if (window.SugboFX) window.SugboFX.click();
-          switchTab("learn");
-        });
-      }
 
       document.getElementById("startSrsBtn").addEventListener("click", () => startSrsSession(false));
       document.getElementById("practiceWeakBtn").addEventListener("click", () => startSrsSession(true));
