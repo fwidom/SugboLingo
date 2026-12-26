@@ -344,45 +344,62 @@
     return { x, y, w, h };
   }
 
-  function applyViewBoxImmediate(vb) {
+  function applyViewBoxImmediate(vb, svgEl, skipReadout) {
     currentViewBox = clampViewBox(vb);
-    const svg = document.getElementById("archipelagoSvg");
+    const svg = svgEl || document.getElementById("archipelagoSvg");
     if (svg) {
       svg.setAttribute(
         "viewBox",
         `${currentViewBox.x.toFixed(1)} ${currentViewBox.y.toFixed(1)} ${currentViewBox.w.toFixed(1)} ${currentViewBox.h.toFixed(1)}`
       );
     }
-    updateZoomReadout();
+    if (!skipReadout) updateZoomReadout();
   }
 
-  function animateViewBoxTo(nextVb, durationMs = 360) {
+  function animateViewBoxTo(nextVb, durationMs = 260) {
     targetViewBox = clampViewBox(nextVb);
+    const svg = document.getElementById("archipelagoSvg");
     if (animFrameId) {
       cancelAnimationFrame(animFrameId);
       animFrameId = null;
     }
     const reduced =
       window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    if (reduced || durationMs <= 0) {
-      applyViewBoxImmediate(targetViewBox);
+    if (reduced || durationMs <= 0 || !svg) {
+      if (svg) svg.classList.remove("arch-camera-moving");
+      applyViewBoxImmediate(targetViewBox, svg, false);
       return;
     }
-    const startVb = Object.assign({}, currentViewBox);
+    const startVb = { x: currentViewBox.x, y: currentViewBox.y, w: currentViewBox.w, h: currentViewBox.h };
+    const dx = targetViewBox.x - startVb.x;
+    const dy = targetViewBox.y - startVb.y;
+    const dw = targetViewBox.w - startVb.w;
+    const dh = targetViewBox.h - startVb.h;
+    if (Math.abs(dx) < 0.2 && Math.abs(dy) < 0.2 && Math.abs(dw) < 0.2 && Math.abs(dh) < 0.2) {
+      svg.classList.remove("arch-camera-moving");
+      applyViewBoxImmediate(targetViewBox, svg, false);
+      return;
+    }
+    svg.classList.add("arch-camera-moving");
     const startTime = performance.now();
     function step(now) {
       const t = Math.min(1, (now - startTime) / durationMs);
       const ease = 1 - Math.pow(1 - t, 3);
-      applyViewBoxImmediate({
-        x: startVb.x + (targetViewBox.x - startVb.x) * ease,
-        y: startVb.y + (targetViewBox.y - startVb.y) * ease,
-        w: startVb.w + (targetViewBox.w - startVb.w) * ease,
-        h: startVb.h + (targetViewBox.h - startVb.h) * ease,
-      });
+      applyViewBoxImmediate(
+        {
+          x: startVb.x + dx * ease,
+          y: startVb.y + dy * ease,
+          w: startVb.w + dw * ease,
+          h: startVb.h + dh * ease,
+        },
+        svg,
+        t < 1
+      );
       if (t < 1) {
         animFrameId = requestAnimationFrame(step);
       } else {
         animFrameId = null;
+        svg.classList.remove("arch-camera-moving");
       }
     }
     animFrameId = requestAnimationFrame(step);
@@ -419,6 +436,7 @@
     const shipsLayer = document.getElementById("archipelagoShipsLayer");
     if (!shipsLayer) return;
     const hide = zoomedUnitId !== null;
+    shipsLayer.style.display = hide ? "none" : "";
     shipsLayer.style.opacity = hide ? "0" : "1";
     shipsLayer.style.pointerEvents = hide ? "none" : "auto";
   }
@@ -486,7 +504,7 @@
     if (isDueShip) {
       // Menacing Pirate Corsair Vessel — appears only when words are due for review
       const pirateArt = `
-        <g transform="scale(${flip}, 1)" filter="url(#softShadow)">
+        <g transform="scale(${flip}, 1)">
           <!-- Sharp bowsprit & rigging lines -->
           <line x1="25" y1="7" x2="40" y2="-3" stroke="#334155" stroke-width="2" stroke-linecap="round"/>
           <line x1="0" y1="-34" x2="36" y2="-1" stroke="rgba(248, 113, 113, 0.45)" stroke-width="1"/>
@@ -577,7 +595,7 @@
 
     // Sleek On-Demand Review Vessel — harmonizes with SugboLingo's liquid-glass ocean UI
     const modernBoatArt = `
-      <g transform="scale(${flip}, 1)" filter="url(#softShadow)">
+      <g transform="scale(${flip}, 1)">
         <!-- Slender silver mast & rigging -->
         <line x1="0" y1="11" x2="0" y2="-35" stroke="#e2e8f0" stroke-width="2.2" stroke-linecap="round"/>
         <line x1="0" y1="-31" x2="24" y2="8" stroke="rgba(186, 230, 253, 0.55)" stroke-width="1"/>
@@ -934,7 +952,8 @@
                 : ""
             }
             ${capitalStarDot}
-            <g filter="url(#softShadow)">
+            <g>
+              <circle cy="1.8" r="${r}" fill="rgba(15, 23, 42, 0.28)" pointer-events="none"/>
               <circle r="${r}" fill="${bgFill}" stroke="${rimColor}" stroke-width="${sr.isCapital ? 2 : 1.5}"/>
               <text x="0" y="${(fontSize * 0.35).toFixed(1)}" text-anchor="middle" fill="${textColor}" font-size="${fontSize}" font-weight="900" font-family="Plus Jakarta Sans, sans-serif">${sr.unitId}</text>
             </g>
@@ -975,7 +994,8 @@
             <g class="arch-landmark-scale">
               <g class="arch-landmark-float" style="animation-delay: ${(idx * 0.45).toFixed(2)}s">
                 <circle r="18" fill="transparent"/>
-                <circle r="11" fill="rgba(255,255,255,0.95)" stroke="#f59e0b" stroke-width="1.6" filter="url(#softShadow)"/>
+                <circle cy="1.8" r="11" fill="rgba(15, 23, 42, 0.28)" pointer-events="none"/>
+                <circle r="11" fill="rgba(255,255,255,0.95)" stroke="#f59e0b" stroke-width="1.6"/>
                 <g transform="scale(0.86)">${renderLandmarkGlyph(lm.icon)}</g>
                 <title>${escapeHtml(lm.name)} — Tap to discover local culture</title>
               </g>
@@ -1083,14 +1103,6 @@
             <stop offset="100%" stop-color="rgba(15,23,42,0.16)"/>
           </radialGradient>
 
-          <filter id="islandShadow" x="-18%" y="-18%" width="136%" height="136%">
-            <feDropShadow dx="0" dy="9" stdDeviation="10" flood-color="#04223b" flood-opacity="0.46"/>
-          </filter>
-
-          <filter id="softShadow" x="-35%" y="-35%" width="170%" height="170%">
-            <feDropShadow dx="0" dy="2" stdDeviation="2.2" flood-color="#0f172a" flood-opacity="0.34"/>
-          </filter>
-
           <clipPath id="${clipId}">
             <path d="${island.coastPath}"/>
           </clipPath>
@@ -1144,7 +1156,8 @@
                   <circle cx="${fPort.x}" cy="${fPort.y}" r="3.4" fill="${lineCol}" stroke="#0f172a" stroke-width="0.9"/>
                   <circle cx="${tPort.x}" cy="${tPort.y}" r="3.4" fill="${lineCol}" stroke="#0f172a" stroke-width="0.9"/>
                   <!-- Miniature Ferry Icon sailing along the dotted sea route -->
-                  <g transform="translate(${fp.x}, ${fp.y})" filter="url(#softShadow)">
+                  <g transform="translate(${fp.x}, ${fp.y})">
+                    <circle cy="1.8" r="11" fill="rgba(15, 23, 42, 0.30)" pointer-events="none"/>
                     <circle r="11" fill="rgba(8, 47, 73, 0.82)" stroke="${lineCol}" stroke-width="1.4"/>
                     <path d="M-6,2 L6,2 L4,5.5 L-4,5.5 Z" fill="#fef3c7"/>
                     <path d="M-3,1.5 L-3,-3.5 L3,-3.5 L3,1.5 Z" fill="#ffffff"/>
@@ -1163,8 +1176,10 @@
           <path d="${island.coastPath}" fill="${theme.reef}" stroke="${theme.reef}" stroke-width="19" stroke-linejoin="round" stroke-linecap="round" opacity="0.18" class="arch-reef-breathe"/>
           <!-- Inner shallow aqua coral reef shelf -->
           <path d="${island.coastPath}" fill="${theme.reef}" stroke="${theme.reef}" stroke-width="8.5" stroke-linejoin="round" stroke-linecap="round" opacity="0.30"/>
+          <!-- Fast zero-blur coastal depth drop shadow (replaces expensive SVG feDropShadow Gaussian blur) -->
+          <path d="${island.coastPath}" transform="translate(0, 7)" fill="rgba(4, 34, 59, 0.32)" stroke="rgba(4, 34, 59, 0.22)" stroke-width="8" stroke-linejoin="round" stroke-linecap="round" pointer-events="none"/>
           <!-- Fine warm golden sandy coastline rim -->
-          <path d="${island.coastPath}" fill="#fde68a" stroke="#fef3c7" stroke-width="3.4" stroke-linejoin="round" stroke-linecap="round" filter="url(#islandShadow)"/>
+          <path d="${island.coastPath}" fill="#fde68a" stroke="#fef3c7" stroke-width="3.4" stroke-linejoin="round" stroke-linecap="round"/>
           <!-- Real Satellite Islets -->
           ${satellitesHtml}
           <!-- Unified base landmass -->
@@ -1388,7 +1403,8 @@
                 : ""
             }
             ${capitalStar}
-            <circle r="${nodeR.toFixed(2)}" fill="${fill}" stroke="${stroke}" stroke-width="${Math.max(0.8, nodeR * 0.22).toFixed(2)}" filter="url(#softShadow)"/>
+            <circle cy="${(nodeR * 0.16).toFixed(2)}" r="${nodeR.toFixed(2)}" fill="rgba(15, 23, 42, 0.30)" pointer-events="none"/>
+            <circle r="${nodeR.toFixed(2)}" fill="${fill}" stroke="${stroke}" stroke-width="${Math.max(0.8, nodeR * 0.22).toFixed(2)}"/>
             ${innerSvg}
             <g transform="translate(0, ${pillY.toFixed(2)})" pointer-events="none">
               <rect x="${(-pillW / 2).toFixed(2)}" y="${(-pillH / 2).toFixed(2)}" width="${pillW.toFixed(2)}" height="${pillH.toFixed(2)}" rx="${(pillH / 2).toFixed(2)}" fill="${pillBg}" stroke="rgba(255,255,255,0.42)" stroke-width="${Math.max(0.4, nodeR * 0.08).toFixed(2)}"/>
@@ -1426,13 +1442,15 @@
 
     const island = getActiveIsland();
     const landmarksLayer = svg.querySelector(".arch-landmarks-layer");
+    const markersLayer = svg.querySelector(".arch-markers-layer");
 
     if (!island || zoomedUnitId === null) {
-      layer.innerHTML = "";
+      layer.style.display = "none";
       if (landmarksLayer) {
         landmarksLayer.style.opacity = "1";
         landmarksLayer.style.pointerEvents = "auto";
         landmarksLayer.querySelectorAll(".arch-landmark").forEach((el) => {
+          el.style.display = "";
           el.style.opacity = "1";
           el.style.pointerEvents = "auto";
           const ox = el.dataset.overviewX;
@@ -1442,16 +1460,17 @@
           if (scaleEl) scaleEl.removeAttribute("transform");
         });
       }
-      svg.querySelectorAll(".arch-subregion-marker").forEach((m) => {
-        m.style.opacity = "1";
-        m.style.pointerEvents = "auto";
-      });
+      if (markersLayer) {
+        markersLayer.style.display = "";
+        markersLayer.style.opacity = "1";
+        markersLayer.style.pointerEvents = "auto";
+      }
       return;
     }
 
     const sr = island.subregions.find((s) => s.unitId === zoomedUnitId);
     if (!sr) {
-      layer.innerHTML = "";
+      layer.style.display = "none";
       return;
     }
 
@@ -1461,66 +1480,66 @@
       landmarksLayer.style.pointerEvents = "auto";
       const nodeR = getNodeRadiusForSubregion(sr);
       const zoomScale = Math.max(0.28, Math.min(0.85, (nodeR * 1.15) / 11));
+      const scaleAttr = `scale(${zoomScale.toFixed(2)})`;
       landmarksLayer.querySelectorAll(".arch-landmark").forEach((el) => {
         const belongsHere = Number(el.dataset.landmarkUnit) === zoomedUnitId;
         if (belongsHere) {
+          el.style.display = "";
           el.style.opacity = "1";
           el.style.pointerEvents = "auto";
           const zx = el.dataset.zoomX;
           const zy = el.dataset.zoomY;
           if (zx && zy) el.setAttribute("transform", `translate(${zx}, ${zy})`);
           const scaleEl = el.querySelector(".arch-landmark-scale");
-          if (scaleEl) scaleEl.setAttribute("transform", `scale(${zoomScale.toFixed(2)})`);
+          if (scaleEl) scaleEl.setAttribute("transform", scaleAttr);
         } else {
+          el.style.display = "none";
           el.style.opacity = "0";
           el.style.pointerEvents = "none";
         }
       });
     }
-    svg.querySelectorAll(".arch-subregion-marker").forEach((m) => {
-      m.style.opacity = "0";
-      m.style.pointerEvents = "none";
-    });
+    if (markersLayer) {
+      markersLayer.style.display = "none";
+      markersLayer.style.opacity = "0";
+      markersLayer.style.pointerEvents = "none";
+    }
 
-    // Render translucent surrounding subregion pathways beneath the crisp active subregion pathway
-    const surroundingHtml = island.subregions
-      .filter((otherSr) => otherSr.unitId !== zoomedUnitId)
-      .map((otherSr) => buildOnIslandPathwaySvg(island, otherSr, { interactive: false }))
-      .join("");
+    layer.style.display = "";
 
-    const activeHtml = buildOnIslandPathwaySvg(island, sr, { interactive: true });
+    // Build surrounding pathways ONCE per island and cache in DOM so unit-to-unit stepping is O(1)
+    if (layer.dataset.builtIsland !== island.id) {
+      const surroundingUnitsHtml = island.subregions
+        .map(
+          (otherSr) =>
+            `<g class="arch-surrounding-unit" data-surrounding-unit="${otherSr.unitId}">${buildOnIslandPathwaySvg(island, otherSr, { interactive: false })}</g>`
+        )
+        .join("");
+      layer.innerHTML = `
+        <g class="arch-surrounding-pathways" opacity="0.34" pointer-events="none">
+          ${surroundingUnitsHtml}
+        </g>
+        <g class="arch-active-pathway"></g>
+      `;
+      layer.dataset.builtIsland = island.id;
+      layer.dataset.prevActiveUnit = "";
+    }
 
-    layer.innerHTML = `
-      <g class="arch-surrounding-pathways" opacity="0.34" pointer-events="none">
-        ${surroundingHtml}
-      </g>
-      <g class="arch-active-pathway">
-        ${activeHtml}
-      </g>
-    `;
+    // Hide only the newly active unit's dimmed copy and restore the previously active unit's dimmed copy
+    const prevUnit = layer.dataset.prevActiveUnit;
+    if (prevUnit && Number(prevUnit) !== zoomedUnitId) {
+      const prevEl = layer.querySelector(`.arch-surrounding-unit[data-surrounding-unit="${prevUnit}"]`);
+      if (prevEl) prevEl.style.display = "";
+    }
+    const currDimEl = layer.querySelector(`.arch-surrounding-unit[data-surrounding-unit="${zoomedUnitId}"]`);
+    if (currDimEl) currDimEl.style.display = "none";
+    layer.dataset.prevActiveUnit = String(zoomedUnitId);
 
-    // Wire click/keyboard interaction directly on the 10 active on-island lesson nodes
-    layer.querySelectorAll(".arch-map-lesson-node").forEach((nodeEl) => {
-      const handler = (e) => {
-        if (pointerState.dragging) return;
-        e.stopPropagation();
-        const lessonNum = Number(nodeEl.dataset.pathLesson);
-        if (!cb.isLessonUnlocked(lessonNum)) {
-          if (window.SugboFX) window.SugboFX.lockedThud();
-          cb.showToast(`Complete Lesson ${lessonNum - 1} first to unlock Lesson ${lessonNum}!`);
-          return;
-        }
-        if (window.SugboFX) window.SugboFX.whoosh();
-        cb.startLesson(lessonNum);
-      };
-      nodeEl.addEventListener("click", handler);
-      nodeEl.addEventListener("keydown", (e) => {
-        if (e.key === "Enter" || e.key === " ") {
-          e.preventDefault();
-          handler(e);
-        }
-      });
-    });
+    // Swap ONLY the 10 interactive nodes for the newly active unit (clicks handled via single delegated listener)
+    const activeGroup = layer.querySelector(".arch-active-pathway");
+    if (activeGroup) {
+      activeGroup.innerHTML = buildOnIslandPathwaySvg(island, sr, { interactive: true });
+    }
   }
 
   // ===========================================================================
@@ -1583,17 +1602,22 @@
         : `<span class="text-[10px] font-extrabold text-emerald-200 whitespace-nowrap">${prog.done}/10 Lessons</span>`;
 
     const seaHint = hasSeaToNext
-      ? ` &middot; Ferry to U${sr.unitId + 1}`
+      ? `Ferry to U${sr.unitId + 1}`
       : hasSeaFromPrev
-        ? ` &middot; Ferry from U${sr.unitId - 1}`
+        ? `Ferry from U${sr.unitId - 1}`
         : "";
 
+    const iconArrowLeft = `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 19-7-7 7-7"/><path d="M19 12H5"/></svg>`;
+    const iconChevLeft = `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg>`;
+    const iconChevRight = `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg>`;
+    const iconPlay = `<svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor" stroke="none" aria-hidden="true" class="shrink-0"><polygon points="6 3 20 12 6 21 6 3"/></svg>`;
+
     return `
-      <div class="pointer-events-auto liquid-glass-ocean rounded-2xl sm:rounded-full px-2.5 sm:px-3.5 py-2 flex items-center justify-between gap-2 w-full shadow-xl fade-in">
+      <div class="pointer-events-auto liquid-glass-ocean rounded-2xl sm:rounded-full px-2.5 sm:px-3.5 py-2 flex items-center justify-between gap-2 w-full shadow-xl">
         <div class="flex items-center gap-1.5 min-w-0">
           <button type="button" id="archZoomOutBtn" aria-label="Back to ${escapeHtml(island.name)} overview" title="Back to ${escapeHtml(island.name)} map"
                   class="liquid-glass-btn w-8 h-8 rounded-full flex items-center justify-center shrink-0">
-            <i data-lucide="arrow-left" class="w-4 h-4"></i>
+            ${iconArrowLeft}
           </button>
 
           <div class="min-w-0">
@@ -1601,9 +1625,11 @@
               <span class="text-xs sm:text-sm font-black text-white leading-tight whitespace-nowrap">Unit ${sr.unitId}${sr.isCapital ? " &starf;" : ""}</span>
               ${statusBadge}
             </div>
-            <div class="text-[10px] sm:text-[11px] font-semibold text-white/80 truncate leading-tight mt-0.5">
-              ${escapeHtml(unit.theme)}${seaHint}
-            </div>
+            ${
+              seaHint
+                ? `<div class="text-[10px] sm:text-[11px] font-semibold text-white/80 truncate leading-tight mt-0.5">${seaHint}</div>`
+                : ""
+            }
           </div>
         </div>
 
@@ -1611,14 +1637,14 @@
           ${
             prevUnitId
               ? `<button type="button" class="arch-step-unit-btn liquid-glass-btn w-7 h-7 rounded-full flex items-center justify-center" data-step-unit="${prevUnitId}" aria-label="${escapeHtml(prevLabel)}" title="${escapeHtml(prevLabel)}">
-                   <i data-lucide="chevron-left" class="w-4 h-4"></i>
+                   ${iconChevLeft}
                  </button>`
               : ""
           }
           ${
             nextUnitId
               ? `<button type="button" class="arch-step-unit-btn liquid-glass-btn w-7 h-7 rounded-full flex items-center justify-center" data-step-unit="${nextUnitId}" aria-label="${escapeHtml(nextLabel)}" title="${escapeHtml(nextLabel)}">
-                   <i data-lucide="chevron-right" class="w-4 h-4"></i>
+                   ${iconChevRight}
                  </button>`
               : ""
           }
@@ -1630,7 +1656,7 @@
                  </button>`
               : `<button type="button" id="archUnitPrimaryBtn" data-start-lesson="${actionLesson}"
                          class="duo-btn px-3 py-1.5 rounded-full bg-[#58cc02] hover:bg-[#4ec000] text-white font-extrabold text-[11px] border-b-[3px] border-[#3d8f02] flex items-center gap-1 whitespace-nowrap min-h-[32px] ml-0.5">
-                   <i data-lucide="play" class="w-3 h-3 fill-white shrink-0"></i>
+                   ${iconPlay}
                    <span>${formatLessonTag(actionLesson)}</span>
                  </button>`
           }
@@ -1702,12 +1728,9 @@
     document.getElementById("culturalPhraseCeb").textContent = landmark.phraseCeb;
     document.getElementById("culturalPhraseEn").textContent = landmark.phraseEn;
     document.getElementById("culturalPhraseTl").textContent = landmark.phraseTl;
-    document.getElementById("culturalShipName").textContent = island.shipCulture.name;
-    document.getElementById("culturalShipDesc").textContent = island.shipCulture.desc;
 
     modal.classList.remove("hidden");
     if (window.SugboFX) window.SugboFX.landmarkChime();
-    if (window.lucide) lucide.createIcons();
   }
 
   function bindCulturalModalOnce() {
@@ -1760,7 +1783,6 @@
     const isUnlocked = cb.isUnitUnlocked(unitId);
     zoomedUnitId = unitId;
     const box = transformBoxForSubregion(sr);
-    animateViewBoxTo(box, 380);
     if (window.SugboFX && !(opts && opts.silentSound)) {
       if (isUnlocked) window.SugboFX.conquerChime();
       else window.SugboFX.click();
@@ -1768,7 +1790,7 @@
     updateOnMapPathwayLayer();
     updateSubregionPanel();
     updateShipsVisibility();
-    if (window.lucide) lucide.createIcons();
+    animateViewBoxTo(box, 260);
   }
 
   function focusUnitOnMap(unitId) {
@@ -1780,14 +1802,20 @@
       const dir = targetIsland.index > activeIslandIndex ? 1 : -1;
       activeIslandIndex = targetIsland.index;
       slideAnimClass = dir > 0 ? "arch-slide-from-right" : "arch-slide-from-left";
-      const ov = getOverviewViewBox(targetIsland);
-      currentViewBox = { x: ov.x, y: ov.y, w: ov.w, h: ov.h };
-      targetViewBox = { x: ov.x, y: ov.y, w: ov.w, h: ov.h };
-      zoomedUnitId = null;
+      const targetSr = targetIsland.subregions.find((s) => s.unitId === unitId);
+      if (targetSr) {
+        zoomedUnitId = unitId;
+        const box = clampViewBox(transformBoxForSubregion(targetSr));
+        currentViewBox = { x: box.x, y: box.y, w: box.w, h: box.h };
+        targetViewBox = { x: box.x, y: box.y, w: box.w, h: box.h };
+      } else {
+        zoomedUnitId = null;
+      }
       if (window.SugboFX) window.SugboFX.sailWhoosh();
       render();
+      return;
     }
-    openSubregion(unitId, { silentSound: crossedIsland });
+    openSubregion(unitId, { silentSound: false });
   }
 
   function focusActiveProgress() {
@@ -1809,6 +1837,33 @@
     const viewport = document.getElementById("archipelagoViewport");
     const svg = document.getElementById("archipelagoSvg");
     if (!viewport || !svg) return;
+
+    const pathwayLayer = document.getElementById("archipelagoActivePathwayLayer");
+    if (pathwayLayer) {
+      const handleNodeActivate = (e) => {
+        if (pointerState.dragging) return;
+        const nodeEl = e.target.closest(".arch-map-lesson-node");
+        if (!nodeEl) return;
+        e.stopPropagation();
+        const lessonNum = Number(nodeEl.dataset.pathLesson);
+        if (!cb.isLessonUnlocked(lessonNum)) {
+          if (window.SugboFX) window.SugboFX.lockedThud();
+          cb.showToast(`Complete Lesson ${formatLessonTag(lessonNum - 1)} first to unlock Lesson ${formatLessonTag(lessonNum)}!`);
+          return;
+        }
+        if (window.SugboFX) window.SugboFX.whoosh();
+        cb.startLesson(lessonNum);
+      };
+      pathwayLayer.addEventListener("click", handleNodeActivate);
+      pathwayLayer.addEventListener("keydown", (e) => {
+        if (e.key === "Enter" || e.key === " ") {
+          const nodeEl = e.target.closest(".arch-map-lesson-node");
+          if (!nodeEl) return;
+          e.preventDefault();
+          handleNodeActivate(e);
+        }
+      });
+    }
 
     svg.querySelectorAll(".arch-subregion, .arch-subregion-marker").forEach((el) => {
       const handler = (e) => {
@@ -2040,7 +2095,7 @@
               <div class="flex items-baseline justify-between gap-2 min-w-0">
                 <div class="flex items-baseline gap-2 min-w-0">
                   <h2 class="text-sm sm:text-base font-black tracking-tight text-white leading-tight truncate">${escapeHtml(island.name)}</h2>
-                  <span class="hidden sm:inline text-[11px] font-semibold text-white/80 whitespace-nowrap">Units ${island.unitStart}&ndash;${island.unitEnd} &middot; ${escapeHtml(island.capital)}</span>
+                  <span class="hidden sm:inline text-[11px] font-semibold text-white/80 whitespace-nowrap">Units ${island.unitStart}&ndash;${island.unitEnd}</span>
                 </div>
                 <span class="text-[10px] sm:text-[11px] font-bold text-white/85 whitespace-nowrap tabular-nums shrink-0">${pct}%</span>
               </div>
@@ -2054,7 +2109,7 @@
 
             <button type="button" id="archContinueNextBtn"
                     class="duo-btn px-3.5 py-1.5 rounded-full bg-[#58cc02] hover:bg-[#4ec000] text-white font-extrabold text-[11px] tracking-wide border-b-[3px] border-[#3d8f02] flex items-center gap-1.5 whitespace-nowrap shrink-0 min-h-[34px] shadow-md">
-              <i data-lucide="play" class="w-3 h-3 fill-white shrink-0"></i>
+              <svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor" stroke="none" aria-hidden="true" class="shrink-0"><polygon points="6 3 20 12 6 21 6 3"/></svg>
               <span>Play ${formatLessonTag(nextL)}</span>
             </button>
           </div>
@@ -2081,7 +2136,6 @@
     updateOnMapPathwayLayer();
     updateSubregionPanel();
     updateShipsVisibility();
-    if (window.lucide) lucide.createIcons();
   }
 
   function bindHeaderZoomControlsOnce() {

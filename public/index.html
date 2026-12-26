@@ -1194,6 +1194,20 @@
       background-color: rgba(255, 255, 255, 0.20);
     }
 
+    #archipelagoSvg.arch-camera-moving .arch-ship-bob,
+    #archipelagoSvg.arch-camera-moving .arch-wake-pulse,
+    #archipelagoSvg.arch-camera-moving .arch-wave-1,
+    #archipelagoSvg.arch-camera-moving .arch-wave-2,
+    #archipelagoSvg.arch-camera-moving .arch-cloud-1,
+    #archipelagoSvg.arch-camera-moving .arch-cloud-2,
+    #archipelagoSvg.arch-camera-moving .arch-gull-1,
+    #archipelagoSvg.arch-camera-moving .arch-gull-2,
+    #archipelagoSvg.arch-camera-moving .arch-reef-breathe,
+    #archipelagoSvg.arch-camera-moving .arch-landmark-float,
+    #archipelagoSvg.arch-camera-moving .arch-sea-dash {
+      animation-play-state: paused !important;
+    }
+
     @media (prefers-reduced-motion: reduce) {
       .fx-float-label, .fx-shake-pop, .fx-pulse-pop,
       .arch-ship-bob, .arch-wake-pulse, .arch-wave-1, .arch-wave-2,
@@ -1829,20 +1843,11 @@
       <p id="culturalSummary" class="word-body text-sm leading-relaxed"></p>
 
       <div class="sentence-card space-y-2">
-        <div class="text-[10px] font-extrabold uppercase tracking-wider text-emerald-600">Local Cebuano Phrase</div>
+        <div class="text-[10px] font-extrabold uppercase tracking-wider text-emerald-600">Example Sentence</div>
         <div id="culturalPhraseCeb" class="word-headword text-base font-extrabold leading-snug"></div>
         <div class="sentence-trans space-y-1 text-xs">
           <div><span class="font-extrabold trans-lang-en">EN:</span> <span id="culturalPhraseEn"></span></div>
           <div><span class="font-extrabold trans-lang-tl">TL:</span> <span id="culturalPhraseTl"></span></div>
-        </div>
-      </div>
-
-      <div class="entry-field flex items-start gap-2.5">
-        <i data-lucide="anchor" class="w-4 h-4 text-sky-600 shrink-0 mt-0.5"></i>
-        <div class="min-w-0">
-          <div class="entry-field-label">Local Maritime Heritage</div>
-          <div id="culturalShipName" class="entry-field-value"></div>
-          <div id="culturalShipDesc" class="text-xs word-sub mt-0.5 leading-relaxed"></div>
         </div>
       </div>
 
@@ -2045,7 +2050,7 @@
   <!-- APP-WIDE SOUND/VISUAL FX ENGINE, ARCHIPELAGO MAP & 10-GAME RECALL ARCADE -->
   <script src="/fx-engine.js?v=24"></script>
   <script src="/archipelago-data.js?v=30"></script>
-  <script src="/archipelago-map.js?v=35"></script>
+  <script src="/archipelago-map.js?v=36"></script>
   <script src="/games-engine.js?v=16"></script>
   <script>
     // =========================================================================
@@ -3754,7 +3759,6 @@
         const isOpen = openUnitsSet && openUnitsSet.has(unitNode.unitId);
         const prog = getUnitProgress(unitNode.unitId);
         const unitLabel = `Unit ${unitNode.unitId}${unitNode.unit.isCapital ? " ★" : ""}`;
-        const unitTheme = unitNode.unit.theme || unitNode.unit.subregionName || "";
 
         const unitBadge = isCurrentUnit
           ? `<span class="dict-badge-current inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-extrabold uppercase tracking-wide shrink-0">Current Unit</span>`
@@ -3766,12 +3770,9 @@
           <details class="dict-dd dict-dd-unit" data-dict-level="unit" data-unit-id="${unitNode.unitId}"${isOpen ? " open" : ""}>
             <summary>
               <div class="flex flex-1 items-center justify-between gap-2 min-w-0">
-                <div class="min-w-0 flex-1">
-                  <div class="flex items-center gap-2 flex-wrap">
-                    <span class="word-headword text-sm font-extrabold">${escapeHtml(unitLabel)}</span>
-                    ${unitBadge}
-                  </div>
-                  ${unitTheme ? `<div class="text-xs word-sub truncate mt-0.5">${escapeHtml(unitTheme)}</div>` : ""}
+                <div class="flex items-center gap-2 flex-wrap min-w-0">
+                  <span class="word-headword text-sm font-extrabold">${escapeHtml(unitLabel)}</span>
+                  ${unitBadge}
                 </div>
                 <div class="text-right shrink-0 space-y-0.5">
                   <div class="font-mono-num text-[11px] font-bold word-body">${unitNode.wordCount.toLocaleString()} ${unitNode.wordCount === 1 ? "word" : "words"}</div>
@@ -3990,13 +3991,10 @@
             <summary>
               <span class="w-3 h-3 rounded-full shrink-0" style="background-color:${accent}"></span>
               <div class="flex flex-1 items-center justify-between gap-2 min-w-0">
-                <div class="min-w-0 flex-1">
-                  <div class="flex items-center gap-2 flex-wrap">
-                    <span class="word-headword text-base sm:text-lg font-black tracking-tight">${escapeHtml(isl.name)}</span>
-                    <span class="font-mono-num text-[11px] font-semibold word-sub">Units ${isl.unitStart}&ndash;${isl.unitEnd}</span>
-                    ${currentBadge}
-                  </div>
-                  ${isl.subtitle ? `<div class="text-xs word-sub truncate mt-0.5">${escapeHtml(isl.subtitle)}</div>` : ""}
+                <div class="flex items-center gap-2 flex-wrap min-w-0">
+                  <span class="word-headword text-base sm:text-lg font-black tracking-tight">${escapeHtml(isl.name)}</span>
+                  <span class="font-mono-num text-[11px] font-semibold word-sub">Units ${isl.unitStart}&ndash;${isl.unitEnd}</span>
+                  ${currentBadge}
                 </div>
                 <div class="text-right shrink-0 space-y-0.5">
                   <div class="font-mono-num text-xs font-extrabold word-body">${isl.wordCount.toLocaleString()} ${isl.wordCount === 1 ? "word" : "words"}</div>
@@ -4059,7 +4057,7 @@
               <div class="flex items-center justify-between gap-2 text-xs font-extrabold">
                 <div class="min-w-0 truncate">
                   <span class="word-headword text-sm">${escapeHtml(isl.name)}</span>
-                  <span class="word-sub font-semibold ml-1.5">Units ${isl.unitStart}&ndash;${isl.unitEnd} &bull; Capital: ${escapeHtml(isl.capital)}</span>
+                  <span class="word-sub font-semibold ml-1.5">Units ${isl.unitStart}&ndash;${isl.unitEnd}</span>
                 </div>
                 <span class="font-mono-num text-emerald-600 shrink-0">${conqueredUnits}/${totalUnits} regions (${pct}%)</span>
               </div>
