@@ -721,6 +721,75 @@
           <ellipse cx="0" cy="1" rx="6.5" ry="7.5" fill="#65a30d" stroke="#365314" stroke-width="1.4"/>
           <path d="M-4,-2 L4,4 M4,-2 L-4,4" stroke="#d9f99d" stroke-width="1.2"/>
         `;
+      case "church":
+        return `
+          <rect x="-6.5" y="0" width="13" height="7" rx="1" fill="#fde68a" stroke="#92400e" stroke-width="1.2"/>
+          <polygon points="-7.5,0 0,-5.5 7.5,0" fill="#b45309"/>
+          <line x1="0" y1="-9" x2="0" y2="-4.5" stroke="#92400e" stroke-width="1.5" stroke-linecap="round"/>
+          <line x1="-2.2" y1="-7.2" x2="2.2" y2="-7.2" stroke="#92400e" stroke-width="1.4" stroke-linecap="round"/>
+          <path d="M-2,7 L-2,3.2 A2,2 0 0 1 2,3.2 L2,7 Z" fill="#78350f"/>
+        `;
+      case "beach":
+        return `
+          <circle cx="4" cy="-4.5" r="3" fill="#f59e0b"/>
+          <path d="M-9,3.5 Q-4,0.5 0,3.5 Q4,6.5 9,3.5" stroke="#0284c7" stroke-width="2.2" fill="none" stroke-linecap="round"/>
+          <path d="M-8,6.5 Q0,4 8,6.5" stroke="#eab308" stroke-width="2.2" fill="none" stroke-linecap="round"/>
+        `;
+      case "mask":
+        return `
+          <path d="M-7.5,-2 Q-7.5,-7 0,-7 Q7.5,-7 7.5,-2 Q7.5,5.5 0,7.5 Q-7.5,5.5 -7.5,-2 Z" fill="#ec4899" stroke="#fde047" stroke-width="1.4"/>
+          <ellipse cx="-2.8" cy="-1.2" rx="1.7" ry="1.2" fill="#ffffff"/>
+          <ellipse cx="2.8" cy="-1.2" rx="1.7" ry="1.2" fill="#ffffff"/>
+          <path d="M-3.5,2.6 Q0,5.2 3.5,2.6" stroke="#fef08a" stroke-width="1.5" fill="none" stroke-linecap="round"/>
+        `;
+      case "weave":
+        return `
+          <rect x="-7" y="-6.5" width="14" height="13" rx="2" fill="#991b1b" stroke="#fbbf24" stroke-width="1.3"/>
+          <polygon points="0,-4.5 4.5,0 0,4.5 -4.5,0" fill="#f59e0b" stroke="#fef3c7" stroke-width="1"/>
+          <circle cx="0" cy="0" r="1.4" fill="#7f1d1d"/>
+        `;
+      case "wave":
+        return `
+          <path d="M-9,5 Q-4,-7 4,-5 Q7,-4 6,-1 Q4,1 2,-1 Q-1,-3 -1,2 Q2,5 9,4" fill="none" stroke="#0284c7" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>
+          <path d="M-6,6.5 Q1,3.5 8,6.5" fill="none" stroke="#38bdf8" stroke-width="1.6" stroke-linecap="round"/>
+        `;
+      case "fish":
+        return `
+          <path d="M-6,0 Q0,-6 7,0 Q0,6 -6,0 Z" fill="#0284c7" stroke="#bae6fd" stroke-width="1.1"/>
+          <polygon points="-5,0 -9.5,-3.8 -9.5,3.8" fill="#0369a1"/>
+          <circle cx="3.2" cy="-0.8" r="1.1" fill="#ffffff"/>
+        `;
+      case "mosque":
+        return `
+          <path d="M-7,6.5 L7,6.5 L7,1 L-7,1 Z" fill="#fef3c7" stroke="#b45309" stroke-width="1.1"/>
+          <path d="M-5.5,1 Q-5.5,-5.5 0,-7.5 Q5.5,-5.5 5.5,1 Z" fill="#f59e0b" stroke="#92400e" stroke-width="1.1"/>
+          <rect x="-8.5" y="-3" width="2" height="9.5" rx="0.8" fill="#d97706"/>
+          <rect x="6.5" y="-3" width="2" height="9.5" rx="0.8" fill="#d97706"/>
+        `;
+      case "pineapple":
+        return `
+          <path d="M-3,-4.5 L0,-9 L3,-4.5 M-4.5,-3.5 L-1.5,-7.5 M4.5,-3.5 L1.5,-7.5" stroke="#16a34a" stroke-width="1.7" fill="none" stroke-linecap="round"/>
+          <ellipse cx="0" cy="2" rx="5.5" ry="6" fill="#f59e0b" stroke="#92400e" stroke-width="1.2"/>
+          <path d="M-3.5,0 L3.5,4 M3.5,0 L-3.5,4" stroke="#fef3c7" stroke-width="1"/>
+        `;
+      case "ship":
+        return `
+          <path d="M-8.5,2.5 L8.5,2.5 L6,6.5 L-6,6.5 Z" fill="#7c2d12" stroke="#fbbf24" stroke-width="1"/>
+          <line x1="0" y1="2.5" x2="0" y2="-7.5" stroke="#78350f" stroke-width="1.5"/>
+          <path d="M0,-6.8 Q6.5,-3 5.5,1.5 L0,1.5 Z" fill="#fef3c7" stroke="#d97706" stroke-width="1"/>
+        `;
+      case "raft":
+        return `
+          <ellipse cx="0" cy="1" rx="7.5" ry="4.5" fill="#ea580c" stroke="#fed7aa" stroke-width="1.5"/>
+          <line x1="-5" y1="-5" x2="5" y2="6.5" stroke="#1e293b" stroke-width="1.6" stroke-linecap="round"/>
+          <line x1="5" y1="-5" x2="-5" y2="6.5" stroke="#1e293b" stroke-width="1.6" stroke-linecap="round"/>
+        `;
+      case "cave":
+        return `
+          <path d="M-8.5,6.5 L-8.5,0 Q-8.5,-7.5 0,-7.5 Q8.5,-7.5 8.5,0 L8.5,6.5 Z" fill="#57534e" stroke="#a8a29e" stroke-width="1.1"/>
+          <path d="M-4.8,6.5 L-4.8,1 Q-4.8,-3.5 0,-3.5 Q4.8,-3.5 4.8,1 L4.8,6.5 Z" fill="#0ea5e9"/>
+          <path d="M-4.5,4.5 Q0,2.8 4.5,4.5" stroke="#bae6fd" stroke-width="1.2" fill="none"/>
+        `;
       case "vinta":
       default:
         return `
