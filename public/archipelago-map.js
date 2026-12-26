@@ -1437,7 +1437,7 @@
   // COMPACT FLOATING UNIT CONTROL BAR (replaces the old tall modal pathway card)
   // ===========================================================================
   function buildCompactUnitBarHtml(island, sr) {
-    const { UNITS_50 } = getData();
+    const { ISLANDS, UNITS_50 } = getData();
     const unit = UNITS_50.find((u) => u.id === sr.unitId);
     if (!unit) return "";
 
@@ -1459,8 +1459,30 @@
       }
     }
 
-    const prevUnitId = sr.unitId > island.unitStart ? sr.unitId - 1 : null;
-    const nextUnitId = sr.unitId < island.unitEnd ? sr.unitId + 1 : null;
+    const prevIsland = ISLANDS[island.index - 1] || null;
+    const nextIsland = ISLANDS[island.index + 1] || null;
+    const prevUnitId = sr.unitId > island.unitStart
+      ? sr.unitId - 1
+      : prevIsland
+        ? prevIsland.unitEnd
+        : null;
+    const nextUnitId = sr.unitId < island.unitEnd
+      ? sr.unitId + 1
+      : nextIsland
+        ? nextIsland.unitStart
+        : null;
+    const prevCrossIsland = sr.unitId === island.unitStart && !!prevIsland;
+    const nextCrossIsland = sr.unitId === island.unitEnd && !!nextIsland;
+    const prevLabel = prevUnitId
+      ? prevCrossIsland
+        ? `${prevIsland.name} · Unit ${prevUnitId}`
+        : `Unit ${prevUnitId}`
+      : "";
+    const nextLabel = nextUnitId
+      ? nextCrossIsland
+        ? `${nextIsland.name} · Unit ${nextUnitId}`
+        : `Unit ${nextUnitId}`
+      : "";
     const hasSeaToNext = (island.seaConnections || []).some((sc) => sc.fromUnit === sr.unitId);
     const hasSeaFromPrev = (island.seaConnections || []).some((sc) => sc.toUnit === sr.unitId);
 
@@ -1498,14 +1520,14 @@
         <div class="flex items-center gap-1 shrink-0">
           ${
             prevUnitId
-              ? `<button type="button" class="arch-step-unit-btn liquid-glass-btn w-7 h-7 rounded-full flex items-center justify-center" data-step-unit="${prevUnitId}" aria-label="Unit ${prevUnitId}" title="Unit ${prevUnitId}">
+              ? `<button type="button" class="arch-step-unit-btn liquid-glass-btn w-7 h-7 rounded-full flex items-center justify-center" data-step-unit="${prevUnitId}" aria-label="${escapeHtml(prevLabel)}" title="${escapeHtml(prevLabel)}">
                    <i data-lucide="chevron-left" class="w-4 h-4"></i>
                  </button>`
               : ""
           }
           ${
             nextUnitId
-              ? `<button type="button" class="arch-step-unit-btn liquid-glass-btn w-7 h-7 rounded-full flex items-center justify-center" data-step-unit="${nextUnitId}" aria-label="Unit ${nextUnitId}" title="Unit ${nextUnitId}">
+              ? `<button type="button" class="arch-step-unit-btn liquid-glass-btn w-7 h-7 rounded-full flex items-center justify-center" data-step-unit="${nextUnitId}" aria-label="${escapeHtml(nextLabel)}" title="${escapeHtml(nextLabel)}">
                    <i data-lucide="chevron-right" class="w-4 h-4"></i>
                  </button>`
               : ""
@@ -1519,7 +1541,7 @@
               : `<button type="button" id="archUnitPrimaryBtn" data-start-lesson="${actionLesson}"
                          class="duo-btn px-3 py-1.5 rounded-full bg-[#58cc02] hover:bg-[#4ec000] text-white font-extrabold text-[11px] border-b-[3px] border-[#3d8f02] flex items-center gap-1 whitespace-nowrap min-h-[32px] ml-0.5">
                    <i data-lucide="play" class="w-3 h-3 fill-white shrink-0"></i>
-                   <span>L${actionLesson}</span>
+                   <span>${formatLessonTag(actionLesson)}</span>
                  </button>`
           }
         </div>
@@ -1638,7 +1660,7 @@
     render();
   }
 
-  function openSubregion(unitId) {
+  function openSubregion(unitId, opts) {
     const { ISLANDS } = getData();
     const island = ISLANDS[activeIslandIndex];
     if (!island) return;
@@ -1649,7 +1671,7 @@
     zoomedUnitId = unitId;
     const box = transformBoxForSubregion(sr);
     animateViewBoxTo(box, 380);
-    if (window.SugboFX) {
+    if (window.SugboFX && !(opts && opts.silentSound)) {
       if (isUnlocked) window.SugboFX.conquerChime();
       else window.SugboFX.click();
     }
@@ -1663,7 +1685,8 @@
     const { ISLANDS } = getData();
     const targetIsland = ISLANDS.find((isl) => unitId >= isl.unitStart && unitId <= isl.unitEnd);
     if (!targetIsland) return;
-    if (targetIsland.index !== activeIslandIndex) {
+    const crossedIsland = targetIsland.index !== activeIslandIndex;
+    if (crossedIsland) {
       const dir = targetIsland.index > activeIslandIndex ? 1 : -1;
       activeIslandIndex = targetIsland.index;
       slideAnimClass = dir > 0 ? "arch-slide-from-right" : "arch-slide-from-left";
@@ -1671,9 +1694,10 @@
       currentViewBox = { x: ov.x, y: ov.y, w: ov.w, h: ov.h };
       targetViewBox = { x: ov.x, y: ov.y, w: ov.w, h: ov.h };
       zoomedUnitId = null;
+      if (window.SugboFX) window.SugboFX.sailWhoosh();
       render();
     }
-    openSubregion(unitId);
+    openSubregion(unitId, { silentSound: crossedIsland });
   }
 
   function focusActiveProgress() {
