@@ -943,7 +943,7 @@
       })
       .join("");
 
-    // 4. Clickable animated cultural landmarks (nudged away if too close to any number badge)
+    // 4. Clickable animated cultural landmarks (tagged by unitId so zoomed view displays only that subregion's markers)
     const landmarksHtml = island.landmarks
       .map((lm, idx) => {
         let lx = lm.x;
@@ -952,19 +952,33 @@
           const dx = lx - sr.cx;
           const dy = ly - sr.cy;
           const dist = Math.hypot(dx, dy);
-          if (dist < 24) {
+          if (dist < 22) {
             const ang = dist > 0.1 ? Math.atan2(dy, dx) : idx * 1.4;
-            lx = sr.cx + Math.cos(ang) * 25;
-            ly = sr.cy + Math.sin(ang) * 25;
+            lx = sr.cx + Math.cos(ang) * 23;
+            ly = sr.cy + Math.sin(ang) * 23;
           }
         });
+        const unitIdAttr = lm.unitId != null ? String(lm.unitId) : "";
         return `
-          <g class="arch-landmark cursor-pointer" data-landmark-id="${escapeHtml(lm.id)}" role="button" tabindex="0" aria-label="Explore culture: ${escapeHtml(lm.name)}" transform="translate(${lx.toFixed(1)}, ${ly.toFixed(1)})">
-            <g class="arch-landmark-float" style="animation-delay: ${(idx * 0.45).toFixed(2)}s">
-              <circle r="18" fill="transparent"/>
-              <circle r="11" fill="rgba(255,255,255,0.95)" stroke="#f59e0b" stroke-width="1.6" filter="url(#softShadow)"/>
-              <g transform="scale(0.86)">${renderLandmarkGlyph(lm.icon)}</g>
-              <title>${escapeHtml(lm.name)} — Tap to discover local culture</title>
+          <g class="arch-landmark cursor-pointer"
+             data-landmark-id="${escapeHtml(lm.id)}"
+             data-landmark-unit="${unitIdAttr}"
+             data-overview-x="${lx.toFixed(1)}"
+             data-overview-y="${ly.toFixed(1)}"
+             data-zoom-x="${Number(lm.x).toFixed(1)}"
+             data-zoom-y="${Number(lm.y).toFixed(1)}"
+             style="transition: opacity 0.22s ease"
+             role="button"
+             tabindex="0"
+             aria-label="Explore culture: ${escapeHtml(lm.name)}"
+             transform="translate(${lx.toFixed(1)}, ${ly.toFixed(1)})">
+            <g class="arch-landmark-scale">
+              <g class="arch-landmark-float" style="animation-delay: ${(idx * 0.45).toFixed(2)}s">
+                <circle r="18" fill="transparent"/>
+                <circle r="11" fill="rgba(255,255,255,0.95)" stroke="#f59e0b" stroke-width="1.6" filter="url(#softShadow)"/>
+                <g transform="scale(0.86)">${renderLandmarkGlyph(lm.icon)}</g>
+                <title>${escapeHtml(lm.name)} — Tap to discover local culture</title>
+              </g>
             </g>
           </g>
         `;
@@ -1418,6 +1432,15 @@
       if (landmarksLayer) {
         landmarksLayer.style.opacity = "1";
         landmarksLayer.style.pointerEvents = "auto";
+        landmarksLayer.querySelectorAll(".arch-landmark").forEach((el) => {
+          el.style.opacity = "1";
+          el.style.pointerEvents = "auto";
+          const ox = el.dataset.overviewX;
+          const oy = el.dataset.overviewY;
+          if (ox && oy) el.setAttribute("transform", `translate(${ox}, ${oy})`);
+          const scaleEl = el.querySelector(".arch-landmark-scale");
+          if (scaleEl) scaleEl.removeAttribute("transform");
+        });
       }
       svg.querySelectorAll(".arch-subregion-marker").forEach((m) => {
         m.style.opacity = "1";
@@ -1432,10 +1455,27 @@
       return;
     }
 
-    // Completely hide cultural landmarks and overview unit markers while zoomed in on the pathway
+    // Show ONLY the cultural markers belonging to the zoomed subregion, scaled proportionally to its lesson nodes
     if (landmarksLayer) {
-      landmarksLayer.style.opacity = "0";
-      landmarksLayer.style.pointerEvents = "none";
+      landmarksLayer.style.opacity = "1";
+      landmarksLayer.style.pointerEvents = "auto";
+      const nodeR = getNodeRadiusForSubregion(sr);
+      const zoomScale = Math.max(0.28, Math.min(0.85, (nodeR * 1.15) / 11));
+      landmarksLayer.querySelectorAll(".arch-landmark").forEach((el) => {
+        const belongsHere = Number(el.dataset.landmarkUnit) === zoomedUnitId;
+        if (belongsHere) {
+          el.style.opacity = "1";
+          el.style.pointerEvents = "auto";
+          const zx = el.dataset.zoomX;
+          const zy = el.dataset.zoomY;
+          if (zx && zy) el.setAttribute("transform", `translate(${zx}, ${zy})`);
+          const scaleEl = el.querySelector(".arch-landmark-scale");
+          if (scaleEl) scaleEl.setAttribute("transform", `scale(${zoomScale.toFixed(2)})`);
+        } else {
+          el.style.opacity = "0";
+          el.style.pointerEvents = "none";
+        }
+      });
     }
     svg.querySelectorAll(".arch-subregion-marker").forEach((m) => {
       m.style.opacity = "0";
