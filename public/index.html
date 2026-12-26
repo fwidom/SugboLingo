@@ -1852,10 +1852,10 @@
   <div id="toast" class="hidden fixed bottom-20 right-4 left-4 sm:left-auto z-50 bg-slate-900 text-white text-xs font-bold px-4 py-3 rounded-2xl shadow-xl fade-in text-center sm:text-left"></div>
 
   <!-- APP-WIDE SOUND/VISUAL FX ENGINE, ARCHIPELAGO MAP & 10-GAME RECALL ARCADE -->
-  <script src="/fx-engine.js?v=23"></script>
+  <script src="/fx-engine.js?v=24"></script>
   <script src="/archipelago-data.js?v=28"></script>
   <script src="/archipelago-map.js?v=33"></script>
-  <script src="/games-engine.js?v=15"></script>
+  <script src="/games-engine.js?v=16"></script>
   <script>
     // =========================================================================
     // EMBEDDED GZIPPED BASE64 DATABASE (5,000 REAL CEBUANO WORDS, 500 LESSONS)
@@ -3341,34 +3341,54 @@
       });
     }
 
+    const MAIN_BGM_TABS = new Set(["learn", "review", "games", "dictionary", "account"]);
+
+    function syncAppBackgroundAudio() {
+      if (!window.SugboFX) return;
+      const fx = window.SugboFX;
+      if (!appEntered || !state.soundEnabled) {
+        if (typeof fx.stopOceanAmbience === "function") fx.stopOceanAmbience();
+        if (typeof fx.stopMusic === "function") fx.stopMusic();
+        return;
+      }
+      if (typeof fx.setAmbienceEnabled === "function") {
+        fx.setAmbienceEnabled(true);
+      }
+      const tab = state.activeTab;
+      if (tab === "learn") {
+        if (typeof fx.startOceanAmbience === "function") {
+          fx.startOceanAmbience();
+        }
+      } else if (MAIN_BGM_TABS.has(tab)) {
+        if (typeof fx.stopOceanAmbience === "function") {
+          fx.stopOceanAmbience({ keepMusic: true });
+        }
+        if (tab === "games" && isMiniGamePlaying) return;
+        if (typeof fx.startMusic === "function") {
+          fx.startMusic("archipelago_voyage");
+        }
+      } else {
+        if (typeof fx.stopOceanAmbience === "function") {
+          fx.stopOceanAmbience();
+        }
+      }
+    }
+
     function switchTab(tab) {
-      if ((state.activeTab === "games" || state.activeTab === "session") && tab !== state.activeTab) {
+      const normalizedTab = tab === "stats" ? "account" : tab;
+      const leavingSession = state.activeTab === "session" && normalizedTab !== "session";
+      const leavingRunningGame = state.activeTab === "games" && normalizedTab !== "games" && isMiniGamePlaying;
+      if (leavingSession || leavingRunningGame) {
         if (window.SugboGames) window.SugboGames.stopActiveGame();
         if (window.SugboFX && typeof window.SugboFX.stopMusic === "function") window.SugboFX.stopMusic();
         isMiniGamePlaying = false;
       }
-      const normalizedTab = tab === "stats" ? "account" : tab;
       state.activeTab = normalizedTab;
       document.body.classList.toggle("on-learn-map", normalizedTab === "learn");
       ["learn", "review", "games", "dictionary", "account", "session"].forEach(v => {
         const el = document.getElementById(`view-${v}`);
         if (el) el.classList.toggle("hidden", v !== normalizedTab);
       });
-
-      if (window.SugboFX) {
-        if (normalizedTab === "learn") {
-          if (typeof window.SugboFX.setAmbienceEnabled === "function") {
-            window.SugboFX.setAmbienceEnabled(Boolean(state.soundEnabled));
-          }
-          if (state.soundEnabled && typeof window.SugboFX.startOceanAmbience === "function") {
-            window.SugboFX.startOceanAmbience();
-          }
-        } else {
-          if (typeof window.SugboFX.stopOceanAmbience === "function") {
-            window.SugboFX.stopOceanAmbience();
-          }
-        }
-      }
 
       updateHeader();
       syncMobileBottomNavVisibility();
@@ -3377,6 +3397,7 @@
       if (normalizedTab === "games" && window.SugboGames) window.SugboGames.renderHub();
       if (normalizedTab === "dictionary") renderDictionaryView();
       if (normalizedTab === "account") renderAccountView();
+      syncAppBackgroundAudio();
       window.scrollTo(0, 0);
       if (window.lucide) lucide.createIcons();
     }
@@ -5308,8 +5329,8 @@
           }
           if (state.soundEnabled) {
             window.SugboFX.pop(2);
-            if (state.activeTab === "learn" && typeof window.SugboFX.startOceanAmbience === "function") {
-              window.SugboFX.startOceanAmbience();
+            if (MAIN_BGM_TABS.has(state.activeTab)) {
+              syncAppBackgroundAudio();
             }
           } else if (typeof window.SugboFX.stopOceanAmbience === "function") {
             window.SugboFX.stopOceanAmbience();
@@ -5652,6 +5673,9 @@
             onActiveChange: (playing) => {
               isMiniGamePlaying = Boolean(playing);
               syncMobileBottomNavVisibility();
+              if (!isMiniGamePlaying && state.activeTab === "games") {
+                syncAppBackgroundAudio();
+              }
             },
             escapeHtml,
           });

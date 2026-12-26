@@ -1004,10 +1004,10 @@
     startMusic("archipelago_voyage");
   }
 
-  function stopOceanAmbience() {
+  function stopOceanAmbience(opts) {
     oceanWanted = false;
     teardownOceanNodes();
-    if (desiredMusicId === "archipelago_voyage") {
+    if (!(opts && opts.keepMusic) && desiredMusicId === "archipelago_voyage") {
       stopMusic();
     }
   }
@@ -1229,6 +1229,12 @@
   function startMusic(gameId) {
     if (!MUSIC_TRACKS[gameId]) return false;
     desiredMusicId = gameId;
+    if (activeMusicId === gameId && musicTimer) {
+      if (audioCtx && audioCtx.state === "suspended") {
+        audioCtx.resume().catch(() => {});
+      }
+      return true;
+    }
     return beginMusicPlayback(gameId);
   }
 

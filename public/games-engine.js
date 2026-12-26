@@ -353,7 +353,7 @@
   // =========================================================================
   function renderHub() {
     cleanupTimers();
-    if (typeof fx().stopMusic === "function") fx().stopMusic();
+    if (activeGame && typeof fx().stopMusic === "function") fx().stopMusic();
     activeGame = null;
     checkpointContext = null;
     setActiveState(false);
@@ -2762,7 +2762,7 @@
 
   function stopActiveGame() {
     cleanupTimers();
-    if (typeof fx().stopMusic === "function") fx().stopMusic();
+    if (activeGame && typeof fx().stopMusic === "function") fx().stopMusic();
     activeGame = null;
     checkpointContext = null;
     setActiveState(false);
