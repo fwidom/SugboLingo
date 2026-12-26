@@ -799,7 +799,6 @@
              aria-label="Unit ${sr.unitId} (${ariaState})">
             <!-- Seamless land tint with zero shape outline; tiny matching 0.8px overlap prevents subpixel seams -->
             <path d="${sr.path}" fill="${fillUrl}" stroke="${seamFill}" stroke-width="0.8" stroke-linejoin="round" class="subregion-poly"/>
-            ${!st.unlocked ? `<path d="${sr.path}" fill="url(#patFogHatch)" pointer-events="none" opacity="0.38"/>` : ""}
           </g>
         `;
       })
@@ -1001,10 +1000,6 @@
             <stop offset="100%" stop-color="rgba(15,23,42,0.16)"/>
           </radialGradient>
 
-          <pattern id="patFogHatch" width="9" height="9" patternUnits="userSpaceOnUse" patternTransform="rotate(35)">
-            <line x1="0" y1="0" x2="0" y2="9" stroke="#475569" stroke-width="1.6" opacity="0.28"/>
-          </pattern>
-
           <filter id="islandShadow" x="-18%" y="-18%" width="136%" height="136%">
             <feDropShadow dx="0" dy="9" stdDeviation="10" flood-color="#04223b" flood-opacity="0.46"/>
           </filter>
@@ -1020,20 +1015,6 @@
 
         <!-- Oversized Full-Bleed Ocean Canvas -->
         <rect x="-2400" y="-2000" width="5600" height="4800" fill="url(#oceanGrad_${island.id})"/>
-
-        <!-- Subtle Nautical Latitude/Longitude Rhumb Grid -->
-        <g stroke="rgba(255,255,255,0.08)" stroke-width="1" stroke-dasharray="6 9" pointer-events="none">
-          <line x1="-1200" y1="0" x2="2000" y2="0"/>
-          <line x1="-1200" y1="150" x2="2000" y2="150"/>
-          <line x1="-1200" y1="300" x2="2000" y2="300"/>
-          <line x1="-1200" y1="450" x2="2000" y2="450"/>
-          <line x1="-1200" y1="600" x2="2000" y2="600"/>
-          <line x1="0" y1="-900" x2="0" y2="1600"/>
-          <line x1="200" y1="-900" x2="200" y2="1600"/>
-          <line x1="400" y1="-900" x2="400" y2="1600"/>
-          <line x1="600" y1="-900" x2="600" y2="1600"/>
-          <line x1="800" y1="-900" x2="800" y2="1600"/>
-        </g>
 
         <!-- Animated Ocean Wave Shimmers -->
         <g class="arch-waves-layer" fill="none" stroke="rgba(255,255,255,0.22)" stroke-width="2" stroke-linecap="round" pointer-events="none">
