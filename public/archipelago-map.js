@@ -181,21 +181,79 @@
       .replace(/'/g, "&#39;");
   }
 
-  function buildSmoothPathFromPoints(points) {
+  function formatLessonTag(lessonNum) {
+    const n = Math.max(1, Number(lessonNum) || 1);
+    const u = Math.floor((n - 1) / 10) + 1;
+    const lvl = ((n - 1) % 10) + 1;
+    return `${u}-${lvl}`;
+  }
+
+  function buildSmoothPathFromPoints(points, maxSegmentIndex) {
     if (!points || points.length < 2) return "";
+    const limit =
+      typeof maxSegmentIndex === "number"
+        ? Math.min(points.length - 1, maxSegmentIndex)
+        : points.length - 1;
+    if (limit <= 0) return "";
     const fmt = (n) => Number(n).toFixed(1);
     let d = `M ${fmt(points[0].x)},${fmt(points[0].y)}`;
     if (points.length === 2) return d + ` L ${fmt(points[1].x)},${fmt(points[1].y)}`;
-    for (let i = 0; i < points.length - 1; i++) {
-      const p0 = points[Math.max(0, i - 1)];
+
+    const tangents = points.map((p, i) => {
+      if (i === 0) return { x: points[1].x - points[0].x, y: points[1].y - points[0].y };
+      if (i === points.length - 1) {
+        return { x: points[i].x - points[i - 1].x, y: points[i].y - points[i - 1].y };
+      }
+      const dx1 = p.x - points[i - 1].x;
+      const dy1 = p.y - points[i - 1].y;
+      const dx2 = points[i + 1].x - p.x;
+      const dy2 = points[i + 1].y - p.y;
+      const l1 = Math.hypot(dx1, dy1) || 1;
+      const l2 = Math.hypot(dx2, dy2) || 1;
+      let ux = dx1 / l1 + dx2 / l2;
+      let uy = dy1 / l1 + dy2 / l2;
+      let ul = Math.hypot(ux, uy);
+      if (ul < 1e-4) {
+        ux = -dy1 / l1;
+        uy = dx1 / l1;
+        ul = 1;
+      }
+      const avgL = (l1 + l2) * 0.5;
+      return { x: (ux / ul) * avgL, y: (uy / ul) * avgL };
+    });
+
+    for (let i = 0; i < limit; i++) {
       const p1 = points[i];
       const p2 = points[i + 1];
-      const p3 = points[Math.min(points.length - 1, i + 2)];
-      const cp1x = p1.x + (p2.x - p0.x) / 6;
-      const cp1y = p1.y + (p2.y - p0.y) / 6;
-      const cp2x = p2.x - (p3.x - p1.x) / 6;
-      const cp2y = p2.y - (p3.y - p1.y) / 6;
-      d += ` C ${fmt(cp1x)},${fmt(cp1y)} ${fmt(cp2x)},${fmt(cp2y)} ${fmt(p2.x)},${fmt(p2.y)}`;
+      const segX = p2.x - p1.x;
+      const segY = p2.y - p1.y;
+      const segL = Math.hypot(segX, segY) || 1;
+      const t1 = tangents[i];
+      const t2 = tangents[i + 1];
+      const t1L = Math.hypot(t1.x, t1.y) || 1;
+      const t2L = Math.hypot(t2.x, t2.y) || 1;
+
+      const h = segL * 0.37;
+      let c1x = p1.x + (t1.x / t1L) * h;
+      let c1y = p1.y + (t1.y / t1L) * h;
+      let c2x = p2.x - (t2.x / t2L) * h;
+      let c2y = p2.y - (t2.y / t2L) * h;
+
+      const nx = -segY / segL;
+      const ny = segX / segL;
+      const dev1 = (c1x - p1.x) * nx + (c1y - p1.y) * ny;
+      const dev2 = (c2x - p2.x) * nx + (c2y - p2.y) * ny;
+      const maxDev = Math.max(Math.abs(dev1), Math.abs(dev2));
+      if (maxDev < segL * 0.14) {
+        const bowSign = i % 2 === 0 ? 1 : -1;
+        const bow = (segL * 0.19 - maxDev) * bowSign;
+        c1x += nx * bow;
+        c1y += ny * bow;
+        c2x += nx * bow;
+        c2y += ny * bow;
+      }
+
+      d += ` C ${fmt(c1x)},${fmt(c1y)} ${fmt(c2x)},${fmt(c2y)} ${fmt(p2.x)},${fmt(p2.y)}`;
     }
     return d;
   }
@@ -1162,23 +1220,27 @@
       }
     }
 
-    // Completed trail overlay along the winding on-island path
+    // Completed trail overlay along the winding on-island path (exact slice of full curvy unit spline)
     let highestDoneIdx = -1;
     for (let i = 0; i < 10; i++) {
       if (state.completedLessons[unit.startLesson + i]) highestDoneIdx = i;
     }
-    const donePts = [];
-    if (highestDoneIdx >= 0) {
-      if (sr.entryPoint) donePts.push(sr.entryPoint);
-      for (let i = 0; i <= highestDoneIdx; i++) donePts.push(nodes[i]);
-      if (highestDoneIdx === 9 && sr.exitPoint) donePts.push(sr.exitPoint);
-    }
-    const doneTrailPath = donePts.length >= 2 ? buildSmoothPathFromPoints(donePts) : "";
+    const fullTrailPts = [];
+    if (sr.entryPoint) fullTrailPts.push(sr.entryPoint);
+    for (let i = 0; i < nodes.length; i++) fullTrailPts.push(nodes[i]);
+    if (sr.exitPoint) fullTrailPts.push(sr.exitPoint);
+    const doneSegCount =
+      highestDoneIdx >= 0
+        ? (sr.entryPoint ? 1 : 0) + highestDoneIdx + (highestDoneIdx === 9 && sr.exitPoint ? 1 : 0)
+        : 0;
+    const doneTrailPath =
+      doneSegCount >= 1 ? buildSmoothPathFromPoints(fullTrailPts, doneSegCount) : "";
 
     // Build all 10 stepping-stone lesson nodes directly on the island
     const nodesHtml = nodes
       .map((pt, idx) => {
         const lessonNum = unit.startLesson + idx;
+        const levelLabel = `${sr.unitId}-${idx + 1}`;
         const done = state.completedLessons[lessonNum];
         const unlocked = cb.isLessonUnlocked(lessonNum);
         const isCurrent = unlocked && !done && lessonNum === nextGlobalLesson;
@@ -1215,7 +1277,7 @@
           `;
         }
 
-        const pillW = Math.max(nodeR * 2.4, tagFontSz * 3.05);
+        const pillW = Math.max(nodeR * 2.45, tagFontSz * (levelLabel.length * 0.64 + 0.95));
         const pillH = Math.max(nodeR * 0.9, tagFontSz * 1.42);
         const pillY = nodeR + pillH * 0.7;
         const pillBg = isCurrent
@@ -1241,7 +1303,7 @@
               ${innerSvg}
               <g transform="translate(0, ${pillY.toFixed(2)})">
                 <rect x="${(-pillW / 2).toFixed(2)}" y="${(-pillH / 2).toFixed(2)}" width="${pillW.toFixed(2)}" height="${pillH.toFixed(2)}" rx="${(pillH / 2).toFixed(2)}" fill="${pillBg}" stroke="rgba(255,255,255,0.36)" stroke-width="${Math.max(0.35, nodeR * 0.07).toFixed(2)}"/>
-                <text x="0" y="${(tagFontSz * 0.35).toFixed(2)}" text-anchor="middle" fill="#ffffff" font-size="${tagFontSz.toFixed(2)}" font-weight="800" font-family="Plus Jakarta Sans, sans-serif">L${lessonNum}</text>
+                <text x="0" y="${(tagFontSz * 0.35).toFixed(2)}" text-anchor="middle" fill="#ffffff" font-size="${tagFontSz.toFixed(2)}" font-weight="800" font-family="Plus Jakarta Sans, sans-serif">${levelLabel}</text>
               </g>
             </g>
           `;
@@ -1253,7 +1315,7 @@
              data-unlocked="${unlocked ? "1" : "0"}"
              role="button"
              tabindex="0"
-             aria-label="Lesson ${lessonNum}${done ? `, completed ${done.bestAcc}%` : unlocked ? ", unlocked, tap to start" : `, locked, complete Lesson ${lessonNum - 1} first`}"
+             aria-label="Level ${levelLabel}${done ? `, completed ${done.bestAcc}%` : unlocked ? ", unlocked, tap to start" : `, locked, complete Level ${formatLessonTag(lessonNum - 1)} first`}"
              transform="translate(${pt.x}, ${pt.y})">
             <circle r="${hitR.toFixed(1)}" fill="transparent"/>
             ${
@@ -1266,7 +1328,7 @@
             ${innerSvg}
             <g transform="translate(0, ${pillY.toFixed(2)})" pointer-events="none">
               <rect x="${(-pillW / 2).toFixed(2)}" y="${(-pillH / 2).toFixed(2)}" width="${pillW.toFixed(2)}" height="${pillH.toFixed(2)}" rx="${(pillH / 2).toFixed(2)}" fill="${pillBg}" stroke="rgba(255,255,255,0.42)" stroke-width="${Math.max(0.4, nodeR * 0.08).toFixed(2)}"/>
-              <text x="0" y="${(tagFontSz * 0.35).toFixed(2)}" text-anchor="middle" fill="#ffffff" font-size="${tagFontSz.toFixed(2)}" font-weight="800" font-family="Plus Jakarta Sans, sans-serif">L${lessonNum}</text>
+              <text x="0" y="${(tagFontSz * 0.35).toFixed(2)}" text-anchor="middle" fill="#ffffff" font-size="${tagFontSz.toFixed(2)}" font-weight="800" font-family="Plus Jakarta Sans, sans-serif">${levelLabel}</text>
             </g>
           </g>
         `;
@@ -1879,7 +1941,7 @@
             <button type="button" id="archContinueNextBtn"
                     class="duo-btn px-3.5 py-1.5 rounded-full bg-[#58cc02] hover:bg-[#4ec000] text-white font-extrabold text-[11px] tracking-wide border-b-[3px] border-[#3d8f02] flex items-center gap-1.5 whitespace-nowrap shrink-0 min-h-[34px] shadow-md">
               <i data-lucide="play" class="w-3 h-3 fill-white shrink-0"></i>
-              <span>Play L${nextL}</span>
+              <span>Play ${formatLessonTag(nextL)}</span>
             </button>
           </div>
         </div>
