@@ -1,0 +1,33 @@
+{
+  "id": "/",
+  "name": "SugboLingo — Cebuano Trainer",
+  "short_name": "SugboLingo",
+  "description": "Private Cebuano frequency vocabulary trainer (5,000 words) with SM-2 spaced repetition, persistent sign-in, and Cloud Firestore sync.",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "portrait-primary",
+  "theme_color": "#58cc02",
+  "background_color": "#f8fafc",
+  "categories": ["education", "books"],
+  "icons": [
+    {
+      "src": "/pwa-192x192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/pwa-512x512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/pwa-maskable-512x512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ]
+}

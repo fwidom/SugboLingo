@@ -1,0 +1,121 @@
+{
+  "entities": {
+    "UserProgress": {
+      "title": "UserProgress",
+      "description": "Private per-user Cebuano vocabulary training progress, SM-2 spaced repetition state, completed lessons, and user preferences.",
+      "type": "object",
+      "properties": {
+        "signedInEmail": {
+          "type": "string",
+          "format": "email",
+          "description": "Verified email address of the signed-in user.",
+          "minLength": 3,
+          "maxLength": 100
+        },
+        "username": {
+          "type": "string",
+          "description": "User-configurable display username shown in the Account section.",
+          "maxLength": 32,
+          "pattern": "^[a-zA-Z0-9._\\- ]*$"
+        },
+        "ownerUid": {
+          "type": "string",
+          "description": "Firebase Authentication UID of the document owner.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "xp": {
+          "type": "number",
+          "description": "Cumulative experience points earned across lessons, SRS reviews, and mini-games."
+        },
+        "streak": {
+          "type": "number",
+          "description": "Current consecutive daily study streak."
+        },
+        "lastStudyDate": {
+          "type": "string",
+          "description": "ISO calendar date (YYYY-MM-DD) of the most recent completed session, or null.",
+          "maxLength": 32
+        },
+        "totalReviews": {
+          "type": "number",
+          "description": "Total number of flashcard answers submitted."
+        },
+        "correctReviews": {
+          "type": "number",
+          "description": "Total number of flashcard answers answered correctly."
+        },
+        "completedLessons": {
+          "type": "object",
+          "description": "Map of lesson number (1-500) to best accuracy and completion timestamp."
+        },
+        "srs": {
+          "type": "object",
+          "description": "Map of vocabulary word rank (1-5000) to SM-2 state (reps, interval, ef, nextReview, lapses, lastMode)."
+        },
+        "soundEnabled": {
+          "type": "boolean",
+          "description": "Whether Web Audio feedback tones and sound effects are enabled."
+        },
+        "darkMode": {
+          "type": "boolean",
+          "description": "Whether dark mode theme is active."
+        },
+        "typingMode": {
+          "type": "boolean",
+          "description": "Whether typing input mode is active for Cebuano translation/fill-in-the-blank exercises."
+        },
+        "activeUnit": {
+          "type": "number",
+          "description": "Currently selected learning unit (1-6)."
+        },
+        "activeTab": {
+          "type": "string",
+          "description": "Currently active navigation tab.",
+          "maxLength": 32
+        },
+        "lastSyncedAt": {
+          "type": "string",
+          "description": "Human-readable timestamp string of the last completed cloud sync, or null.",
+          "maxLength": 64
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the user progress document was created."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of the latest synced progress update."
+        }
+      },
+      "required": [
+        "signedInEmail",
+        "ownerUid",
+        "xp",
+        "streak",
+        "totalReviews",
+        "correctReviews",
+        "completedLessons",
+        "srs",
+        "soundEnabled",
+        "darkMode",
+        "typingMode",
+        "activeUnit",
+        "activeTab",
+        "createdAt",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/sugbolingo_users/{userId}": {
+      "schema": {
+        "$ref": "#/entities/UserProgress"
+      },
+      "description": "Per-user private progress document keyed by Firebase Auth UID, strictly readable and writable only by its verified owner."
+    }
+  }
+}

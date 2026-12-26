@@ -1,0 +1,166 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global safety net: default deny all paths
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn()
+        && request.auth.token.email is string
+        && request.auth.token.email.size() >= 3
+        && request.auth.token.email.size() <= 100
+        && request.auth.token.email_verified == true;
+    }
+
+    function isValidId(id) {
+      return id is string
+        && id.size() >= 1
+        && id.size() <= 128
+        && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isOwner(userId) {
+      return isVerifiedUser()
+        && isValidId(userId)
+        && request.auth.uid == userId;
+    }
+
+    function hasValidProgressKeys(data) {
+      return data.keys().hasAll([
+        'signedInEmail',
+        'ownerUid',
+        'xp',
+        'streak',
+        'totalReviews',
+        'correctReviews',
+        'completedLessons',
+        'srs',
+        'soundEnabled',
+        'darkMode',
+        'typingMode',
+        'activeUnit',
+        'activeTab',
+        'createdAt',
+        'updatedAt'
+      ]) && data.keys().hasOnly([
+        'signedInEmail',
+        'username',
+        'ownerUid',
+        'xp',
+        'streak',
+        'lastStudyDate',
+        'totalReviews',
+        'correctReviews',
+        'completedLessons',
+        'srs',
+        'soundEnabled',
+        'darkMode',
+        'typingMode',
+        'activeUnit',
+        'activeTab',
+        'lastSyncedAt',
+        'createdAt',
+        'updatedAt'
+      ]);
+    }
+
+    function isValidUserProgress(data) {
+      return hasValidProgressKeys(data)
+        && data.signedInEmail is string
+        && data.signedInEmail.size() >= 3
+        && data.signedInEmail.size() <= 100
+        && data.signedInEmail == request.auth.token.email
+        && (!('username' in data) || data.username == null || (data.username is string && data.username.size() <= 32 && data.username.matches('^[a-zA-Z0-9._\\- ]*$')))
+        && isValidId(data.ownerUid)
+        && data.ownerUid == request.auth.uid
+        && data.xp is number
+        && data.xp >= 0
+        && data.xp <= 10000000
+        && data.streak is number
+        && data.streak >= 0
+        && data.streak <= 100000
+        && (!('lastStudyDate' in data) || data.lastStudyDate == null || (data.lastStudyDate is string && data.lastStudyDate.size() <= 32))
+        && data.totalReviews is number
+        && data.totalReviews >= 0
+        && data.totalReviews <= 10000000
+        && data.correctReviews is number
+        && data.correctReviews >= 0
+        && data.correctReviews <= data.totalReviews
+        && data.completedLessons is map
+        && data.completedLessons.size() <= 500
+        && data.srs is map
+        && data.srs.size() <= 5000
+        && data.soundEnabled is bool
+        && data.darkMode is bool
+        && data.typingMode is bool
+        && data.activeUnit is number
+        && data.activeUnit >= 1
+        && data.activeUnit <= 6
+        && data.activeTab is string
+        && data.activeTab.size() <= 32
+        && (!('lastSyncedAt' in data) || data.lastSyncedAt == null || (data.lastSyncedAt is string && data.lastSyncedAt.size() <= 64))
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    // One-time read-only migration access for the original owner's pre-public legacy document
+    match /sugbolingo_users/freedommendoza40@gmail.com {
+      allow get: if isVerifiedUser()
+        && request.auth.token.email == "freedommendoza40@gmail.com";
+      allow list, create, update, delete: if false;
+    }
+
+    // Per-user private progress documents keyed by Firebase Auth UID
+    match /sugbolingo_users/{userId} {
+      allow get: if isOwner(userId);
+      allow list: if false;
+
+      allow create: if isOwner(userId)
+        && isValidUserProgress(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      allow update: if isOwner(userId)
+        && isValidUserProgress(incoming())
+        && (
+          incoming().ownerUid == existing().ownerUid
+          && incoming().signedInEmail == existing().signedInEmail
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly([
+            'username',
+            'xp',
+            'streak',
+            'lastStudyDate',
+            'totalReviews',
+            'correctReviews',
+            'completedLessons',
+            'srs',
+            'soundEnabled',
+            'darkMode',
+            'typingMode',
+            'activeUnit',
+            'activeTab',
+            'lastSyncedAt',
+            'updatedAt'
+          ])
+        );
+
+      allow delete: if false;
+    }
+  }
+}

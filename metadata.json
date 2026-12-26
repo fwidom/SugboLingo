@@ -1,0 +1,6 @@
+{
+  "name": "SugboLingo",
+  "description": "Private Cebuano frequency vocabulary trainer (5,000 words) with SM-2 spaced repetition, Firebase Google Authentication, and automatic Cloud Firestore sync.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

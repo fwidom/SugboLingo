@@ -1,0 +1,1917 @@
+/* ============================================================================
+ * SugboLingo Interactive Full-Screen Animated Archipelago Adventure Map
+ * window.SugboArchipelago
+ * - Large, high-resolution realistic Philippine islands with curved coastlines
+ * - Seamless unified island landmass with line-only internal unit borders
+ * - Clean numbered overview badges (1..50) and "Unit 1".."Unit 50" subregion titles
+ * - 4 culturally-styled animated ships sailing in an open-sea fleet below each island
+ * - Zoom-in subregion adventure trail in iOS Liquid Glass sheet with strict prerequisite locking
+ * - Clickable animated cultural landmarks with Cebuano/EN/TL cultural modal
+ * - Ocean waves, seagulls, boat SFX, and Visayan island music toggle
+ * ============================================================================ */
+(function () {
+  // Fallback framing viewBox (replaced dynamically per-island & per-viewport to maximize space)
+  const FALLBACK_VIEWBOX = { x: 150, y: 20, w: 500, h: 490 };
+
+  // Strategic open-water positions INSIDE each island's bounding box (verified zero land/islet overlap):
+  // - onDemand: always floating in open sea for on-demand word review
+  // - due: appears in a second open-sea pocket whenever words are due for review
+  const REVIEW_SHIPS_BY_ISLAND = {
+    bohol: {
+      onDemand: { x: 248, y: 158, dir: 1 },
+      due: { x: 576, y: 422, dir: -1 },
+    },
+    leyte: {
+      onDemand: { x: 312, y: 368, dir: 1 },
+      due: { x: 486, y: 76, dir: -1 },
+    },
+    negros: {
+      onDemand: { x: 288, y: 196, dir: 1 },
+      due: { x: 514, y: 312, dir: -1 },
+    },
+    cebu: {
+      onDemand: { x: 280, y: 186, dir: 1 },
+      due: { x: 468, y: 384, dir: -1 },
+    },
+    mindanao: {
+      onDemand: { x: 294, y: 406, dir: 1 },
+      due: { x: 344, y: 108, dir: -1 },
+    },
+  };
+
+  let cb = null;
+  let activeIslandIndex = 0;
+  let zoomedUnitId = null;
+  let currentViewBox = Object.assign({}, FALLBACK_VIEWBOX);
+  let targetViewBox = Object.assign({}, FALLBACK_VIEWBOX);
+  let animFrameId = null;
+  let slideAnimClass = "";
+  let keyboardBound = false;
+  let modalBound = false;
+  let headerZoomBound = false;
+  let resizeBound = false;
+  let resizeTimer = null;
+  const islandBoundsCache = {};
+
+  // Pointer gesture state (swipe between islands at overview, pan when zoomed)
+  let pointerState = {
+    active: false,
+    startX: 0,
+    startY: 0,
+    lastX: 0,
+    lastY: 0,
+    dragging: false,
+    mode: "none",
+    startVb: null,
+  };
+
+  function getData() {
+    return window.SUGBO_ARCHIPELAGO_DATA || { ISLANDS: [], UNITS_50: [] };
+  }
+
+  function getActiveIsland() {
+    const { ISLANDS } = getData();
+    return ISLANDS[activeIslandIndex] || ISLANDS[0] || null;
+  }
+
+  function getShipScaleForIsland(island) {
+    if (!island) return 0.9;
+    return island.id === "bohol" || island.id === "mindanao" ? 0.92 : 0.74;
+  }
+
+  function getIslandContentBounds(island) {
+    if (!island) return { minX: 180, maxX: 620, minY: 40, maxY: 500, w: 440, h: 460, cx: 400, cy: 270 };
+    if (islandBoundsCache[island.id]) return islandBoundsCache[island.id];
+
+    let minX = Infinity;
+    let maxX = -Infinity;
+    let minY = Infinity;
+    let maxY = -Infinity;
+
+    const scanPath = (d) => {
+      const nums = (d || "").match(/-?\d+(\.\d+)?/g);
+      if (!nums) return;
+      for (let i = 0; i < nums.length - 1; i += 2) {
+        const x = parseFloat(nums[i]);
+        const y = parseFloat(nums[i + 1]);
+        if (x < minX) minX = x;
+        if (x > maxX) maxX = x;
+        if (y < minY) minY = y;
+        if (y > maxY) maxY = y;
+      }
+    };
+
+    scanPath(island.coastPath);
+    (island.satellitePaths || []).forEach(scanPath);
+
+    if (!Number.isFinite(minX)) {
+      minX = 180;
+      maxX = 620;
+      minY = 40;
+      maxY = 500;
+    }
+
+    // Small reef & coastline breathing margin
+    minX -= 10;
+    maxX += 10;
+    minY -= 10;
+    maxY += 10;
+
+    // Ensure strategic review ships also stay inside the framed bounds
+    const docks = REVIEW_SHIPS_BY_ISLAND[island.id];
+    const s = getShipScaleForIsland(island);
+    if (docks) {
+      [docks.onDemand, docks.due].forEach((pt) => {
+        if (!pt) return;
+        minX = Math.min(minX, pt.x - 36 * s);
+        maxX = Math.max(maxX, pt.x + 36 * s);
+        minY = Math.min(minY, pt.y - 36 * s);
+        maxY = Math.max(maxY, pt.y + 44 * s);
+      });
+    }
+
+    const bounds = {
+      minX,
+      maxX,
+      minY,
+      maxY,
+      w: Math.max(120, maxX - minX),
+      h: Math.max(120, maxY - minY),
+      cx: (minX + maxX) / 2,
+      cy: (minY + maxY) / 2,
+    };
+    islandBoundsCache[island.id] = bounds;
+    return bounds;
+  }
+
+  function getOverviewViewBox(islandOverride) {
+    const island = islandOverride || getActiveIsland();
+    if (!island) return Object.assign({}, FALLBACK_VIEWBOX);
+
+    const b = getIslandContentBounds(island);
+    const vw = Math.max(320, window.innerWidth || 390);
+    const vh = Math.max(420, window.innerHeight || 780);
+    const isMobile = vw < 640;
+
+    // Exact UI chrome safe margins so the island fills 100% of the visible ocean space
+    // between the top glass progress bar and the bottom floating nav bar
+    const padLeft = isMobile ? 6 : 20;
+    const padRight = isMobile ? 6 : 20;
+    const padTop = isMobile ? 142 : 138;
+    const padBottom = isMobile ? 86 : 88;
+
+    const availW = Math.max(180, vw - padLeft - padRight);
+    const availH = Math.max(180, vh - padTop - padBottom);
+
+    const scale = Math.min(availW / b.w, availH / b.h);
+    const w = vw / scale;
+    const h = vh / scale;
+    const x = b.cx - (padLeft + availW / 2) / scale;
+    const y = b.cy - (padTop + availH / 2) / scale;
+
+    return { x, y, w, h, scale, padBottom };
+  }
+
+  function escapeHtml(str) {
+    return String(str == null ? "" : str)
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;")
+      .replace(/'/g, "&#39;");
+  }
+
+  function buildSmoothPathFromPoints(points) {
+    if (!points || points.length < 2) return "";
+    const fmt = (n) => Number(n).toFixed(1);
+    let d = `M ${fmt(points[0].x)},${fmt(points[0].y)}`;
+    if (points.length === 2) return d + ` L ${fmt(points[1].x)},${fmt(points[1].y)}`;
+    for (let i = 0; i < points.length - 1; i++) {
+      const p0 = points[Math.max(0, i - 1)];
+      const p1 = points[i];
+      const p2 = points[i + 1];
+      const p3 = points[Math.min(points.length - 1, i + 2)];
+      const cp1x = p1.x + (p2.x - p0.x) / 6;
+      const cp1y = p1.y + (p2.y - p0.y) / 6;
+      const cp2x = p2.x - (p3.x - p1.x) / 6;
+      const cp2y = p2.y - (p3.y - p1.y) / 6;
+      d += ` C ${fmt(cp1x)},${fmt(cp1y)} ${fmt(cp2x)},${fmt(cp2y)} ${fmt(p2.x)},${fmt(p2.y)}`;
+    }
+    return d;
+  }
+
+  function transformBoxForSubregion(sr) {
+    const ov = getOverviewViewBox();
+    const [bx, by, bw, bh] = sr.zoomBox;
+    // Compute exact framing bounds covering the subregion + all 10 lesson nodes + entry/exit border points
+    let minX = bx;
+    let maxX = bx + bw;
+    let minY = by;
+    let maxY = by + bh;
+    const pts = [];
+    if (sr.entryPoint) pts.push(sr.entryPoint);
+    if (sr.exitPoint) pts.push(sr.exitPoint);
+    (sr.mapLessonNodes || []).forEach((n) => pts.push(n));
+    pts.forEach((p) => {
+      minX = Math.min(minX, p.x - 14);
+      maxX = Math.max(maxX, p.x + 14);
+      minY = Math.min(minY, p.y - 14);
+      maxY = Math.max(maxY, p.y + 18);
+    });
+
+    const contentW = Math.max(58, maxX - minX + 18);
+    const contentH = Math.max(58, maxY - minY + 18);
+    const cx = (minX + maxX) / 2;
+    const cy = (minY + maxY) / 2;
+
+    const vw = Math.max(320, window.innerWidth || 390);
+    const vh = Math.max(420, window.innerHeight || 780);
+    const isMobile = vw < 640;
+
+    // Frame squarely inside the open ocean between top progress bar & compact bottom unit bar + nav
+    const padLeft = isMobile ? 16 : 36;
+    const padRight = isMobile ? 16 : 36;
+    const padTop = isMobile ? 148 : 144;
+    const padBottom = isMobile ? 164 : 162;
+
+    const availW = Math.max(180, vw - padLeft - padRight);
+    const availH = Math.max(180, vh - padTop - padBottom);
+
+    const scale = Math.min(availW / contentW, availH / contentH);
+    const minW = Math.max(68, ov.w * 0.16);
+    const w = Math.max(minW, Math.min(ov.w * 0.92, vw / scale));
+    const effectiveScale = vw / w;
+    const h = vh / effectiveScale;
+    const x = cx - (padLeft + availW / 2) / effectiveScale;
+    const y = cy - (padTop + availH / 2) / effectiveScale;
+    return { x, y, w, h };
+  }
+
+  function clampViewBox(vb) {
+    const ov = getOverviewViewBox();
+    const aspect = ov.h / ov.w;
+    const minW = Math.max(68, ov.w * 0.16);
+    const w = Math.max(minW, Math.min(ov.w, vb.w));
+    const h = w * aspect;
+    const padX = ov.w * 0.22;
+    const padY = ov.h * 0.22;
+    const minX = ov.x - padX;
+    const maxX = ov.x + ov.w + padX - w;
+    const minY = ov.y - padY;
+    const maxY = ov.y + ov.h + padY - h;
+    const x = Math.max(minX, Math.min(maxX, vb.x));
+    const y = Math.max(minY, Math.min(maxY, vb.y));
+    return { x, y, w, h };
+  }
+
+  function applyViewBoxImmediate(vb) {
+    currentViewBox = clampViewBox(vb);
+    const svg = document.getElementById("archipelagoSvg");
+    if (svg) {
+      svg.setAttribute(
+        "viewBox",
+        `${currentViewBox.x.toFixed(1)} ${currentViewBox.y.toFixed(1)} ${currentViewBox.w.toFixed(1)} ${currentViewBox.h.toFixed(1)}`
+      );
+    }
+    updateZoomReadout();
+  }
+
+  function animateViewBoxTo(nextVb, durationMs = 360) {
+    targetViewBox = clampViewBox(nextVb);
+    if (animFrameId) {
+      cancelAnimationFrame(animFrameId);
+      animFrameId = null;
+    }
+    const reduced =
+      window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    if (reduced || durationMs <= 0) {
+      applyViewBoxImmediate(targetViewBox);
+      return;
+    }
+    const startVb = Object.assign({}, currentViewBox);
+    const startTime = performance.now();
+    function step(now) {
+      const t = Math.min(1, (now - startTime) / durationMs);
+      const ease = 1 - Math.pow(1 - t, 3);
+      applyViewBoxImmediate({
+        x: startVb.x + (targetViewBox.x - startVb.x) * ease,
+        y: startVb.y + (targetViewBox.y - startVb.y) * ease,
+        w: startVb.w + (targetViewBox.w - startVb.w) * ease,
+        h: startVb.h + (targetViewBox.h - startVb.h) * ease,
+      });
+      if (t < 1) {
+        animFrameId = requestAnimationFrame(step);
+      } else {
+        animFrameId = null;
+      }
+    }
+    animFrameId = requestAnimationFrame(step);
+  }
+
+  function updateZoomReadout() {
+    const el = document.getElementById("mapZoomBadge");
+    if (!el) return;
+    const ov = getOverviewViewBox();
+    const zoomPct = Math.round((ov.w / currentViewBox.w) * 100);
+    el.textContent = `${zoomPct}%`;
+  }
+
+  function zoomByFactor(factor) {
+    const ov = getOverviewViewBox();
+    const aspect = ov.h / ov.w;
+    const minW = Math.max(68, ov.w * 0.16);
+    const cx = currentViewBox.x + currentViewBox.w / 2;
+    const cy = currentViewBox.y + currentViewBox.h / 2;
+    const nw = Math.max(minW, Math.min(ov.w, currentViewBox.w * factor));
+    const nh = nw * aspect;
+    animateViewBoxTo({ x: cx - nw / 2, y: cy - nh / 2, w: nw, h: nh }, 220);
+  }
+
+  function resetOverviewZoom() {
+    zoomedUnitId = null;
+    animateViewBoxTo(getOverviewViewBox(), 320);
+    updateOnMapPathwayLayer();
+    updateSubregionPanel();
+    updateShipsVisibility();
+  }
+
+  function updateShipsVisibility() {
+    const shipsLayer = document.getElementById("archipelagoShipsLayer");
+    if (!shipsLayer) return;
+    const hide = zoomedUnitId !== null;
+    shipsLayer.style.opacity = hide ? "0.14" : "1";
+    shipsLayer.style.pointerEvents = hide ? "none" : "auto";
+  }
+
+  // ===========================================================================
+  // SVG ICON RENDERERS FOR SHIP SAILS (MATCHING ORIGINAL BUTTON SYMBOLS)
+  // ===========================================================================
+  function renderSailSymbolSvg(iconName, strokeColor) {
+    const s = strokeColor || "#0f172a";
+    switch (iconName) {
+      case "repeat":
+        return `
+          <g fill="none" stroke="${s}" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" transform="translate(-10,-10) scale(0.84)">
+            <path d="m17 2 4 4-4 4"/>
+            <path d="M3 11v-1a4 4 0 0 1 4-4h14"/>
+            <path d="m7 22-4-4 4-4"/>
+            <path d="M21 13v1a4 4 0 0 1-4 4H3"/>
+          </g>
+        `;
+      case "gamepad-2":
+        return `
+          <g fill="none" stroke="${s}" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" transform="translate(-10,-10) scale(0.84)">
+            <line x1="6" x2="10" y1="11" y2="11"/>
+            <line x1="8" x2="8" y1="9" y2="13"/>
+            <line x1="15" x2="15.01" y1="12" y2="12"/>
+            <line x1="18" x2="18.01" y1="10" y2="10"/>
+            <path d="M17.32 5H6.68a4 4 0 0 0-3.978 3.59c-.006.052-.01.101-.017.152C2.604 9.416 2 14.456 2 16a3 3 0 0 0 3 3c1 0 1.5-.5 2-1l1.414-1.414A2 2 0 0 1 9.828 16h4.344a2 2 0 0 1 1.414.586L17 18c.5.5 1 1 2 1a3 3 0 0 0 3-3c0-1.545-.604-6.584-.685-7.258-.007-.05-.011-.1-.017-.151A4 4 0 0 0 17.32 5z"/>
+          </g>
+        `;
+      case "library":
+        return `
+          <g fill="none" stroke="${s}" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" transform="translate(-10,-10) scale(0.84)">
+            <path d="m16 6 4 14"/>
+            <path d="M12 6v14"/>
+            <path d="M8 8v12"/>
+            <path d="M4 4v16"/>
+          </g>
+        `;
+      case "user-circle":
+      default:
+        return `
+          <g fill="none" stroke="${s}" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" transform="translate(-10,-10) scale(0.84)">
+            <circle cx="12" cy="12" r="10"/>
+            <circle cx="12" cy="10" r="3"/>
+            <path d="M7 20.662V19a2 2 0 0 1 2-2h6a2 2 0 0 1 2 2v1.662"/>
+          </g>
+        `;
+    }
+  }
+
+  // ===========================================================================
+  // CULTURALLY TAILORED ANIMATED SHIP SVG RENDERER (5 ISLAND STYLES)
+  // ===========================================================================
+  function renderCulturalShipSvg(island, ship, dockPos, dueCount) {
+    const culture = island.shipCulture;
+    const style = culture.style;
+    const x = dockPos.x;
+    const y = dockPos.y;
+    const flip = dockPos.dir < 0 ? -1 : 1;
+    const delay = ship.delay || "0s";
+    const isDueShip = Boolean(ship.isDueShip);
+
+    let shipArt = "";
+
+    if (style === "bohol_baroto") {
+      shipArt = `
+        <g transform="scale(${flip}, 1)">
+          <path d="M-36,17 L36,17" stroke="#d97706" stroke-width="2.4" stroke-linecap="round"/>
+          <path d="M-16,13 L-22,17 M16,13 L22,17" stroke="#b45309" stroke-width="2"/>
+          <path d="M-34,11 Q-26,22 0,22 Q26,22 36,9 Q22,13 0,13 Q-22,13 -34,11 Z" fill="${culture.hullColor}" stroke="#451a03" stroke-width="1.4"/>
+          <path d="M-26,14 Q0,17 28,13" stroke="${culture.trimColor}" stroke-width="2" fill="none"/>
+          <line x1="0" y1="13" x2="0" y2="-36" stroke="#78350f" stroke-width="2.8" stroke-linecap="round"/>
+          <path d="M-24,-31 Q0,-35 24,-31" stroke="#92400e" stroke-width="2.2" fill="none"/>
+          <path d="M-23,-30 Q-28,-10 -20,6 Q0,2 22,6 Q29,-10 23,-30 Q0,-33 -23,-30 Z" fill="${culture.sailMain}" stroke="${culture.sailAccent}" stroke-width="2"/>
+          <path d="M-22,-24 Q0,-27 22,-24" stroke="${culture.sailAccent}" stroke-width="2.4" fill="none" opacity="0.85"/>
+          <path d="M-20,0 Q0,-3 20,0" stroke="${culture.trimColor}" stroke-width="2.2" fill="none" opacity="0.85"/>
+          <path d="M0,-36 L14,-32 L0,-28 Z" fill="${culture.sailAccent}"/>
+        </g>
+      `;
+    } else if (style === "leyte_balangay") {
+      shipArt = `
+        <g transform="scale(${flip}, 1)">
+          <path d="M-38,4 Q-32,22 0,22 Q32,22 40,2 Q32,12 24,13 L-24,13 Q-31,12 -38,4 Z" fill="${culture.hullColor}" stroke="#3b150c" stroke-width="1.5"/>
+          <path d="M-30,14 Q0,19 32,13" stroke="${culture.trimColor}" stroke-width="2.3" fill="none"/>
+          <polygon points="-14,15 -10,18 -14,20 -18,18" fill="${culture.trimColor}"/>
+          <polygon points="0,16 4,19 0,21 -4,19" fill="${culture.trimColor}"/>
+          <polygon points="14,15 18,18 14,20 10,18" fill="${culture.trimColor}"/>
+          <line x1="0" y1="13" x2="0" y2="-38" stroke="#5c2414" stroke-width="3" stroke-linecap="round"/>
+          <path d="M-24,-32 Q-29,-12 -22,6 Q0,2 23,6 Q30,-12 24,-32 Q0,-35 -24,-32 Z" fill="${culture.sailMain}" stroke="${culture.sailAccent}" stroke-width="2.2"/>
+          <path d="M-23,-26 L23,-26" stroke="${culture.sailAccent}" stroke-width="3.2"/>
+          <path d="M-21,1 L21,1" stroke="${culture.trimColor}" stroke-width="2.4"/>
+          <path d="M0,-38 Q12,-41 20,-35 Q12,-31 0,-32 Z" fill="${culture.sailAccent}"/>
+        </g>
+      `;
+    } else if (style === "negros_paraw") {
+      shipArt = `
+        <g transform="scale(${flip}, 1)">
+          <path d="M-38,18 L38,18" stroke="#f59e0b" stroke-width="2.4" stroke-linecap="round"/>
+          <path d="M-34,12 Q-20,22 0,22 Q24,22 38,10 Q18,14 0,14 Q-20,14 -34,12 Z" fill="${culture.hullColor}" stroke="#3b1f0f" stroke-width="1.4"/>
+          <path d="M-26,15 Q0,18 28,14" stroke="${culture.trimColor}" stroke-width="2" fill="none"/>
+          <line x1="-2" y1="14" x2="-2" y2="-38" stroke="#78350f" stroke-width="2.6" stroke-linecap="round"/>
+          <path d="M-2,-34 L-28,6 L-4,6 Z" fill="#fef3c7" stroke="#f97316" stroke-width="1.6"/>
+          <path d="M-22,-30 Q-26,-11 -20,7 Q2,3 25,7 Q31,-11 22,-31 Q2,-35 -22,-30 Z" fill="${culture.sailMain}" stroke="${culture.sailAccent}" stroke-width="2.2"/>
+          <path d="M-21,-23 Q2,-27 22,-23" stroke="${culture.trimColor}" stroke-width="2.8" fill="none"/>
+          <path d="M-19,2 Q2,-2 22,2" stroke="${culture.sailAccent}" stroke-width="2.4" fill="none"/>
+          <path d="M-2,-38 L13,-34 L-2,-30 Z" fill="${culture.trimColor}"/>
+        </g>
+      `;
+    } else if (style === "cebu_karakoa") {
+      shipArt = `
+        <g transform="scale(${flip}, 1)">
+          <path d="M-40,3 Q-34,22 0,23 Q34,22 41,2 L34,11 L-32,11 Z" fill="${culture.hullColor}" stroke="#450a0a" stroke-width="1.5"/>
+          <path d="M-34,12 L35,12" stroke="${culture.trimColor}" stroke-width="2.6" stroke-linecap="round"/>
+          <line x1="-18" y1="18" x2="-22" y2="25" stroke="#fde047" stroke-width="1.6"/>
+          <line x1="-6" y1="19" x2="-9" y2="26" stroke="#fde047" stroke-width="1.6"/>
+          <line x1="6" y1="19" x2="9" y2="26" stroke="#fde047" stroke-width="1.6"/>
+          <line x1="18" y1="18" x2="22" y2="25" stroke="#fde047" stroke-width="1.6"/>
+          <line x1="0" y1="12" x2="0" y2="-40" stroke="#78350f" stroke-width="3" stroke-linecap="round"/>
+          <path d="M-25,-33 Q-30,-12 -23,6 Q0,1 24,6 Q31,-12 25,-33 Q0,-37 -25,-33 Z" fill="${culture.sailMain}" stroke="${culture.sailAccent}" stroke-width="2.3"/>
+          <path d="M-24,-27 Q0,-31 24,-27" stroke="${culture.sailAccent}" stroke-width="3.2" fill="none"/>
+          <path d="M-22,1 Q0,-3 22,1" stroke="${culture.trimColor}" stroke-width="3" fill="none"/>
+          <path d="M0,-40 L17,-36 L0,-31 Z" fill="${culture.trimColor}" stroke="${culture.sailAccent}" stroke-width="1"/>
+        </g>
+      `;
+    } else {
+      shipArt = `
+        <g transform="scale(${flip}, 1)">
+          <path d="M-39,18 L39,18" stroke="#f59e0b" stroke-width="2.5" stroke-linecap="round"/>
+          <path d="M-35,10 Q-25,22 0,22 Q26,22 37,8 Q24,13 0,13 Q-24,13 -35,10 Z" fill="${culture.hullColor}" stroke="#271207" stroke-width="1.4"/>
+          <path d="M-28,14 Q0,18 29,14" stroke="#ec4899" stroke-width="2.2" fill="none"/>
+          <line x1="0" y1="13" x2="0" y2="-39" stroke="#78350f" stroke-width="2.8" stroke-linecap="round"/>
+          <path d="M-25,-33 Q-29,-12 -23,6 Q0,2 24,6 Q30,-12 25,-33 Q0,-36 -25,-33 Z" fill="#ffffff" stroke="#7e22ce" stroke-width="2.2"/>
+          <path d="M-24,-31 Q0,-34 24,-31 L24,-25 Q0,-28 -24,-25 Z" fill="#ec4899"/>
+          <path d="M-24,-25 Q0,-28 24,-25 L24,-20 Q0,-23 -24,-20 Z" fill="#f59e0b"/>
+          <path d="M-23,-1 Q0,-4 23,-1 L22,4 Q0,1 -22,4 Z" fill="#10b981"/>
+          <path d="M-22,4 Q0,1 22,4 L21,6 Q0,3 -21,6 Z" fill="#0ea5e9"/>
+          <polygon points="-24,-18 -18,-12 -24,-6" fill="#9333ea" opacity="0.85"/>
+          <polygon points="24,-18 18,-12 24,-6" fill="#9333ea" opacity="0.85"/>
+          <path d="M0,-39 L16,-35 L0,-31 Z" fill="#ec4899"/>
+        </g>
+      `;
+    }
+
+    const badgeHtml =
+      isDueShip && dueCount > 0
+        ? `
+        <g transform="translate(26, -34)">
+          <circle r="13" fill="#f59e0b" stroke="#ffffff" stroke-width="2"/>
+          <text text-anchor="middle" y="4" fill="#451a03" font-size="10" font-weight="900" font-family="Plus Jakarta Sans, sans-serif">${dueCount > 99 ? "99+" : dueCount}</text>
+        </g>
+      `
+        : "";
+
+    const dueHaloHtml = isDueShip
+      ? `<circle cx="0" cy="-4" r="46" fill="rgba(251, 191, 36, 0.16)" stroke="rgba(253, 224, 71, 0.72)" stroke-width="1.8" stroke-dasharray="5 4" class="arch-frontier-ring" pointer-events="none"/>`
+      : "";
+
+    const pillFill = isDueShip ? "rgba(180, 83, 9, 0.90)" : "rgba(8, 25, 48, 0.74)";
+    const pillStroke = isDueShip ? "rgba(254, 240, 138, 0.92)" : "rgba(255,255,255,0.46)";
+    const labelText = isDueShip ? `${dueCount > 99 ? "99+" : dueCount} Due` : ship.label;
+
+    const shipScale = getShipScaleForIsland(island);
+    return `
+      <g class="arch-ship-btn cursor-pointer" data-ship-tab="review" data-ship-kind="${isDueShip ? "due" : "ondemand"}" role="button" tabindex="0" aria-label="${isDueShip ? `Review ${dueCount} due words` : "On-demand word review"} (${escapeHtml(culture.name)})" transform="translate(${x}, ${y}) scale(${shipScale})">
+        <g class="arch-ship-bob" style="animation-delay: ${delay}">
+          ${dueHaloHtml}
+          <ellipse cx="0" cy="24" rx="40" ry="9" fill="rgba(255,255,255,0.24)" class="arch-wake-pulse"/>
+          <path d="M-32,26 Q-14,31 0,27 Q16,23 32,27" stroke="rgba(255,255,255,0.58)" stroke-width="1.8" fill="none" stroke-linecap="round"/>
+          <circle cx="0" cy="-6" r="48" fill="transparent"/>
+          ${shipArt}
+          <g transform="translate(0, -12)">
+            <circle r="13.5" fill="${isDueShip ? "#fef3c7" : "rgba(255,255,255,0.94)"}" stroke="${isDueShip ? "#d97706" : culture.sailAccent}" stroke-width="1.6"/>
+            ${renderSailSymbolSvg("repeat", isDueShip ? "#92400e" : "#0f172a")}
+          </g>
+          ${badgeHtml}
+          <g transform="translate(0, 39)">
+            <rect x="-38" y="-11" width="76" height="21" rx="10.5" fill="${pillFill}" stroke="${pillStroke}" stroke-width="1.2"/>
+            <text text-anchor="middle" y="3.2" fill="#ffffff" font-size="10.5" font-weight="800" letter-spacing="0.02em" font-family="Plus Jakarta Sans, sans-serif">${escapeHtml(labelText)}</text>
+          </g>
+        </g>
+      </g>
+    `;
+  }
+
+  // ===========================================================================
+  // MINIATURE CULTURAL LANDMARK SVG ICONS
+  // ===========================================================================
+  function renderLandmarkGlyph(icon) {
+    switch (icon) {
+      case "hills":
+        return `
+          <path d="M-10,6 Q-5,-6 0,6 Z" fill="#92400e"/>
+          <path d="M-2,6 Q4,-8 10,6 Z" fill="#b45309"/>
+          <path d="M-6,7 Q0,-4 6,7 Z" fill="#d97706"/>
+        `;
+      case "tarsier":
+        return `
+          <circle cx="0" cy="1" r="7.5" fill="#a16207"/>
+          <circle cx="-3.2" cy="0" r="3" fill="#fef9c3"/>
+          <circle cx="3.2" cy="0" r="3" fill="#fef9c3"/>
+          <circle cx="-3.2" cy="0" r="1.5" fill="#1e293b"/>
+          <circle cx="3.2" cy="0" r="1.5" fill="#1e293b"/>
+        `;
+      case "monument":
+        return `
+          <rect x="-7" y="4" width="14" height="3.5" rx="1" fill="#b45309"/>
+          <path d="M-4,4 L-2,-6 L2,-6 L4,4 Z" fill="#f59e0b"/>
+          <circle cx="0" cy="-7" r="2.2" fill="#fef08a"/>
+        `;
+      case "river":
+        return `
+          <path d="M-9,3 Q-4,-1 0,3 Q4,7 9,3" stroke="#38bdf8" stroke-width="2.8" fill="none" stroke-linecap="round"/>
+          <path d="M-6,-2 L6,-2 L4,2 L-4,2 Z" fill="#d97706"/>
+        `;
+      case "bridge":
+        return `
+          <path d="M-10,5 L10,5" stroke="#e2e8f0" stroke-width="2.2"/>
+          <path d="M-9,5 Q0,-7 9,5" stroke="#f97316" stroke-width="2.2" fill="none"/>
+          <line x1="-4" y1="5" x2="-4" y2="0" stroke="#fdba74" stroke-width="1.3"/>
+          <line x1="4" y1="5" x2="4" y2="0" stroke="#fdba74" stroke-width="1.3"/>
+        `;
+      case "lake":
+        return `
+          <ellipse cx="0" cy="2" rx="8.5" ry="5" fill="#0284c7" stroke="#bae6fd" stroke-width="1.5"/>
+          <path d="M-4,2 Q0,0 4,2" stroke="#e0f2fe" stroke-width="1.3" fill="none"/>
+        `;
+      case "palm":
+        return `
+          <path d="M-1,7 Q0,1 2,-4" stroke="#92400e" stroke-width="2.2" fill="none"/>
+          <path d="M2,-4 Q-4,-8 -8,-4 M2,-4 Q6,-9 9,-4 M2,-4 Q0,-10 5,-8" stroke="#16a34a" stroke-width="2" fill="none" stroke-linecap="round"/>
+        `;
+      case "drum":
+        return `
+          <rect x="-6" y="-5" width="12" height="11" rx="2.5" fill="#dc2626" stroke="#fde047" stroke-width="1.4"/>
+          <path d="M-5,-2 L0,4 L5,-2" stroke="#fde047" stroke-width="1.5" fill="none"/>
+        `;
+      case "volcano":
+        return `
+          <path d="M-9,7 L-3,-5 L3,-5 L9,7 Z" fill="#57534e"/>
+          <path d="M-3,-5 L0,-2 L3,-5 Z" fill="#f97316"/>
+          <circle cx="1" cy="-8" r="2.2" fill="#e2e8f0" class="arch-smoke"/>
+        `;
+      case "university":
+        return `
+          <path d="M-8,6 L8,6 L8,-1 L-8,-1 Z" fill="#fef3c7" stroke="#b45309" stroke-width="1.2"/>
+          <polygon points="-9,-1 0,-7 9,-1" fill="#d97706"/>
+          <rect x="-2" y="1" width="4" height="5" fill="#92400e"/>
+        `;
+      case "turtle":
+        return `
+          <ellipse cx="0" cy="1" rx="7" ry="5.5" fill="#059669" stroke="#a7f3d0" stroke-width="1.2"/>
+          <circle cx="8" cy="1" r="2.2" fill="#10b981"/>
+        `;
+      case "dolphin":
+        return `
+          <path d="M-8,4 Q-2,-7 8,1 Q2,1 -2,6 Z" fill="#0284c7" stroke="#bae6fd" stroke-width="1.2"/>
+        `;
+      case "cross":
+        return `
+          <rect x="-2" y="-8" width="4" height="16" rx="1" fill="#f59e0b" stroke="#78350f" stroke-width="1"/>
+          <rect x="-7" y="-4" width="14" height="4" rx="1" fill="#f59e0b" stroke="#78350f" stroke-width="1"/>
+        `;
+      case "waterfall":
+        return `
+          <path d="M-6,-7 L6,-7 L8,7 L-8,7 Z" fill="#0284c7"/>
+          <path d="M-3,-6 L-3,6 M0,-6 L0,6 M3,-6 L3,6" stroke="#bae6fd" stroke-width="1.6" stroke-dasharray="3 2"/>
+        `;
+      case "guitar":
+        return `
+          <circle cx="-3" cy="3" r="4.5" fill="#d97706" stroke="#78350f" stroke-width="1.2"/>
+          <circle cx="-3" cy="3" r="1.4" fill="#451a03"/>
+          <line x1="0" y1="0" x2="7" y2="-7" stroke="#78350f" stroke-width="2.4" stroke-linecap="round"/>
+        `;
+      case "crown":
+        return `
+          <path d="M-8,5 L-7,-4 L-2,1 L0,-6 L2,1 L7,-4 L8,5 Z" fill="#facc15" stroke="#b45309" stroke-width="1.2"/>
+        `;
+      case "eagle":
+        return `
+          <path d="M-10,-1 Q-4,-7 0,-1 Q4,-7 10,-1 Q4,3 0,6 Q-4,3 -10,-1 Z" fill="#78350f" stroke="#fde68a" stroke-width="1.1"/>
+          <circle cx="0" cy="-2" r="2.2" fill="#fef3c7"/>
+        `;
+      case "durian":
+        return `
+          <ellipse cx="0" cy="1" rx="6.5" ry="7.5" fill="#65a30d" stroke="#365314" stroke-width="1.4"/>
+          <path d="M-4,-2 L4,4 M4,-2 L-4,4" stroke="#d9f99d" stroke-width="1.2"/>
+        `;
+      case "vinta":
+      default:
+        return `
+          <polygon points="-6,4 0,-7 7,4" fill="#ec4899" stroke="#ffffff" stroke-width="1"/>
+          <path d="M-8,5 Q0,8 8,5" stroke="#f59e0b" stroke-width="2" fill="none"/>
+        `;
+    }
+  }
+
+  // ===========================================================================
+  // RENDER ACTIVE ISLAND FULL-SCREEN SVG MAP + LIQUID GLASS HUD
+  // ===========================================================================
+  function getIslandProgress(island) {
+    let unitsConquered = 0;
+    let lessonsDone = 0;
+    const totalUnits = island.subregions.length;
+    const totalLessons = totalUnits * 10;
+    island.subregions.forEach((sr) => {
+      if (cb.isUnitCompleted(sr.unitId)) unitsConquered++;
+      const p = cb.getUnitProgress(sr.unitId);
+      lessonsDone += p.done;
+    });
+    return { unitsConquered, totalUnits, lessonsDone, totalLessons };
+  }
+
+  function buildIslandSvgHtml(island) {
+    const theme = island.oceanTheme;
+    const clipId = `islandClip_${island.id}`;
+    const dueCount = cb.getDueCount ? cb.getDueCount() : 0;
+    const reviewDocks = REVIEW_SHIPS_BY_ISLAND[island.id] || {
+      onDemand: { x: 185, y: 260, dir: 1 },
+      due: { x: 615, y: 360, dir: -1 },
+    };
+    const isDenseIsland = island.id === "cebu" || island.id === "mindanao";
+
+    // Precompute unit states so fills and line borders stay perfectly synchronized
+    const unitStateById = {};
+    island.subregions.forEach((sr) => {
+      unitStateById[sr.unitId] = {
+        completed: cb.isUnitCompleted(sr.unitId),
+        unlocked: cb.isUnitUnlocked(sr.unitId),
+        prog: cb.getUnitProgress(sr.unitId),
+      };
+    });
+
+    // 1. Seamless stroke-free territory fills (one continuous unified island — NOT chunky separate shapes!)
+    const subregionsFillHtml = island.subregions
+      .map((sr) => {
+        const st = unitStateById[sr.unitId];
+        const isSelected = zoomedUnitId === sr.unitId;
+
+        let fillUrl = "url(#gradLocked)";
+        let seamFill = "#b2c1d1";
+        let stateClass = "subregion-locked";
+        if (st.completed) {
+          fillUrl = sr.isCapital ? "url(#gradCapitalConquered)" : "url(#gradConquered)";
+          seamFill = sr.isCapital ? "#f59e0b" : "#22c55e";
+          stateClass = "subregion-conquered";
+        } else if (st.unlocked) {
+          fillUrl = sr.isCapital ? "url(#gradCapitalActive)" : "url(#gradActive)";
+          seamFill = sr.isCapital ? "#f59e0b" : "#10b981";
+          stateClass = "subregion-active";
+        }
+
+        const ariaState = st.completed
+          ? "Conquered"
+          : st.unlocked
+            ? `Unlocked, ${st.prog.done} of 10 lessons done`
+            : `Locked, complete Unit ${sr.unitId - 1} first`;
+
+        return `
+          <g class="arch-subregion ${stateClass} ${isSelected ? "subregion-selected" : ""} cursor-pointer"
+             data-unit-id="${sr.unitId}"
+             role="button"
+             tabindex="0"
+             aria-label="Unit ${sr.unitId} (${ariaState})">
+            <!-- Seamless land tint with zero shape outline; tiny matching 0.8px overlap prevents subpixel seams -->
+            <path d="${sr.path}" fill="${fillUrl}" stroke="${seamFill}" stroke-width="0.8" stroke-linejoin="round" class="subregion-poly"/>
+            ${!st.unlocked ? `<path d="${sr.path}" fill="url(#patFogHatch)" pointer-events="none" opacity="0.38"/>` : ""}
+          </g>
+        `;
+      })
+      .join("");
+
+    // 2. Clean shared internal dividing LINES only (strictly between adjacent units — never coastline loops!)
+    const borderLinesHtml = (island.borderLines || [])
+      .map((bl) => {
+        const stA = unitStateById[bl.a] || {};
+        const stB = unitStateById[bl.b] || {};
+        const isFrontier = (stA.unlocked || stB.unlocked) && !(stA.completed && stB.completed);
+        const bothDone = stA.completed && stB.completed;
+        const lineStroke = bothDone
+          ? "rgba(254, 249, 195, 0.78)"
+          : isFrontier
+            ? "rgba(255, 255, 255, 0.90)"
+            : "rgba(51, 65, 85, 0.56)";
+        const underStroke =
+          bothDone || isFrontier ? "rgba(15, 23, 42, 0.36)" : "rgba(248, 250, 252, 0.35)";
+        const dash = bothDone ? "none" : isFrontier ? "5.5 3.5" : "4 3.5";
+
+        return `
+          <path d="${bl.d}" fill="none" stroke="${underStroke}" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+          <path d="${bl.d}" fill="none" stroke="${lineStroke}" stroke-width="1.4" ${dash !== "none" ? `stroke-dasharray="${dash}"` : ""} stroke-linecap="round" stroke-linejoin="round"/>
+        `;
+      })
+      .join("");
+
+    // 3. Clean circular overview markers displaying ONLY the unit number ("1", "2", ..., "50")
+    const markersHtml = island.subregions
+      .map((sr) => {
+        const st = unitStateById[sr.unitId];
+        const isActiveFrontier = st.unlocked && !st.completed;
+        const r = isDenseIsland ? 10.5 : 12.5;
+        const fontSize = isDenseIsland ? (sr.unitId >= 10 ? 9.2 : 9.8) : sr.unitId >= 10 ? 10.5 : 11.2;
+
+        const bgFill = st.completed
+          ? "#f59e0b"
+          : st.unlocked
+            ? "#16a34a"
+            : "rgba(15, 23, 42, 0.72)";
+        const rimColor = sr.isCapital
+          ? "#fde047"
+          : st.completed
+            ? "#fef9c3"
+            : st.unlocked
+              ? "#ffffff"
+              : "rgba(226, 232, 240, 0.62)";
+        const textColor = st.completed ? "#451a03" : st.unlocked ? "#ffffff" : "#e2e8f0";
+
+        // Subtle miniature gold star dot on the capital unit (without any text banner!)
+        const capitalStarDot = sr.isCapital
+          ? `<g transform="translate(0, ${-(r + 5.5)})">
+               <polygon points="0,-4.5 1.3,-1.4 4.6,-1.4 2,0.8 3,4 0,2 -3,4 -2,0.8 -4.6,-1.4 -1.3,-1.4"
+                        fill="#fde047" stroke="#92400e" stroke-width="0.7"/>
+             </g>`
+          : "";
+
+        return `
+          <g class="arch-subregion-marker cursor-pointer" data-unit-id="${sr.unitId}" transform="translate(${sr.cx}, ${sr.cy})">
+            ${
+              isActiveFrontier
+                ? `<circle r="${(r + 4.5).toFixed(1)}" fill="none" stroke="#fef08a" stroke-width="2.2" class="arch-frontier-ring" pointer-events="none"/>`
+                : ""
+            }
+            ${capitalStarDot}
+            <g filter="url(#softShadow)">
+              <circle r="${r}" fill="${bgFill}" stroke="${rimColor}" stroke-width="${sr.isCapital ? 2 : 1.5}"/>
+              <text x="0" y="${(fontSize * 0.35).toFixed(1)}" text-anchor="middle" fill="${textColor}" font-size="${fontSize}" font-weight="900" font-family="Plus Jakarta Sans, sans-serif">${sr.unitId}</text>
+            </g>
+          </g>
+        `;
+      })
+      .join("");
+
+    // 4. Clickable animated cultural landmarks (nudged away if too close to any number badge)
+    const landmarksHtml = island.landmarks
+      .map((lm, idx) => {
+        let lx = lm.x;
+        let ly = lm.y;
+        island.subregions.forEach((sr) => {
+          const dx = lx - sr.cx;
+          const dy = ly - sr.cy;
+          const dist = Math.hypot(dx, dy);
+          if (dist < 24) {
+            const ang = dist > 0.1 ? Math.atan2(dy, dx) : idx * 1.4;
+            lx = sr.cx + Math.cos(ang) * 25;
+            ly = sr.cy + Math.sin(ang) * 25;
+          }
+        });
+        return `
+          <g class="arch-landmark cursor-pointer" data-landmark-id="${escapeHtml(lm.id)}" role="button" tabindex="0" aria-label="Explore culture: ${escapeHtml(lm.name)}" transform="translate(${lx.toFixed(1)}, ${ly.toFixed(1)})">
+            <g class="arch-landmark-float" style="animation-delay: ${(idx * 0.45).toFixed(2)}s">
+              <circle r="18" fill="transparent"/>
+              <circle r="11" fill="rgba(255,255,255,0.95)" stroke="#f59e0b" stroke-width="1.6" filter="url(#softShadow)"/>
+              <g transform="scale(0.86)">${renderLandmarkGlyph(lm.icon)}</g>
+              <title>${escapeHtml(lm.name)} — Tap to discover local culture</title>
+            </g>
+          </g>
+        `;
+      })
+      .join("");
+
+    // 5. Floating Review Ships around the island:
+    //    - Ship 1 ALWAYS floats around the island for on-demand word review
+    //    - Ship 2 appears on the opposite flank whenever words are due for review
+    const reviewShipsList = [
+      {
+        tab: "review",
+        label: "Review",
+        icon: "repeat",
+        delay: "0s",
+        isDueShip: false,
+        dockPos: reviewDocks.onDemand,
+      },
+    ];
+    if (dueCount > 0) {
+      reviewShipsList.push({
+        tab: "review",
+        label: `${dueCount} Due`,
+        icon: "repeat",
+        delay: "1.4s",
+        isDueShip: true,
+        dockPos: reviewDocks.due,
+      });
+    }
+    const shipsHtml = reviewShipsList
+      .map((ship) => renderCulturalShipSvg(island, ship, ship.dockPos, dueCount))
+      .join("");
+
+    // 6. Real satellite islets (Panglao, Lapinig, Biliran, Panaon, Limasawa, Apo, Mactan, Olango, Bantayan, Camotes, Malapascua, Samal, Camiguin, Dinagat, Siargao, Basilan, etc.)
+    const satellitesHtml = (island.satellitePaths || [])
+      .map(
+        (p) => `
+        <path d="${p}" fill="${theme.reef}" stroke="${theme.reef}" stroke-width="6.5" stroke-linejoin="round" opacity="0.24"/>
+        <path d="${p}" fill="#fde68a" stroke="#fef3c7" stroke-width="2.1" stroke-linejoin="round"/>
+        <path d="${p}" fill="#34d399" stroke="#065f46" stroke-width="0.85" stroke-linejoin="round"/>
+      `
+      )
+      .join("");
+
+    // 7. Subtle topographic elevation contour bands computed from real inland relief
+    const elevationHtml = (island.elevationPaths || [])
+      .map((p, idx) => {
+        const fillOpacity = idx === 0 ? "0.08" : "0.11";
+        const strokeOpacity = idx === 0 ? "0.22" : "0.28";
+        return `<path d="${p}" fill="rgba(255,255,255,${fillOpacity})" stroke="rgba(255,255,255,${strokeOpacity})" stroke-width="0.9" stroke-linejoin="round" pointer-events="none"/>`;
+      })
+      .join("");
+
+    const ov = getOverviewViewBox(island);
+    const compassX = (ov.x + ov.w - 30 / ov.scale).toFixed(1);
+    const compassY = (ov.y + ov.h - (ov.padBottom + 28) / ov.scale).toFixed(1);
+
+    return `
+      <svg id="archipelagoSvg"
+           viewBox="${currentViewBox.x.toFixed(1)} ${currentViewBox.y.toFixed(1)} ${currentViewBox.w.toFixed(1)} ${currentViewBox.h.toFixed(1)}"
+           preserveAspectRatio="xMidYMid meet"
+           class="w-full h-full select-none block touch-none"
+           role="img"
+           aria-label="${escapeHtml(island.name)} interactive Cebuano learning island map">
+        <defs>
+          <radialGradient id="oceanGrad_${island.id}" cx="50%" cy="44%" r="65%">
+            <stop offset="0%" stop-color="${theme.shallow}"/>
+            <stop offset="48%" stop-color="${theme.mid}"/>
+            <stop offset="100%" stop-color="${theme.deep}"/>
+          </radialGradient>
+
+          <linearGradient id="gradConquered" x1="0%" y1="0%" x2="100%" y2="100%">
+            <stop offset="0%" stop-color="#84cc16"/>
+            <stop offset="55%" stop-color="#22c55e"/>
+            <stop offset="100%" stop-color="#15803d"/>
+          </linearGradient>
+
+          <linearGradient id="gradCapitalConquered" x1="0%" y1="0%" x2="100%" y2="100%">
+            <stop offset="0%" stop-color="#fde047"/>
+            <stop offset="55%" stop-color="#f59e0b"/>
+            <stop offset="100%" stop-color="#b45309"/>
+          </linearGradient>
+
+          <linearGradient id="gradActive" x1="0%" y1="0%" x2="100%" y2="100%">
+            <stop offset="0%" stop-color="#4ade80"/>
+            <stop offset="100%" stop-color="#059669"/>
+          </linearGradient>
+
+          <linearGradient id="gradCapitalActive" x1="0%" y1="0%" x2="100%" y2="100%">
+            <stop offset="0%" stop-color="#fcd34d"/>
+            <stop offset="100%" stop-color="#ea580c"/>
+          </linearGradient>
+
+          <linearGradient id="gradLocked" x1="0%" y1="0%" x2="100%" y2="100%">
+            <stop offset="0%" stop-color="#dce5ee"/>
+            <stop offset="100%" stop-color="#a4b5c8"/>
+          </linearGradient>
+
+          <radialGradient id="terrainSheen" cx="38%" cy="30%" r="72%">
+            <stop offset="0%" stop-color="rgba(255,255,255,0.22)"/>
+            <stop offset="58%" stop-color="rgba(255,255,255,0.03)"/>
+            <stop offset="100%" stop-color="rgba(15,23,42,0.16)"/>
+          </radialGradient>
+
+          <pattern id="patFogHatch" width="9" height="9" patternUnits="userSpaceOnUse" patternTransform="rotate(35)">
+            <line x1="0" y1="0" x2="0" y2="9" stroke="#475569" stroke-width="1.6" opacity="0.28"/>
+          </pattern>
+
+          <filter id="islandShadow" x="-18%" y="-18%" width="136%" height="136%">
+            <feDropShadow dx="0" dy="9" stdDeviation="10" flood-color="#04223b" flood-opacity="0.46"/>
+          </filter>
+
+          <filter id="softShadow" x="-35%" y="-35%" width="170%" height="170%">
+            <feDropShadow dx="0" dy="2" stdDeviation="2.2" flood-color="#0f172a" flood-opacity="0.34"/>
+          </filter>
+
+          <clipPath id="${clipId}">
+            <path d="${island.coastPath}"/>
+          </clipPath>
+        </defs>
+
+        <!-- Oversized Full-Bleed Ocean Canvas -->
+        <rect x="-2400" y="-2000" width="5600" height="4800" fill="url(#oceanGrad_${island.id})"/>
+
+        <!-- Subtle Nautical Latitude/Longitude Rhumb Grid -->
+        <g stroke="rgba(255,255,255,0.08)" stroke-width="1" stroke-dasharray="6 9" pointer-events="none">
+          <line x1="-1200" y1="0" x2="2000" y2="0"/>
+          <line x1="-1200" y1="150" x2="2000" y2="150"/>
+          <line x1="-1200" y1="300" x2="2000" y2="300"/>
+          <line x1="-1200" y1="450" x2="2000" y2="450"/>
+          <line x1="-1200" y1="600" x2="2000" y2="600"/>
+          <line x1="0" y1="-900" x2="0" y2="1600"/>
+          <line x1="200" y1="-900" x2="200" y2="1600"/>
+          <line x1="400" y1="-900" x2="400" y2="1600"/>
+          <line x1="600" y1="-900" x2="600" y2="1600"/>
+          <line x1="800" y1="-900" x2="800" y2="1600"/>
+        </g>
+
+        <!-- Animated Ocean Wave Shimmers -->
+        <g class="arch-waves-layer" fill="none" stroke="rgba(255,255,255,0.22)" stroke-width="2" stroke-linecap="round" pointer-events="none">
+          <path class="arch-wave-1" d="M-190,118 Q-158,108 -126,118 T-62,118"/>
+          <path class="arch-wave-2" d="M840,126 Q874,116 908,126 T976,126"/>
+          <path class="arch-wave-1" d="M-140,468 Q-106,458 -72,468 T-4,468"/>
+          <path class="arch-wave-2" d="M830,456 Q864,446 898,456 T966,456"/>
+          <path class="arch-wave-1" d="M40,92 Q68,82 96,92 T152,92"/>
+          <path class="arch-wave-2" d="M625,98 Q655,88 685,98 T745,98"/>
+          <path class="arch-wave-1" d="M44,322 Q72,312 100,322 T156,322"/>
+          <path class="arch-wave-2" d="M644,328 Q676,318 708,328 T772,328"/>
+          <path class="arch-wave-1" d="M62,534 Q96,524 130,534 T198,534"/>
+          <path class="arch-wave-2" d="M608,538 Q642,528 676,538 T744,538"/>
+          <path class="arch-wave-1" d="M312,642 Q348,632 384,642 T456,642"/>
+        </g>
+
+        <!-- Subtle Nautical Compass Rose (bottom-right open sea above bottom nav) -->
+        <g transform="translate(${compassX}, ${compassY}) scale(${(0.85 / Math.max(0.75, ov.scale)).toFixed(2)})" opacity="0.26" pointer-events="none">
+          <circle r="20" fill="none" stroke="#ffffff" stroke-width="1.2"/>
+          <polygon points="0,-18 3.6,-3.6 0,-7 -3.6,-3.6" fill="#ffffff"/>
+          <polygon points="0,18 3.6,3.6 0,7 -3.6,3.6" fill="#bae6fd"/>
+          <polygon points="-18,0 -3.6,-3.6 -7,0 -3.6,3.6" fill="#bae6fd"/>
+          <polygon points="18,0 3.6,-3.6 7,0 3.6,3.6" fill="#bae6fd"/>
+          <text x="0" y="-22" text-anchor="middle" fill="#ffffff" font-size="8" font-weight="800" font-family="Plus Jakarta Sans, sans-serif">N</text>
+        </g>
+
+        <!-- DOTTED SEA TRANSPORT ROUTES (for non-adjacent consecutive units connected by water, e.g. Cebu 32 -> 33) -->
+        <g id="archipelagoSeaRoutesLayer">
+          ${(island.seaConnections || [])
+            .map((sc) => {
+              const fromDone = cb.isUnitCompleted(sc.fromUnit);
+              const toUnlocked = cb.isUnitUnlocked(sc.toUnit);
+              const lineCol = fromDone || toUnlocked ? "#fde047" : "rgba(255, 255, 255, 0.92)";
+              const fp = sc.ferryPoint || { x: 0, y: 0, angle: 0 };
+              const fPort = sc.fromPort || { x: 0, y: 0 };
+              const tPort = sc.toPort || { x: 0, y: 0 };
+              return `
+                <g class="arch-sea-route cursor-pointer" data-sea-from="${sc.fromUnit}" data-sea-to="${sc.toUnit}" role="button" tabindex="0" aria-label="Sea transport route from Unit ${sc.fromUnit} to Unit ${sc.toUnit} (${escapeHtml(sc.label)})">
+                  <!-- Soft aqua route glow -->
+                  <path d="${sc.path}" fill="none" stroke="rgba(186, 230, 253, 0.34)" stroke-width="5.5" stroke-linecap="round"/>
+                  <!-- Animated dotted water-transport line -->
+                  <path d="${sc.path}" fill="none" stroke="${lineCol}" stroke-width="2.2" stroke-dasharray="2.5 5.5" stroke-linecap="round" class="arch-sea-dash"/>
+                  <!-- Departure & arrival harbor buoys -->
+                  <circle cx="${fPort.x}" cy="${fPort.y}" r="3.4" fill="${lineCol}" stroke="#0f172a" stroke-width="0.9"/>
+                  <circle cx="${tPort.x}" cy="${tPort.y}" r="3.4" fill="${lineCol}" stroke="#0f172a" stroke-width="0.9"/>
+                  <!-- Miniature Ferry Icon sailing along the dotted sea route -->
+                  <g transform="translate(${fp.x}, ${fp.y})" filter="url(#softShadow)">
+                    <circle r="11" fill="rgba(8, 47, 73, 0.82)" stroke="${lineCol}" stroke-width="1.4"/>
+                    <path d="M-6,2 L6,2 L4,5.5 L-4,5.5 Z" fill="#fef3c7"/>
+                    <path d="M-3,1.5 L-3,-3.5 L3,-3.5 L3,1.5 Z" fill="#ffffff"/>
+                    <path d="M-1,-3.5 L-1,-6 L2.5,-4.7 L-1,-3.5 Z" fill="#f59e0b"/>
+                    <title>Water transport: Unit ${sc.fromUnit} to Unit ${sc.toUnit} (${escapeHtml(sc.label)})</title>
+                  </g>
+                </g>
+              `;
+            })
+            .join("")}
+        </g>
+
+        <!-- HIGH-DETAIL REAL PHILIPPINE ISLAND LANDMASS (NAMRIA/PSA COASTLINE), REEF, SATELLITE ISLETS & LINE-ONLY UNIT BORDERS -->
+        <g id="archipelagoLandGroup">
+          <!-- Outer turquoise tropical shoal ring (calibrated so fine bays & coves stay crisp) -->
+          <path d="${island.coastPath}" fill="${theme.reef}" stroke="${theme.reef}" stroke-width="19" stroke-linejoin="round" stroke-linecap="round" opacity="0.18" class="arch-reef-breathe"/>
+          <!-- Inner shallow aqua coral reef shelf -->
+          <path d="${island.coastPath}" fill="${theme.reef}" stroke="${theme.reef}" stroke-width="8.5" stroke-linejoin="round" stroke-linecap="round" opacity="0.30"/>
+          <!-- Fine warm golden sandy coastline rim -->
+          <path d="${island.coastPath}" fill="#fde68a" stroke="#fef3c7" stroke-width="3.4" stroke-linejoin="round" stroke-linecap="round" filter="url(#islandShadow)"/>
+          <!-- Real Satellite Islets -->
+          ${satellitesHtml}
+          <!-- Unified base landmass -->
+          <path d="${island.coastPath}" fill="#cbd5e1"/>
+          <!-- Seamless territory fills + topographic relief + line-only internal borders clipped cleanly to real coastline -->
+          <g clip-path="url(#${clipId})">
+            ${subregionsFillHtml}
+            <!-- Subtle inland topographic elevation relief contours -->
+            <g class="arch-elevation-relief" pointer-events="none">
+              ${elevationHtml}
+            </g>
+            <!-- Line-only shared unit border lines (never tracing the coastline!) -->
+            <g class="arch-unit-borders" pointer-events="none">
+              ${borderLinesHtml}
+            </g>
+            <!-- Subtle sunlit elevation sheen across the entire unified island -->
+            <path d="${island.coastPath}" fill="url(#terrainSheen)" pointer-events="none"/>
+          </g>
+          <!-- Crisp single outer shoreline contour -->
+          <path d="${island.coastPath}" fill="none" stroke="rgba(15, 23, 42, 0.44)" stroke-width="1.25" stroke-linejoin="round" pointer-events="none"/>
+          <!-- Interactive Cultural Landmarks -->
+          <g class="arch-landmarks-layer" style="transition: opacity 0.25s ease">
+            ${landmarksHtml}
+          </g>
+          <!-- Clean numbered unit circles ("1", "2", ... "50") -->
+          <g class="arch-markers-layer">
+            ${markersHtml}
+          </g>
+          <!-- ON-ISLAND ZOOMED SUBREGION LESSON PATHWAY (appears directly on the island when a unit is pressed!) -->
+          <g id="archipelagoActivePathwayLayer"></g>
+        </g>
+
+        <!-- FLOATING REVIEW SHIPS AROUND THE ISLAND (On-demand ship always visible + Due words ship when dueCount > 0) -->
+        <g id="archipelagoShipsLayer" style="transition: opacity 0.25s ease">
+          ${shipsHtml}
+        </g>
+
+        <!-- Animated Drifting Clouds -->
+        <g pointer-events="none" opacity="0.38">
+          <g class="arch-cloud-1" transform="translate(154, 48)">
+            <ellipse cx="0" cy="0" rx="26" ry="9" fill="#ffffff"/>
+            <ellipse cx="16" cy="3" rx="18" ry="7" fill="#ffffff"/>
+            <ellipse cx="-14" cy="4" rx="16" ry="7" fill="#ffffff"/>
+          </g>
+          <g class="arch-cloud-2" transform="translate(646, 56)">
+            <ellipse cx="0" cy="0" rx="22" ry="8.5" fill="#ffffff"/>
+            <ellipse cx="-15" cy="3" rx="15" ry="6.5" fill="#ffffff"/>
+          </g>
+        </g>
+
+        <!-- Clickable Animated Seagulls -->
+        <g class="arch-seagull-btn cursor-pointer" role="button" tabindex="0" aria-label="Hear seagull">
+          <g class="arch-gull-1" transform="translate(194, 92)">
+            <circle r="20" fill="transparent"/>
+            <path d="M-11,2 Q-5,-5 0,0 Q5,-5 11,2" fill="none" stroke="#ffffff" stroke-width="2.2" stroke-linecap="round"/>
+          </g>
+          <g class="arch-gull-2" transform="translate(608, 102)">
+            <circle r="20" fill="transparent"/>
+            <path d="M-9,2 Q-4,-4 0,0 Q4,-4 9,2" fill="none" stroke="#f8fafc" stroke-width="2" stroke-linecap="round"/>
+          </g>
+        </g>
+      </svg>
+    `;
+  }
+
+  // ===========================================================================
+  // ON-ISLAND ZOOMED ADVENTURE PATHWAY (MAPPED DIRECTLY ONTO THE SUBREGION)
+  // ===========================================================================
+  function buildOnIslandPathwaySvg(island, sr) {
+    const { UNITS_50 } = getData();
+    const unit = UNITS_50.find((u) => u.id === sr.unitId);
+    if (!unit || !sr.mapLessonNodes || !sr.mapLessonNodes.length) return "";
+
+    const state = cb.getState();
+    const nextGlobalLesson = cb.getNextLessonNumber();
+    const unitUnlocked = cb.isUnitUnlocked(sr.unitId);
+    const nodes = sr.mapLessonNodes;
+
+    // Scale node radius & strokes proportionally to this subregion's spacing so nodes NEVER collide
+    const spacing = sr.nodeMinSpacing || 14;
+    const nodeR = Math.max(3.2, Math.min(7.2, spacing * 0.34));
+    const hitR = Math.max(nodeR * 1.7, 6.8);
+    const trailW = Math.max(1.5, nodeR * 0.42);
+    const fontSz = Math.max(3.2, nodeR * 0.84);
+    const tagFontSz = Math.max(2.9, nodeR * 0.64);
+
+    // Build continuous neighbor connector stubs across shared borders so the path visibly continues!
+    let neighborStubsHtml = "";
+    const prevSr = island.subregions.find((s) => s.unitId === sr.unitId - 1);
+    const nextSr = island.subregions.find((s) => s.unitId === sr.unitId + 1);
+    const hasSeaFromPrev = (island.seaConnections || []).some((sc) => sc.toUnit === sr.unitId);
+    const hasSeaToNext = (island.seaConnections || []).some((sc) => sc.fromUnit === sr.unitId);
+
+    if (prevSr && !hasSeaFromPrev && prevSr.mapLessonNodes && prevSr.mapLessonNodes.length && sr.entryPoint) {
+      const prevLast = prevSr.mapLessonNodes[prevSr.mapLessonNodes.length - 1];
+      const stubX = sr.entryPoint.x + (prevLast.x - sr.entryPoint.x) * 0.45;
+      const stubY = sr.entryPoint.y + (prevLast.y - sr.entryPoint.y) * 0.45;
+      neighborStubsHtml += `
+        <path d="M ${stubX.toFixed(1)},${stubY.toFixed(1)} L ${sr.entryPoint.x},${sr.entryPoint.y}"
+              fill="none" stroke="rgba(255,255,255,0.52)" stroke-width="${(trailW * 0.85).toFixed(1)}"
+              stroke-dasharray="${(trailW * 1.4).toFixed(1)} ${(trailW * 1.4).toFixed(1)}" stroke-linecap="round" pointer-events="none"/>
+        <circle cx="${sr.entryPoint.x}" cy="${sr.entryPoint.y}" r="${(nodeR * 0.42).toFixed(1)}"
+                fill="#ffffff" stroke="rgba(15,23,42,0.55)" stroke-width="${(trailW * 0.35).toFixed(1)}" pointer-events="none"/>
+      `;
+    } else if (hasSeaFromPrev && sr.entryPoint) {
+      neighborStubsHtml += `
+        <circle cx="${sr.entryPoint.x}" cy="${sr.entryPoint.y}" r="${(nodeR * 0.56).toFixed(1)}"
+                fill="#fde047" stroke="#0f172a" stroke-width="${(trailW * 0.4).toFixed(1)}" pointer-events="none"/>
+      `;
+    }
+
+    if (nextSr && !hasSeaToNext && nextSr.mapLessonNodes && nextSr.mapLessonNodes.length && sr.exitPoint) {
+      const nextFirst = nextSr.mapLessonNodes[0];
+      const stubX = sr.exitPoint.x + (nextFirst.x - sr.exitPoint.x) * 0.45;
+      const stubY = sr.exitPoint.y + (nextFirst.y - sr.exitPoint.y) * 0.45;
+      neighborStubsHtml += `
+        <path d="M ${sr.exitPoint.x},${sr.exitPoint.y} L ${stubX.toFixed(1)},${stubY.toFixed(1)}"
+              fill="none" stroke="rgba(255,255,255,0.52)" stroke-width="${(trailW * 0.85).toFixed(1)}"
+              stroke-dasharray="${(trailW * 1.4).toFixed(1)} ${(trailW * 1.4).toFixed(1)}" stroke-linecap="round" pointer-events="none"/>
+        <circle cx="${sr.exitPoint.x}" cy="${sr.exitPoint.y}" r="${(nodeR * 0.42).toFixed(1)}"
+                fill="#ffffff" stroke="rgba(15,23,42,0.55)" stroke-width="${(trailW * 0.35).toFixed(1)}" pointer-events="none"/>
+      `;
+    } else if (hasSeaToNext && sr.exitPoint) {
+      neighborStubsHtml += `
+        <circle cx="${sr.exitPoint.x}" cy="${sr.exitPoint.y}" r="${(nodeR * 0.56).toFixed(1)}"
+                fill="#fde047" stroke="#0f172a" stroke-width="${(trailW * 0.4).toFixed(1)}" pointer-events="none"/>
+      `;
+    }
+
+    // Completed trail overlay along the winding on-island path
+    let highestDoneIdx = -1;
+    for (let i = 0; i < 10; i++) {
+      if (state.completedLessons[unit.startLesson + i]) highestDoneIdx = i;
+    }
+    const donePts = [];
+    if (highestDoneIdx >= 0) {
+      if (sr.entryPoint) donePts.push(sr.entryPoint);
+      for (let i = 0; i <= highestDoneIdx; i++) donePts.push(nodes[i]);
+      if (highestDoneIdx === 9 && sr.exitPoint) donePts.push(sr.exitPoint);
+    }
+    const doneTrailPath = donePts.length >= 2 ? buildSmoothPathFromPoints(donePts) : "";
+
+    // Build all 10 interactive stepping-stone lesson nodes directly on the island
+    const nodesHtml = nodes
+      .map((pt, idx) => {
+        const lessonNum = unit.startLesson + idx;
+        const done = state.completedLessons[lessonNum];
+        const unlocked = cb.isLessonUnlocked(lessonNum);
+        const isCurrent = unlocked && !done && lessonNum === nextGlobalLesson;
+        const isFinalCapital = sr.isCapital && idx === 9;
+
+        let fill = "rgba(15, 23, 42, 0.84)";
+        let stroke = "rgba(226, 232, 240, 0.72)";
+        let innerSvg = `
+          <g transform="scale(${(nodeR / 9.2).toFixed(2)})" fill="none" stroke="#cbd5e1" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" pointer-events="none">
+            <rect x="-4.5" y="-1" width="9" height="6.5" rx="1.5"/>
+            <path d="M-2.7,-1 V-3.2 A2.7,2.7 0 0 1 2.7,-3.2 V-1"/>
+          </g>
+        `;
+
+        if (done) {
+          fill = "#f59e0b";
+          stroke = "#fef9c3";
+          innerSvg = `
+            <path d="M${(-nodeR * 0.36).toFixed(2)},${(nodeR * 0.04).toFixed(2)} L${(-nodeR * 0.08).toFixed(2)},${(nodeR * 0.32).toFixed(2)} L${(nodeR * 0.38).toFixed(2)},${(-nodeR * 0.28).toFixed(2)}"
+                  fill="none" stroke="#451a03" stroke-width="${(nodeR * 0.28).toFixed(2)}" stroke-linecap="round" stroke-linejoin="round" pointer-events="none"/>
+          `;
+        } else if (isCurrent) {
+          fill = "#58cc02";
+          stroke = "#ffffff";
+          innerSvg = `
+            <polygon points="${(-nodeR * 0.22).toFixed(2)},${(-nodeR * 0.36).toFixed(2)} ${(nodeR * 0.42).toFixed(2)},0 ${(-nodeR * 0.22).toFixed(2)},${(nodeR * 0.36).toFixed(2)}"
+                     fill="#ffffff" pointer-events="none"/>
+          `;
+        } else if (unlocked) {
+          fill = "#16a34a";
+          stroke = "#ffffff";
+          innerSvg = `
+            <text x="0" y="${(fontSz * 0.35).toFixed(2)}" text-anchor="middle" fill="#ffffff" font-size="${fontSz.toFixed(2)}" font-weight="900" font-family="Plus Jakarta Sans, sans-serif" pointer-events="none">${idx + 1}</text>
+          `;
+        }
+
+        const pillW = Math.max(nodeR * 2.55, tagFontSz * 3.15);
+        const pillH = Math.max(nodeR * 0.95, tagFontSz * 1.48);
+        const pillY = nodeR + pillH * 0.72;
+        const pillBg = isCurrent
+          ? "#15803d"
+          : done
+            ? "#b45309"
+            : unlocked
+              ? "rgba(15, 23, 42, 0.78)"
+              : "rgba(15, 23, 42, 0.62)";
+
+        const capitalStar = isFinalCapital
+          ? `<g transform="translate(0, ${(-nodeR - nodeR * 0.55).toFixed(2)}) scale(${(nodeR / 6.2).toFixed(2)})" pointer-events="none">
+               <polygon points="0,-4.5 1.3,-1.4 4.6,-1.4 2,0.8 3,4 0,2 -3,4 -2,0.8 -4.6,-1.4 -1.3,-1.4"
+                        fill="#fde047" stroke="#92400e" stroke-width="0.7"/>
+             </g>`
+          : "";
+
+        return `
+          <g class="arch-map-lesson-node cursor-pointer"
+             data-path-lesson="${lessonNum}"
+             data-unlocked="${unlocked ? "1" : "0"}"
+             role="button"
+             tabindex="0"
+             aria-label="Lesson ${lessonNum}${done ? `, completed ${done.bestAcc}%` : unlocked ? ", unlocked, tap to start" : `, locked, complete Lesson ${lessonNum - 1} first`}"
+             transform="translate(${pt.x}, ${pt.y})">
+            <circle r="${hitR.toFixed(1)}" fill="transparent"/>
+            ${
+              isCurrent
+                ? `<circle r="${(nodeR * 1.48).toFixed(2)}" fill="none" stroke="#fef08a" stroke-width="${(trailW * 0.72).toFixed(2)}" class="arch-frontier-ring" pointer-events="none"/>`
+                : ""
+            }
+            ${capitalStar}
+            <circle r="${nodeR.toFixed(2)}" fill="${fill}" stroke="${stroke}" stroke-width="${Math.max(0.85, nodeR * 0.22).toFixed(2)}" filter="url(#softShadow)"/>
+            ${innerSvg}
+            <g transform="translate(0, ${pillY.toFixed(2)})" pointer-events="none">
+              <rect x="${(-pillW / 2).toFixed(2)}" y="${(-pillH / 2).toFixed(2)}" width="${pillW.toFixed(2)}" height="${pillH.toFixed(2)}" rx="${(pillH / 2).toFixed(2)}" fill="${pillBg}" stroke="rgba(255,255,255,0.42)" stroke-width="${Math.max(0.45, nodeR * 0.08).toFixed(2)}"/>
+              <text x="0" y="${(tagFontSz * 0.35).toFixed(2)}" text-anchor="middle" fill="#ffffff" font-size="${tagFontSz.toFixed(2)}" font-weight="800" font-family="Plus Jakarta Sans, sans-serif">L${lessonNum}</text>
+            </g>
+          </g>
+        `;
+      })
+      .join("");
+
+    const trailStrokeColor = unitUnlocked ? "rgba(255, 255, 255, 0.94)" : "rgba(226, 232, 240, 0.74)";
+
+    return `
+      <g class="arch-onmap-trail-group">
+        ${neighborStubsHtml}
+        <!-- Soft dark shadow beneath the winding adventure trail -->
+        <path d="${sr.mapTrailPath}" fill="none" stroke="rgba(15, 23, 42, 0.44)" stroke-width="${(trailW * 1.75).toFixed(2)}" stroke-linecap="round" stroke-linejoin="round" pointer-events="none"/>
+        <!-- Main continuous winding pathway mapped onto the island -->
+        <path d="${sr.mapTrailPath}" fill="none" stroke="${trailStrokeColor}" stroke-width="${trailW.toFixed(2)}" stroke-dasharray="${(trailW * 1.5).toFixed(1)} ${(trailW * 1.4).toFixed(1)}" stroke-linecap="round" stroke-linejoin="round" pointer-events="none"/>
+        ${
+          doneTrailPath
+            ? `<path d="${doneTrailPath}" fill="none" stroke="#fde047" stroke-width="${(trailW * 1.25).toFixed(2)}" stroke-linecap="round" stroke-linejoin="round" pointer-events="none"/>`
+            : ""
+        }
+        <!-- 10 Interactive Lesson Nodes -->
+        ${nodesHtml}
+      </g>
+    `;
+  }
+
+  function updateOnMapPathwayLayer() {
+    const svg = document.getElementById("archipelagoSvg");
+    const layer = document.getElementById("archipelagoActivePathwayLayer");
+    if (!svg || !layer) return;
+
+    const island = getActiveIsland();
+    const landmarksLayer = svg.querySelector(".arch-landmarks-layer");
+
+    if (!island || zoomedUnitId === null) {
+      layer.innerHTML = "";
+      if (landmarksLayer) landmarksLayer.style.opacity = "1";
+      svg.querySelectorAll(".arch-subregion-marker").forEach((m) => {
+        m.style.opacity = "1";
+        m.style.pointerEvents = "auto";
+      });
+      return;
+    }
+
+    const sr = island.subregions.find((s) => s.unitId === zoomedUnitId);
+    if (!sr) {
+      layer.innerHTML = "";
+      return;
+    }
+
+    // Dim landmarks slightly & hide ONLY the zoomed unit's overview number circle so the 10 lesson nodes shine
+    if (landmarksLayer) landmarksLayer.style.opacity = "0.28";
+    svg.querySelectorAll(".arch-subregion-marker").forEach((m) => {
+      const uid = Number(m.dataset.unitId);
+      if (uid === zoomedUnitId) {
+        m.style.opacity = "0";
+        m.style.pointerEvents = "none";
+      } else {
+        m.style.opacity = "0.62";
+        m.style.pointerEvents = "auto";
+      }
+    });
+
+    layer.innerHTML = buildOnIslandPathwaySvg(island, sr);
+
+    // Wire click/keyboard interaction directly on the 10 on-island lesson nodes
+    layer.querySelectorAll(".arch-map-lesson-node").forEach((nodeEl) => {
+      const handler = (e) => {
+        if (pointerState.dragging) return;
+        e.stopPropagation();
+        const lessonNum = Number(nodeEl.dataset.pathLesson);
+        if (!cb.isLessonUnlocked(lessonNum)) {
+          if (window.SugboFX) window.SugboFX.lockedThud();
+          cb.showToast(`Complete Lesson ${lessonNum - 1} first to unlock Lesson ${lessonNum}!`);
+          return;
+        }
+        if (window.SugboFX) window.SugboFX.whoosh();
+        cb.startLesson(lessonNum);
+      };
+      nodeEl.addEventListener("click", handler);
+      nodeEl.addEventListener("keydown", (e) => {
+        if (e.key === "Enter" || e.key === " ") {
+          e.preventDefault();
+          handler(e);
+        }
+      });
+    });
+  }
+
+  // ===========================================================================
+  // COMPACT FLOATING UNIT CONTROL BAR (replaces the old tall modal pathway card)
+  // ===========================================================================
+  function buildCompactUnitBarHtml(island, sr) {
+    const { UNITS_50 } = getData();
+    const unit = UNITS_50.find((u) => u.id === sr.unitId);
+    if (!unit) return "";
+
+    const prog = cb.getUnitProgress(sr.unitId);
+    const unitDone = cb.isUnitCompleted(sr.unitId);
+    const unitUnlocked = cb.isUnitUnlocked(sr.unitId);
+    const nextGlobalLesson = cb.getNextLessonNumber();
+    const activeUnitId = Math.min(50, Math.max(1, Math.ceil(nextGlobalLesson / 10)));
+
+    // Find next playable lesson inside this unit (or first lesson if all 10 conquered)
+    let actionLesson = unit.startLesson;
+    if (unitUnlocked) {
+      const state = cb.getState();
+      for (let l = unit.startLesson; l <= unit.endLesson; l++) {
+        if (!state.completedLessons[l] && cb.isLessonUnlocked(l)) {
+          actionLesson = l;
+          break;
+        }
+      }
+    }
+
+    const prevUnitId = sr.unitId > island.unitStart ? sr.unitId - 1 : null;
+    const nextUnitId = sr.unitId < island.unitEnd ? sr.unitId + 1 : null;
+    const hasSeaToNext = (island.seaConnections || []).some((sc) => sc.fromUnit === sr.unitId);
+    const hasSeaFromPrev = (island.seaConnections || []).some((sc) => sc.toUnit === sr.unitId);
+
+    const statusBadge = !unitUnlocked
+      ? `<span class="text-[10px] font-extrabold text-amber-200 whitespace-nowrap">Locked &middot; Preview</span>`
+      : unitDone
+        ? `<span class="text-[10px] font-extrabold text-amber-300 whitespace-nowrap">&starf; ${prog.done}/10 Conquered</span>`
+        : `<span class="text-[10px] font-extrabold text-emerald-200 whitespace-nowrap">${prog.done}/10 Lessons</span>`;
+
+    const seaHint = hasSeaToNext
+      ? ` &middot; Ferry to U${sr.unitId + 1}`
+      : hasSeaFromPrev
+        ? ` &middot; Ferry from U${sr.unitId - 1}`
+        : "";
+
+    return `
+      <div class="pointer-events-auto liquid-glass-ocean rounded-2xl sm:rounded-full px-2.5 sm:px-3.5 py-2 flex items-center justify-between gap-2 w-full shadow-xl fade-in">
+        <div class="flex items-center gap-1.5 min-w-0">
+          <button type="button" id="archZoomOutBtn" aria-label="Back to ${escapeHtml(island.name)} overview" title="Back to ${escapeHtml(island.name)} map"
+                  class="liquid-glass-btn w-8 h-8 rounded-full flex items-center justify-center shrink-0">
+            <i data-lucide="arrow-left" class="w-4 h-4"></i>
+          </button>
+
+          <div class="min-w-0">
+            <div class="flex items-center gap-1.5 min-w-0">
+              <span class="text-xs sm:text-sm font-black text-white leading-tight whitespace-nowrap">Unit ${sr.unitId}${sr.isCapital ? " &starf;" : ""}</span>
+              ${statusBadge}
+            </div>
+            <div class="text-[10px] sm:text-[11px] font-semibold text-white/80 truncate leading-tight mt-0.5">
+              ${escapeHtml(unit.theme)}${seaHint}
+            </div>
+          </div>
+        </div>
+
+        <div class="flex items-center gap-1 shrink-0">
+          ${
+            prevUnitId
+              ? `<button type="button" class="arch-step-unit-btn liquid-glass-btn w-7 h-7 rounded-full flex items-center justify-center" data-step-unit="${prevUnitId}" aria-label="Unit ${prevUnitId}" title="Unit ${prevUnitId}">
+                   <i data-lucide="chevron-left" class="w-4 h-4"></i>
+                 </button>`
+              : ""
+          }
+          ${
+            nextUnitId
+              ? `<button type="button" class="arch-step-unit-btn liquid-glass-btn w-7 h-7 rounded-full flex items-center justify-center" data-step-unit="${nextUnitId}" aria-label="Unit ${nextUnitId}" title="Unit ${nextUnitId}">
+                   <i data-lucide="chevron-right" class="w-4 h-4"></i>
+                 </button>`
+              : ""
+          }
+          ${
+            !unitUnlocked
+              ? `<button type="button" id="archUnitPrimaryBtn" data-jump-unit="${activeUnitId}"
+                         class="duo-btn px-3 py-1.5 rounded-full bg-amber-500 hover:bg-amber-400 text-white font-extrabold text-[11px] border-b-[3px] border-amber-700 whitespace-nowrap min-h-[32px] ml-0.5">
+                   Go to U${activeUnitId}
+                 </button>`
+              : `<button type="button" id="archUnitPrimaryBtn" data-start-lesson="${actionLesson}"
+                         class="duo-btn px-3 py-1.5 rounded-full bg-[#58cc02] hover:bg-[#4ec000] text-white font-extrabold text-[11px] border-b-[3px] border-[#3d8f02] flex items-center gap-1 whitespace-nowrap min-h-[32px] ml-0.5">
+                   <i data-lucide="play" class="w-3 h-3 fill-white shrink-0"></i>
+                   <span>L${actionLesson}</span>
+                 </button>`
+          }
+        </div>
+      </div>
+    `;
+  }
+
+  function updateSubregionPanel() {
+    const slot = document.getElementById("archSubregionOverlay");
+    if (!slot) return;
+    const { ISLANDS } = getData();
+    const island = ISLANDS[activeIslandIndex];
+    if (!island || zoomedUnitId === null) {
+      slot.innerHTML = "";
+      slot.classList.add("hidden");
+      return;
+    }
+    const sr = island.subregions.find((s) => s.unitId === zoomedUnitId);
+    if (!sr) {
+      slot.innerHTML = "";
+      slot.classList.add("hidden");
+      return;
+    }
+    slot.innerHTML = buildCompactUnitBarHtml(island, sr);
+    slot.classList.remove("hidden");
+
+    const zoomOutBtn = document.getElementById("archZoomOutBtn");
+    if (zoomOutBtn) {
+      zoomOutBtn.addEventListener("click", () => {
+        if (window.SugboFX) window.SugboFX.click();
+        resetOverviewZoom();
+      });
+    }
+
+    slot.querySelectorAll(".arch-step-unit-btn").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const uid = Number(btn.dataset.stepUnit);
+        if (uid) focusUnitOnMap(uid);
+      });
+    });
+
+    const primaryBtn = document.getElementById("archUnitPrimaryBtn");
+    if (primaryBtn) {
+      primaryBtn.addEventListener("click", () => {
+        if (primaryBtn.dataset.jumpUnit) {
+          focusUnitOnMap(Number(primaryBtn.dataset.jumpUnit));
+          return;
+        }
+        const lNum = Number(primaryBtn.dataset.startLesson);
+        if (lNum) {
+          if (window.SugboFX) window.SugboFX.whoosh();
+          cb.startLesson(lNum);
+        }
+      });
+    }
+  }
+
+  // ===========================================================================
+  // CULTURAL DISCOVERY MODAL
+  // ===========================================================================
+  function openCulturalModal(island, landmark) {
+    const modal = document.getElementById("culturalModal");
+    if (!modal) return;
+
+    document.getElementById("culturalIslandBadge").textContent = `${island.name} • ${landmark.region}`;
+    document.getElementById("culturalTitle").textContent = landmark.name;
+    document.getElementById("culturalSummary").textContent = landmark.summary;
+    document.getElementById("culturalPhraseCeb").textContent = landmark.phraseCeb;
+    document.getElementById("culturalPhraseEn").textContent = landmark.phraseEn;
+    document.getElementById("culturalPhraseTl").textContent = landmark.phraseTl;
+    document.getElementById("culturalShipName").textContent = island.shipCulture.name;
+    document.getElementById("culturalShipDesc").textContent = island.shipCulture.desc;
+
+    modal.classList.remove("hidden");
+    if (window.SugboFX) window.SugboFX.landmarkChime();
+    if (window.lucide) lucide.createIcons();
+  }
+
+  function bindCulturalModalOnce() {
+    if (modalBound) return;
+    modalBound = true;
+    const modal = document.getElementById("culturalModal");
+    const closeBtn = document.getElementById("closeCulturalModal");
+    const doneBtn = document.getElementById("dismissCulturalModalBtn");
+    if (closeBtn && modal) {
+      closeBtn.addEventListener("click", () => modal.classList.add("hidden"));
+    }
+    if (doneBtn && modal) {
+      doneBtn.addEventListener("click", () => modal.classList.add("hidden"));
+    }
+    if (modal) {
+      modal.addEventListener("click", (e) => {
+        if (e.target.id === "culturalModal") modal.classList.add("hidden");
+      });
+    }
+  }
+
+  // ===========================================================================
+  // ISLAND SWITCHING, SUBREGION ZOOM & POINTER GESTURES
+  // ===========================================================================
+  function goToIsland(nextIndex, direction) {
+    const { ISLANDS } = getData();
+    if (nextIndex < 0 || nextIndex >= ISLANDS.length || nextIndex === activeIslandIndex) return;
+    zoomedUnitId = null;
+    activeIslandIndex = nextIndex;
+    const ov = getOverviewViewBox(ISLANDS[activeIslandIndex]);
+    currentViewBox = { x: ov.x, y: ov.y, w: ov.w, h: ov.h };
+    targetViewBox = { x: ov.x, y: ov.y, w: ov.w, h: ov.h };
+    slideAnimClass = direction > 0 ? "arch-slide-from-right" : "arch-slide-from-left";
+    if (window.SugboFX) {
+      window.SugboFX.sailWhoosh();
+      if (Math.random() < 0.45) {
+        setTimeout(() => window.SugboFX && window.SugboFX.seagull(true), 240);
+      }
+    }
+    render();
+  }
+
+  function openSubregion(unitId) {
+    const { ISLANDS } = getData();
+    const island = ISLANDS[activeIslandIndex];
+    if (!island) return;
+    const sr = island.subregions.find((s) => s.unitId === unitId);
+    if (!sr) return;
+
+    const isUnlocked = cb.isUnitUnlocked(unitId);
+    zoomedUnitId = unitId;
+    const box = transformBoxForSubregion(sr);
+    animateViewBoxTo(box, 380);
+    if (window.SugboFX) {
+      if (isUnlocked) window.SugboFX.conquerChime();
+      else window.SugboFX.click();
+    }
+    updateOnMapPathwayLayer();
+    updateSubregionPanel();
+    updateShipsVisibility();
+    if (window.lucide) lucide.createIcons();
+  }
+
+  function focusUnitOnMap(unitId) {
+    const { ISLANDS } = getData();
+    const targetIsland = ISLANDS.find((isl) => unitId >= isl.unitStart && unitId <= isl.unitEnd);
+    if (!targetIsland) return;
+    if (targetIsland.index !== activeIslandIndex) {
+      const dir = targetIsland.index > activeIslandIndex ? 1 : -1;
+      activeIslandIndex = targetIsland.index;
+      slideAnimClass = dir > 0 ? "arch-slide-from-right" : "arch-slide-from-left";
+      const ov = getOverviewViewBox(targetIsland);
+      currentViewBox = { x: ov.x, y: ov.y, w: ov.w, h: ov.h };
+      targetViewBox = { x: ov.x, y: ov.y, w: ov.w, h: ov.h };
+      zoomedUnitId = null;
+      render();
+    }
+    openSubregion(unitId);
+  }
+
+  function focusActiveProgress() {
+    if (!cb) return;
+    const { ISLANDS } = getData();
+    const nextL = cb.getNextLessonNumber();
+    const nextUnitId = Math.min(50, Math.max(1, Math.ceil(nextL / 10)));
+    const isl = ISLANDS.find((i) => nextUnitId >= i.unitStart && nextUnitId <= i.unitEnd);
+    if (isl) {
+      activeIslandIndex = isl.index;
+    }
+    zoomedUnitId = null;
+    const ov = getOverviewViewBox(isl || ISLANDS[activeIslandIndex]);
+    currentViewBox = { x: ov.x, y: ov.y, w: ov.w, h: ov.h };
+    targetViewBox = { x: ov.x, y: ov.y, w: ov.w, h: ov.h };
+  }
+
+  function wireMapInteractions(island) {
+    const viewport = document.getElementById("archipelagoViewport");
+    const svg = document.getElementById("archipelagoSvg");
+    if (!viewport || !svg) return;
+
+    svg.querySelectorAll(".arch-subregion, .arch-subregion-marker").forEach((el) => {
+      const handler = (e) => {
+        if (pointerState.dragging) return;
+        e.stopPropagation();
+        const unitId = Number(el.dataset.unitId);
+        if (unitId) openSubregion(unitId);
+      };
+      el.addEventListener("click", handler);
+      el.addEventListener("keydown", (e) => {
+        if (e.key === "Enter" || e.key === " ") {
+          e.preventDefault();
+          handler(e);
+        }
+      });
+    });
+
+    svg.querySelectorAll(".arch-sea-route").forEach((el) => {
+      const handler = (e) => {
+        if (pointerState.dragging) return;
+        e.stopPropagation();
+        const fromU = Number(el.dataset.seaFrom);
+        const toU = Number(el.dataset.seaTo);
+        const target = zoomedUnitId === toU ? fromU : toU;
+        if (window.SugboFX) window.SugboFX.sailWhoosh();
+        if (target) openSubregion(target);
+      };
+      el.addEventListener("click", handler);
+      el.addEventListener("keydown", (e) => {
+        if (e.key === "Enter" || e.key === " ") {
+          e.preventDefault();
+          handler(e);
+        }
+      });
+    });
+
+    svg.querySelectorAll(".arch-landmark").forEach((el) => {
+      const handler = (e) => {
+        if (pointerState.dragging) return;
+        e.stopPropagation();
+        const lmId = el.dataset.landmarkId;
+        const lm = island.landmarks.find((l) => l.id === lmId);
+        if (lm) openCulturalModal(island, lm);
+      };
+      el.addEventListener("click", handler);
+      el.addEventListener("keydown", (e) => {
+        if (e.key === "Enter" || e.key === " ") {
+          e.preventDefault();
+          handler(e);
+        }
+      });
+    });
+
+    svg.querySelectorAll(".arch-ship-btn").forEach((el) => {
+      const handler = (e) => {
+        if (pointerState.dragging) return;
+        e.stopPropagation();
+        const tab = el.dataset.shipTab;
+        if (window.SugboFX) window.SugboFX.boatBell();
+        if (tab && cb && cb.openTab) cb.openTab(tab);
+      };
+      el.addEventListener("click", handler);
+      el.addEventListener("keydown", (e) => {
+        if (e.key === "Enter" || e.key === " ") {
+          e.preventDefault();
+          handler(e);
+        }
+      });
+    });
+
+    svg.querySelectorAll(".arch-seagull-btn").forEach((el) => {
+      el.addEventListener("click", (e) => {
+        if (pointerState.dragging) return;
+        e.stopPropagation();
+        if (window.SugboFX) window.SugboFX.seagull(false);
+      });
+    });
+
+    viewport.addEventListener(
+      "wheel",
+      (e) => {
+        if (e.target.closest("#archSubregionOverlay")) return;
+        e.preventDefault();
+        const factor = e.deltaY < 0 ? 0.84 : 1.18;
+        zoomByFactor(factor);
+      },
+      { passive: false }
+    );
+
+    svg.addEventListener("pointerdown", (e) => {
+      if (e.button !== 0 && e.pointerType === "mouse") return;
+      const ov = getOverviewViewBox(island);
+      const isOverview = currentViewBox.w >= ov.w * 0.94 && zoomedUnitId === null;
+      pointerState = {
+        active: true,
+        startX: e.clientX,
+        startY: e.clientY,
+        lastX: e.clientX,
+        lastY: e.clientY,
+        dragging: false,
+        mode: isOverview ? "swipe" : "pan",
+        startVb: Object.assign({}, currentViewBox),
+      };
+    });
+
+    svg.addEventListener("pointermove", (e) => {
+      if (!pointerState.active) return;
+      const dx = e.clientX - pointerState.startX;
+      const dy = e.clientY - pointerState.startY;
+      if (!pointerState.dragging && Math.hypot(dx, dy) > 10) {
+        pointerState.dragging = true;
+      }
+      if (!pointerState.dragging) return;
+
+      if (pointerState.mode === "swipe") {
+        const clampedDx = Math.max(-110, Math.min(110, dx));
+        svg.style.transform = `translateX(${clampedDx * 0.45}px)`;
+      } else if (pointerState.mode === "pan") {
+        const rect = svg.getBoundingClientRect();
+        if (rect.width > 0 && rect.height > 0) {
+          const uniformScale = Math.max(
+            pointerState.startVb.w / rect.width,
+            pointerState.startVb.h / rect.height
+          );
+          applyViewBoxImmediate({
+            x: pointerState.startVb.x - dx * uniformScale,
+            y: pointerState.startVb.y - dy * uniformScale,
+            w: pointerState.startVb.w,
+            h: pointerState.startVb.h,
+          });
+        }
+      }
+    });
+
+    const endPointer = (e) => {
+      if (!pointerState.active) return;
+      const dx = e.clientX - pointerState.startX;
+      const wasSwipe = pointerState.mode === "swipe" && pointerState.dragging;
+      svg.style.transform = "";
+      pointerState.active = false;
+      setTimeout(() => {
+        pointerState.dragging = false;
+      }, 30);
+
+      if (wasSwipe) {
+        const { ISLANDS } = getData();
+        if (dx < -52 && activeIslandIndex < ISLANDS.length - 1) {
+          goToIsland(activeIslandIndex + 1, 1);
+        } else if (dx > 52 && activeIslandIndex > 0) {
+          goToIsland(activeIslandIndex - 1, -1);
+        }
+      }
+    };
+
+    svg.addEventListener("pointerup", endPointer);
+    svg.addEventListener("pointercancel", endPointer);
+    svg.addEventListener("pointerleave", endPointer);
+  }
+
+  function bindGlobalKeyboardOnce() {
+    if (keyboardBound) return;
+    keyboardBound = true;
+    document.addEventListener("keydown", (e) => {
+      if (!cb || cb.getState().activeTab !== "learn") return;
+      const tag = document.activeElement && document.activeElement.tagName;
+      if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") return;
+
+      const culturalModal = document.getElementById("culturalModal");
+      if (culturalModal && !culturalModal.classList.contains("hidden")) {
+        if (e.key === "Escape") culturalModal.classList.add("hidden");
+        return;
+      }
+
+      if (e.key === "Escape" && zoomedUnitId !== null) {
+        resetOverviewZoom();
+        return;
+      }
+      if (zoomedUnitId === null) {
+        const { ISLANDS } = getData();
+        if (e.key === "ArrowRight" && activeIslandIndex < ISLANDS.length - 1) {
+          goToIsland(activeIslandIndex + 1, 1);
+        } else if (e.key === "ArrowLeft" && activeIslandIndex > 0) {
+          goToIsland(activeIslandIndex - 1, -1);
+        }
+      }
+    });
+  }
+
+  // ===========================================================================
+  // MAIN FULL-SCREEN RENDER ENTRYPOINT
+  // ===========================================================================
+  function render() {
+    const stage = document.getElementById("archipelagoStage");
+    if (!stage || !cb) return;
+
+    const { ISLANDS } = getData();
+    const island = ISLANDS[activeIslandIndex] || ISLANDS[0];
+    if (!island) return;
+
+    const prog = getIslandProgress(island);
+    const pct = prog.totalLessons > 0 ? Math.round((prog.lessonsDone / prog.totalLessons) * 100) : 0;
+    const nextL = cb.getNextLessonNumber();
+    const slideCls = slideAnimClass;
+    slideAnimClass = "";
+    if (zoomedUnitId === null) {
+      const ov = getOverviewViewBox(island);
+      currentViewBox = { x: ov.x, y: ov.y, w: ov.w, h: ov.h };
+      targetViewBox = { x: ov.x, y: ov.y, w: ov.w, h: ov.h };
+    }
+
+    stage.innerHTML = `
+      <!-- 100% FULL-SCREEN EDGE-TO-EDGE ANIMATED OCEAN & REALISTIC ISLAND VIEWPORT -->
+      <div id="archipelagoViewport"
+           class="fixed inset-0 w-screen h-[100dvh] overflow-hidden select-none"
+           style="background: radial-gradient(circle at 50% 44%, ${island.oceanTheme.shallow} 0%, ${island.oceanTheme.mid} 48%, ${island.oceanTheme.deep} 100%);">
+
+        <!-- Animated SVG Map Canvas -->
+        <div id="archipelagoSvgWrap" class="w-full h-full ${slideCls}">
+          ${buildIslandSvgHtml(island)}
+        </div>
+
+        <!-- Floating iOS Liquid Glass Sub-HUD Row -->
+        <div class="fixed left-0 right-0 z-20 pointer-events-none px-2.5 sm:px-5 flex items-center"
+             style="top: calc(env(safe-area-inset-top, 0px) + 4.15rem);">
+
+          <!-- Full-Width Liquid Glass Island Progress & Quick Play Bar -->
+          <div class="pointer-events-auto liquid-glass-ocean rounded-2xl sm:rounded-full px-3.5 sm:px-5 py-2 flex items-center justify-between gap-3 w-full min-w-0">
+            <div class="min-w-0 flex-1">
+              <div class="flex items-baseline justify-between gap-2 min-w-0">
+                <div class="flex items-baseline gap-2 min-w-0">
+                  <h2 class="text-sm sm:text-base font-black tracking-tight text-white leading-tight truncate">${escapeHtml(island.name)}</h2>
+                  <span class="hidden sm:inline text-[11px] font-semibold text-white/80 whitespace-nowrap">Units ${island.unitStart}&ndash;${island.unitEnd} &middot; ${escapeHtml(island.capital)}</span>
+                </div>
+                <span class="text-[10px] sm:text-[11px] font-bold text-white/85 whitespace-nowrap tabular-nums shrink-0">${pct}%</span>
+              </div>
+              <div class="text-[10px] sm:text-[11px] font-semibold text-white/85 leading-tight whitespace-nowrap mt-0.5 tabular-nums">
+                ${prog.unitsConquered}/${prog.totalUnits} Units &middot; ${prog.lessonsDone}/${prog.totalLessons} Lessons
+              </div>
+              <div class="w-full h-1.5 rounded-full bg-white/20 overflow-hidden mt-1.5" aria-hidden="true">
+                <div class="h-full rounded-full bg-[#58cc02] transition-all duration-300" style="width: ${pct}%"></div>
+              </div>
+            </div>
+
+            <button type="button" id="archContinueNextBtn"
+                    class="duo-btn px-3.5 py-1.5 rounded-full bg-[#58cc02] hover:bg-[#4ec000] text-white font-extrabold text-[11px] tracking-wide border-b-[3px] border-[#3d8f02] flex items-center gap-1.5 whitespace-nowrap shrink-0 min-h-[34px] shadow-md">
+              <i data-lucide="play" class="w-3 h-3 fill-white shrink-0"></i>
+              <span>Play L${nextL}</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- Compact Floating Unit Bar (replaces the old tall modal drawer so the on-island pathway shines) -->
+        <div id="archSubregionOverlay"
+             class="hidden fixed left-2.5 right-2.5 sm:left-1/2 sm:-translate-x-1/2 sm:w-full sm:max-w-lg z-[25] pointer-events-none"
+             style="bottom: calc(env(safe-area-inset-bottom, 0px) + 5.1rem); top: auto;"></div>
+      </div>
+    `;
+
+    const continueBtn = document.getElementById("archContinueNextBtn");
+    if (continueBtn) {
+      continueBtn.addEventListener("click", () => {
+        if (window.SugboFX) window.SugboFX.whoosh();
+        cb.startLesson(nextL);
+      });
+    }
+
+    bindHeaderZoomControlsOnce();
+    wireMapInteractions(island);
+    updateZoomReadout();
+    updateOnMapPathwayLayer();
+    updateSubregionPanel();
+    updateShipsVisibility();
+    if (window.lucide) lucide.createIcons();
+  }
+
+  function bindHeaderZoomControlsOnce() {
+    if (headerZoomBound) return;
+    const zoomInBtn = document.getElementById("archZoomInCtrl");
+    const zoomOutBtn = document.getElementById("archZoomOutCtrl");
+    const zoomResetBtn = document.getElementById("archZoomResetCtrl");
+    if (!zoomInBtn && !zoomOutBtn && !zoomResetBtn) return;
+    headerZoomBound = true;
+
+    if (zoomInBtn) {
+      zoomInBtn.addEventListener("click", () => {
+        if (window.SugboFX) window.SugboFX.click();
+        zoomByFactor(0.76);
+      });
+    }
+    if (zoomOutBtn) {
+      zoomOutBtn.addEventListener("click", () => {
+        if (window.SugboFX) window.SugboFX.click();
+        zoomByFactor(1.3);
+      });
+    }
+    if (zoomResetBtn) {
+      zoomResetBtn.addEventListener("click", () => {
+        if (window.SugboFX) window.SugboFX.click();
+        resetOverviewZoom();
+      });
+    }
+  }
+
+  function bindResizeOnce() {
+    if (resizeBound) return;
+    resizeBound = true;
+    window.addEventListener("resize", () => {
+      if (!document.getElementById("archipelagoSvg")) return;
+      clearTimeout(resizeTimer);
+      resizeTimer = setTimeout(() => {
+        if (zoomedUnitId === null) {
+          const ov = getOverviewViewBox();
+          currentViewBox = { x: ov.x, y: ov.y, w: ov.w, h: ov.h };
+          targetViewBox = { x: ov.x, y: ov.y, w: ov.w, h: ov.h };
+          applyViewBoxImmediate(currentViewBox);
+        }
+      }, 120);
+    });
+  }
+
+  function init(callbacks) {
+    cb = callbacks;
+    bindCulturalModalOnce();
+    bindGlobalKeyboardOnce();
+    bindHeaderZoomControlsOnce();
+    bindResizeOnce();
+    focusActiveProgress();
+  }
+
+  window.SugboArchipelago = {
+    init,
+    render,
+    focusActiveProgress,
+    focusUnitOnMap,
+    zoomOut: resetOverviewZoom,
+    getActiveIslandIndex: () => activeIslandIndex,
+  };
+})();
