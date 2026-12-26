@@ -1405,54 +1405,11 @@
 
     <!-- VIEW 3: DICTIONARY / 5,000 FLASHCARDS BROWSER -->
     <section id="view-dictionary" class="hidden space-y-4 fade-in min-w-0">
-      <search class="block surface-card bg-white rounded-3xl border-2 border-slate-200 p-3.5 sm:p-5 space-y-2.5">
+      <search class="block surface-card bg-white rounded-3xl border-2 border-slate-200 p-3 sm:p-4">
         <div class="relative min-w-0">
           <i data-lucide="search" aria-hidden="true" class="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2"></i>
           <input id="dictSearch" type="search" aria-label="Search Cebuano, English, Tagalog, root word, or loanword" placeholder="Search Cebuano, English, Tagalog, root word, or loanword..."
             class="input-field w-full pl-10 pr-4 py-2.5 rounded-xl border-2 border-slate-200 focus:border-[#58cc02] focus:outline-none text-sm font-medium" />
-        </div>
-        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-          <div class="grid grid-cols-2 sm:flex sm:items-center sm:flex-wrap gap-2 min-w-0">
-            <select id="dictPosFilter" aria-label="Filter words by part of speech" class="input-field w-full sm:w-auto px-2.5 sm:px-3 py-2 rounded-xl border-2 border-slate-200 text-xs sm:text-sm font-semibold focus:border-[#58cc02] focus:outline-none min-h-[40px]">
-              <option value="all">All Parts of Speech</option>
-              <option value="noun">Noun</option>
-              <option value="verb">Verb</option>
-              <option value="adjective">Adjective</option>
-              <option value="adverb">Adverb</option>
-              <option value="preposition">Preposition</option>
-              <option value="pronoun">Pronoun</option>
-              <option value="conjunction">Conjunction</option>
-              <option value="function">Particles &amp; Function Words</option>
-              <option value="numeral">Numeral</option>
-              <option value="interjection">Interjection</option>
-            </select>
-            <select id="dictOriginFilter" aria-label="Filter words by origin" class="input-field w-full sm:w-auto px-2.5 sm:px-3 py-2 rounded-xl border-2 border-slate-200 text-xs sm:text-sm font-semibold focus:border-[#58cc02] focus:outline-none min-h-[40px]">
-              <option value="all">All Origins</option>
-              <option value="loan">All Loanwords</option>
-              <option value="es">Spanish Loanwords</option>
-              <option value="en">English Loanwords</option>
-              <option value="native">Native Cebuano</option>
-            </select>
-            <select id="dictFilter" aria-label="Filter words by mastery status" class="input-field col-span-2 sm:col-span-1 w-full sm:w-auto px-2.5 sm:px-3 py-2 rounded-xl border-2 border-slate-200 text-xs sm:text-sm font-semibold focus:border-[#58cc02] focus:outline-none min-h-[40px]">
-              <option value="all">All Mastery</option>
-              <option value="new">New (Unseen)</option>
-              <option value="learning">Learning</option>
-              <option value="mastered">Mastered</option>
-            </select>
-          </div>
-          <span id="dictCountBadge" class="font-mono-num text-xs font-semibold word-sub whitespace-nowrap text-right sm:text-left px-0.5">5,000 words</span>
-        </div>
-        <div class="dict-toolbar-divider flex flex-wrap items-center justify-between gap-2 pt-2">
-          <div class="flex flex-wrap items-center gap-2">
-            <button id="dictJumpCurrentBtn" type="button" class="dict-jump-btn inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-extrabold transition">
-              <span class="w-2 h-2 rounded-full bg-[#58cc02]"></span>
-              <span id="dictJumpCurrentLabel">Current Lesson 1-1</span>
-            </button>
-            <button id="dictCollapseAllBtn" type="button" class="surface-subtle px-3 py-1.5 rounded-xl border border-slate-200 hover:border-slate-300 text-xs font-bold word-sub transition">
-              Collapse All
-            </button>
-          </div>
-          <span class="text-[11px] font-semibold word-sub">Island &rarr; Unit &rarr; Lesson</span>
         </div>
       </search>
 
@@ -3657,14 +3614,6 @@
       }).join("");
     }
 
-    const DICT_ISLAND_ACCENTS = {
-      bohol: "#10b981",
-      leyte: "#0d9488",
-      negros: "#0284c7",
-      cebu: "#f59e0b",
-      mindanao: "#6366f1",
-    };
-
     function formatLessonCode(lessonNum) {
       const n = Math.max(1, Math.floor(Number(lessonNum) || 1));
       const unitId = Math.ceil(n / 10);
@@ -3738,13 +3687,10 @@
         return `
           <details class="dict-dd dict-dd-lesson${isCurrent ? " is-current-lesson" : ""}" data-dict-level="lesson" data-lesson-num="${lessonNode.lessonNum}"${isOpen ? " open" : ""}>
             <summary>
-              <div class="flex flex-1 items-center justify-between gap-2 min-w-0">
-                <div class="flex items-center gap-2 flex-wrap min-w-0">
-                  <span class="word-headword text-xs sm:text-sm font-extrabold">Lesson ${lessonCode}</span>
-                  <span class="font-mono-num text-[11px] font-semibold word-sub">#${rankStart.toLocaleString()}&ndash;#${rankEnd.toLocaleString()}</span>
-                  ${statusBadge}
-                </div>
-                <span class="font-mono-num text-[11px] font-semibold word-sub shrink-0">${lessonNode.items.length} ${lessonNode.items.length === 1 ? "word" : "words"}</span>
+              <div class="flex flex-1 items-center gap-2 flex-wrap min-w-0">
+                <span class="word-headword text-xs sm:text-sm font-extrabold">Lesson ${lessonCode}</span>
+                <span class="font-mono-num text-[11px] font-semibold word-sub">#${rankStart.toLocaleString()}&ndash;#${rankEnd.toLocaleString()}</span>
+                ${statusBadge}
               </div>
             </summary>
             <div class="dict-dd-lesson-body" data-populated="${isOpen ? "true" : "false"}">${isOpen ? renderDictLessonCardsHtml(lessonNode) : ""}</div>
@@ -3755,29 +3701,14 @@
 
     function renderDictIslandUnitsHtml(islandNode, openUnitsSet, openLessonsSet, currentUnitId, currentLessonNum) {
       return islandNode.units.map(unitNode => {
-        const isCurrentUnit = unitNode.unitId === currentUnitId;
         const isOpen = openUnitsSet && openUnitsSet.has(unitNode.unitId);
-        const prog = getUnitProgress(unitNode.unitId);
         const unitLabel = `Unit ${unitNode.unitId}${unitNode.unit.isCapital ? " ★" : ""}`;
-
-        const unitBadge = isCurrentUnit
-          ? `<span class="dict-badge-current inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-extrabold uppercase tracking-wide shrink-0">Current Unit</span>`
-          : prog.done >= prog.total
-            ? `<span class="dict-badge-conquered px-2 py-0.5 rounded-full text-[10px] font-extrabold uppercase tracking-wide shrink-0">Conquered</span>`
-            : "";
 
         return `
           <details class="dict-dd dict-dd-unit" data-dict-level="unit" data-unit-id="${unitNode.unitId}"${isOpen ? " open" : ""}>
             <summary>
-              <div class="flex flex-1 items-center justify-between gap-2 min-w-0">
-                <div class="flex items-center gap-2 flex-wrap min-w-0">
-                  <span class="word-headword text-sm font-extrabold">${escapeHtml(unitLabel)}</span>
-                  ${unitBadge}
-                </div>
-                <div class="text-right shrink-0 space-y-0.5">
-                  <div class="font-mono-num text-[11px] font-bold word-body">${unitNode.wordCount.toLocaleString()} ${unitNode.wordCount === 1 ? "word" : "words"}</div>
-                  <div class="font-mono-num text-[10px] font-semibold word-sub">${prog.done}/${prog.total} done</div>
-                </div>
+              <div class="flex flex-1 items-center gap-2 flex-wrap min-w-0">
+                <span class="word-headword text-sm font-extrabold">${escapeHtml(unitLabel)}</span>
               </div>
             </summary>
             <div class="dict-dd-unit-body space-y-2 p-2.5 sm:p-3" data-populated="${isOpen ? "true" : "false"}">${isOpen ? renderDictUnitLessonsHtml(unitNode, openLessonsSet, currentLessonNum) : ""}</div>
@@ -3793,7 +3724,7 @@
       const rawIslands =
         window.SUGBO_ARCHIPELAGO_DATA && Array.isArray(window.SUGBO_ARCHIPELAGO_DATA.ISLANDS) && window.SUGBO_ARCHIPELAGO_DATA.ISLANDS.length
           ? window.SUGBO_ARCHIPELAGO_DATA.ISLANDS
-          : [{ id: "bohol", name: "Bohol", subtitle: "Cebuano Archipelago", unitStart: 1, unitEnd: UNITS.length }];
+          : [{ id: "bohol", name: "Bohol", unitStart: 1, unitEnd: UNITS.length }];
 
       const lessonItemsMap = new Map();
       for (let i = 0; i < filteredItems.length; i++) {
@@ -3816,17 +3747,9 @@
       rawIslands.forEach(isl => {
         const islUnits = UNITS.filter(u => u.islandId === isl.id);
         const unitNodes = [];
-        let islWordCount = 0;
-        let islDoneLessons = 0;
-        let islTotalLessons = 0;
 
         islUnits.forEach(u => {
-          const prog = getUnitProgress(u.id);
-          islDoneLessons += prog.done;
-          islTotalLessons += prog.total;
-
           const lessonNodes = [];
-          let unitWordCount = 0;
           for (let l = u.startLesson; l <= u.endLesson; l++) {
             const items = lessonItemsMap.get(l);
             if (!items || !items.length) continue;
@@ -3838,7 +3761,6 @@
             };
             lessonNodes.push(lessonNode);
             lessonNodeByNum.set(l, lessonNode);
-            unitWordCount += items.length;
             totalMatchingLessons++;
           }
 
@@ -3848,11 +3770,9 @@
               islandId: isl.id,
               unit: u,
               lessons: lessonNodes,
-              wordCount: unitWordCount,
             };
             unitNodes.push(unitNode);
             unitNodeById.set(u.id, unitNode);
-            islWordCount += unitWordCount;
           }
         });
 
@@ -3860,13 +3780,9 @@
           const islandNode = {
             id: isl.id,
             name: isl.name,
-            subtitle: isl.subtitle || "",
             unitStart: isl.unitStart,
             unitEnd: isl.unitEnd,
             units: unitNodes,
-            wordCount: islWordCount,
-            doneLessons: islDoneLessons,
-            totalLessons: islTotalLessons,
           };
           islands.push(islandNode);
           islandById.set(isl.id, islandNode);
@@ -3894,50 +3810,35 @@
     }
 
     function renderDictionaryView(options = {}) {
-      const q = document.getElementById("dictSearch").value.trim().toLowerCase();
-      const filter = document.getElementById("dictFilter").value;
-      const posFilterEl = document.getElementById("dictPosFilter");
-      const posFilter = posFilterEl ? posFilterEl.value : "all";
-      const originFilterEl = document.getElementById("dictOriginFilter");
-      const originFilter = originFilterEl ? originFilterEl.value : "all";
+      const searchEl = document.getElementById("dictSearch");
+      const q = searchEl ? searchEl.value.trim().toLowerCase() : "";
 
       const currentLessonNum = getNextLessonNumber();
       const currentUnitId = Math.min(UNITS.length, Math.max(1, Math.ceil(currentLessonNum / 10)));
       const currentUnitObj = UNITS.find(u => u.id === currentUnitId);
       const currentIslandId = currentUnitObj ? currentUnitObj.islandId : "bohol";
 
-      const jumpLabelEl = document.getElementById("dictJumpCurrentLabel");
-      if (jumpLabelEl) {
-        jumpLabelEl.textContent = `Current Lesson ${formatLessonCode(currentLessonNum)}`;
-      }
-
-      const filtered = VOCAB.filter(item => {
-        const status = getWordMasteryStatus(item[0]);
-        if (filter !== "all" && status !== filter) return false;
-        const parsed = parseWordEntry(item);
-        if (!matchesPosFilter(parsed, posFilter)) return false;
-        if (!matchesOriginFilter(parsed, originFilter)) return false;
-        if (!q) return true;
-        return parsed.word.toLowerCase().includes(q) ||
-               parsed.enClean.toLowerCase().includes(q) ||
-               parsed.tlClean.toLowerCase().includes(q) ||
-               (parsed.rootWord && parsed.rootWord.toLowerCase().includes(q)) ||
-               (parsed.prefix && parsed.prefix.toLowerCase().includes(q)) ||
-               (parsed.infix && parsed.infix.toLowerCase().includes(q)) ||
-               (parsed.suffix && parsed.suffix.toLowerCase().includes(q)) ||
-               (parsed.loanLabel && parsed.loanLabel.toLowerCase().includes(q)) ||
-               parsed.posTags.some(t => t.label.toLowerCase().includes(q));
-      });
+      const filtered = q
+        ? VOCAB.filter(item => {
+            const parsed = parseWordEntry(item);
+            return parsed.word.toLowerCase().includes(q) ||
+                   parsed.enClean.toLowerCase().includes(q) ||
+                   parsed.tlClean.toLowerCase().includes(q) ||
+                   (parsed.rootWord && parsed.rootWord.toLowerCase().includes(q)) ||
+                   (parsed.prefix && parsed.prefix.toLowerCase().includes(q)) ||
+                   (parsed.infix && parsed.infix.toLowerCase().includes(q)) ||
+                   (parsed.suffix && parsed.suffix.toLowerCase().includes(q)) ||
+                   (parsed.loanLabel && parsed.loanLabel.toLowerCase().includes(q)) ||
+                   parsed.posTags.some(t => t.label.toLowerCase().includes(q));
+          })
+        : VOCAB;
 
       const tree = buildDictHierarchy(filtered);
       dictTreeCache = tree;
 
-      document.getElementById("dictCountBadge").textContent =
-        `${filtered.length.toLocaleString()} ${filtered.length === 1 ? "word" : "words"} • ${tree.totalMatchingLessons.toLocaleString()} ${tree.totalMatchingLessons === 1 ? "lesson" : "lessons"}`;
-
       const listEl = document.getElementById("dictList");
       if (!tree.islands.length) {
-        listEl.innerHTML = `<div class="surface-card bg-white rounded-2xl border-2 border-slate-200 text-center py-12 px-4 word-sub text-sm">No Cebuano words match your search or filters.</div>`;
+        listEl.innerHTML = `<div class="surface-card bg-white rounded-2xl border-2 border-slate-200 text-center py-12 px-4 word-sub text-sm">No Cebuano words match your search.</div>`;
         return;
       }
 
@@ -3979,27 +3880,14 @@
       }
 
       listEl.innerHTML = tree.islands.map(isl => {
-        const isCurrentIsland = isl.id === currentIslandId;
         const isOpen = openIslands.has(isl.id);
-        const accent = DICT_ISLAND_ACCENTS[isl.id] || "#58cc02";
-        const currentBadge = isCurrentIsland
-          ? `<span class="dict-badge-current inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-extrabold uppercase tracking-wide shrink-0">Current Island</span>`
-          : "";
 
         return `
           <details class="dict-dd dict-dd-island" data-dict-level="island" data-island-id="${escapeHtml(isl.id)}"${isOpen ? " open" : ""}>
             <summary>
-              <span class="w-3 h-3 rounded-full shrink-0" style="background-color:${accent}"></span>
-              <div class="flex flex-1 items-center justify-between gap-2 min-w-0">
-                <div class="flex items-center gap-2 flex-wrap min-w-0">
-                  <span class="word-headword text-base sm:text-lg font-black tracking-tight">${escapeHtml(isl.name)}</span>
-                  <span class="font-mono-num text-[11px] font-semibold word-sub">Units ${isl.unitStart}&ndash;${isl.unitEnd}</span>
-                  ${currentBadge}
-                </div>
-                <div class="text-right shrink-0 space-y-0.5">
-                  <div class="font-mono-num text-xs font-extrabold word-body">${isl.wordCount.toLocaleString()} ${isl.wordCount === 1 ? "word" : "words"}</div>
-                  <div class="font-mono-num text-[10px] font-semibold word-sub">${isl.doneLessons}/${isl.totalLessons} lessons</div>
-                </div>
+              <div class="flex flex-1 items-center gap-2 flex-wrap min-w-0">
+                <span class="word-headword text-base sm:text-lg font-black tracking-tight">${escapeHtml(isl.name)}</span>
+                <span class="font-mono-num text-[11px] font-semibold word-sub">Units ${isl.unitStart}&ndash;${isl.unitEnd}</span>
               </div>
             </summary>
             <div class="dict-dd-island-body space-y-2.5 p-3 sm:p-3.5" data-populated="${isOpen ? "true" : "false"}">${isOpen ? renderDictIslandUnitsHtml(isl, openUnits, openLessons, currentUnitId, currentLessonNum) : ""}</div>
@@ -5664,34 +5552,6 @@
       document.getElementById("practiceWeakBtn").addEventListener("click", () => startSrsSession(true));
 
       document.getElementById("dictSearch").addEventListener("input", () => renderDictionaryView());
-      document.getElementById("dictPosFilter").addEventListener("change", () => renderDictionaryView());
-      document.getElementById("dictOriginFilter").addEventListener("change", () => renderDictionaryView());
-      document.getElementById("dictFilter").addEventListener("change", () => renderDictionaryView());
-
-      const dictJumpBtn = document.getElementById("dictJumpCurrentBtn");
-      if (dictJumpBtn) {
-        dictJumpBtn.addEventListener("click", () => {
-          if (window.SugboFX) window.SugboFX.click();
-          const currentLessonNum = getNextLessonNumber();
-          if (!dictTreeCache || !dictTreeCache.lessonNodeByNum.has(currentLessonNum)) {
-            document.getElementById("dictSearch").value = "";
-            document.getElementById("dictPosFilter").value = "all";
-            document.getElementById("dictOriginFilter").value = "all";
-            document.getElementById("dictFilter").value = "all";
-          }
-          renderDictionaryView({ scrollCurrent: true, forceScroll: true });
-        });
-      }
-
-      const dictCollapseBtn = document.getElementById("dictCollapseAllBtn");
-      if (dictCollapseBtn) {
-        dictCollapseBtn.addEventListener("click", () => {
-          if (window.SugboFX) window.SugboFX.click();
-          document.querySelectorAll("#dictList details[open]").forEach((d) => {
-            d.open = false;
-          });
-        });
-      }
 
       const dictListEl = document.getElementById("dictList");
       dictListEl.addEventListener("toggle", (e) => {
