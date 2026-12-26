@@ -606,22 +606,27 @@
      * ARCHIPELAGO ANIMATED ISLAND MAP, SHIPS, WAVES & PATHWAY STYLES
      * ========================================================================= */
     @keyframes archShipBob {
-      0%, 100% { transform: translateY(0px) rotate(-1.6deg); }
-      50% { transform: translateY(-5px) rotate(1.8deg); }
+      0%, 100% { transform: translateY(0px) rotate(-0.5deg); }
+      50% { transform: translateY(-1.6px) rotate(0.5deg); }
     }
     .arch-ship-bob {
-      animation: archShipBob 3.4s ease-in-out infinite;
-      transform-origin: center center;
+      animation: archShipBob 5.6s ease-in-out infinite;
+      transform-box: fill-box;
+      transform-origin: center bottom;
     }
     .arch-ship-btn:hover .arch-ship-bob {
-      filter: drop-shadow(0 0 8px rgba(254, 240, 138, 0.72));
+      filter: drop-shadow(0 0 8px rgba(186, 230, 253, 0.72));
+    }
+    .arch-ship-btn[data-ship-kind="due"]:hover .arch-ship-bob {
+      filter: drop-shadow(0 0 10px rgba(248, 113, 113, 0.85));
     }
     @keyframes archWakePulse {
-      0%, 100% { opacity: 0.2; transform: scaleX(0.96); }
-      50% { opacity: 0.42; transform: scaleX(1.06); }
+      0%, 100% { opacity: 0.16; transform: scaleX(0.98); }
+      50% { opacity: 0.28; transform: scaleX(1.03); }
     }
     .arch-wake-pulse {
-      animation: archWakePulse 3.4s ease-in-out infinite;
+      animation: archWakePulse 5.6s ease-in-out infinite;
+      transform-box: fill-box;
       transform-origin: center center;
     }
     @keyframes archWaveDrift1 {
@@ -1827,9 +1832,9 @@
   <div id="toast" class="hidden fixed bottom-20 right-4 left-4 sm:left-auto z-50 bg-slate-900 text-white text-xs font-bold px-4 py-3 rounded-2xl shadow-xl fade-in text-center sm:text-left"></div>
 
   <!-- APP-WIDE SOUND/VISUAL FX ENGINE, ARCHIPELAGO MAP & 10-GAME RECALL ARCADE -->
-  <script src="/fx-engine.js?v=22"></script>
-  <script src="/archipelago-data.js?v=24"></script>
-  <script src="/archipelago-map.js?v=28"></script>
+  <script src="/fx-engine.js?v=23"></script>
+  <script src="/archipelago-data.js?v=25"></script>
+  <script src="/archipelago-map.js?v=29"></script>
   <script src="/games-engine.js?v=15"></script>
   <script>
     // =========================================================================
@@ -3746,6 +3751,9 @@
       updateComboBadge();
       updateLessonCheckpointMeta();
       switchTab("session");
+      if (session && session.type === "lesson" && window.SugboFX && typeof window.SugboFX.startMusic === "function") {
+        window.SugboFX.startMusic("lesson_focus");
+      }
       renderCurrentCard();
     }
 
@@ -4379,6 +4387,11 @@
         };
         document.body.dataset.checkpointGame = gameId;
 
+        // Turn off lesson background music as soon as a mini-game checkpoint appears so game tracks never overlap
+        if (window.SugboFX && typeof window.SugboFX.stopMusic === "function") {
+          window.SugboFX.stopMusic();
+        }
+
         document.getElementById("sessionPromptCard").classList.add("hidden");
         document.getElementById("revealPanel").classList.add("hidden");
         document.getElementById("lessonCheckpointMeta").classList.add("hidden");
@@ -4421,6 +4434,9 @@
       if (!session || !session.activeCheckpoint || !window.SugboGames) return;
       const cp = session.activeCheckpoint;
       cp.stage = "playing";
+      if (window.SugboFX && typeof window.SugboFX.stopMusic === "function") {
+        window.SugboFX.stopMusic();
+      }
       document.getElementById("lessonCheckpointCard").classList.add("hidden");
       const stageEl = document.getElementById("lessonCheckpointStage");
       stageEl.classList.remove("hidden");
@@ -4449,6 +4465,10 @@
         stageEl.innerHTML = "";
       }
       updateLessonCheckpointMeta();
+      const hasRemainingSteps = session.queue.length > 0 || (session.retryQueue && session.retryQueue.length > 0);
+      if (session.type === "lesson" && hasRemainingSteps && window.SugboFX && typeof window.SugboFX.startMusic === "function") {
+        window.SugboFX.startMusic("lesson_focus");
+      }
       renderCurrentCard();
     }
 

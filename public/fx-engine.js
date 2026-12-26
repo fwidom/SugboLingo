@@ -704,6 +704,24 @@
       chords: [[55, 59, 62], null, null, null, [60, 64, 67], null, null, null, [57, 60, 64], null, null, null, [57, 62, 66], null, null, null],
       perc: ["", "", "", "H", "", "", "", "", "", "", "", "H", "", "", "", ""],
     },
+    lesson_focus: {
+      id: "lesson_focus",
+      title: "Island Study Groove",
+      mood: "Subtle Cozy Game Loop",
+      bpm: 96,
+      stepsPerBeat: 2,
+      filterHz: 1180,
+      leadWave: "triangle",
+      bassWave: "sine",
+      chordWave: "sine",
+      leadGain: 0.032,
+      bassGain: 0.042,
+      chordGain: 0.02,
+      lead: [72, null, 76, 79, null, 76, 74, null, 72, null, 74, 76, null, 74, 72, null],
+      bass: [48, null, null, 55, 45, null, null, 52, 41, null, null, 48, 43, null, 50, null],
+      chords: [[60, 64, 67], null, null, null, [57, 60, 64], null, null, null, [53, 57, 60], null, null, null, [55, 59, 62], null, null, null],
+      perc: ["", "", "H", "", "R", "", "H", "", "", "", "H", "", "R", "", "H", ""],
+    },
   };
 
   let desiredMusicId = null;
@@ -772,13 +790,13 @@
     if (!ac) return;
     const dest = sfxBus || ac.destination;
     const now = ac.currentTime;
-    const duration = 0.62;
+    const duration = 0.56;
     const sampleRate = ac.sampleRate || 44100;
     const len = Math.max(1, Math.floor(sampleRate * duration));
     const buf = ac.createBuffer(1, len, sampleRate);
     const ch = buf.getChannelData(0);
 
-    // Warm pink/surf noise with subtle seafoam texture and soft edge tapers (no sharp transient)
+    // Silky pink-brown surf noise with minimal high-frequency hiss and smooth cosine edge tapers
     let b0 = 0, b1 = 0, b2 = 0;
     for (let w = 0; w < 64; w++) {
       const white = Math.random() * 2 - 1;
@@ -786,14 +804,14 @@
       b1 = 0.985 * b1 + white * 0.032;
       b2 = 0.950 * b2 + white * 0.048;
     }
-    const fadeInSamples = Math.min(len, Math.floor(sampleRate * 0.025));
-    const fadeOutSamples = Math.min(len, Math.floor(sampleRate * 0.04));
+    const fadeInSamples = Math.min(len, Math.floor(sampleRate * 0.035));
+    const fadeOutSamples = Math.min(len, Math.floor(sampleRate * 0.055));
     for (let i = 0; i < len; i++) {
       const white = Math.random() * 2 - 1;
       b0 = 0.997 * b0 + white * 0.029;
       b1 = 0.985 * b1 + white * 0.032;
       b2 = 0.950 * b2 + white * 0.048;
-      let sample = (b0 + b1 + b2 + white * 0.085) * 0.5;
+      let sample = (b0 + b1 + b2 + white * 0.03) * 0.48;
       if (sample > 0.95) sample = 0.95;
       else if (sample < -0.95) sample = -0.95;
       if (i < fadeInSamples) {
@@ -805,40 +823,40 @@
       ch[i] = sample;
     }
 
-    const varScale = 0.93 + Math.random() * 0.14;
+    const varScale = 0.94 + Math.random() * 0.12;
     const src = ac.createBufferSource();
     src.buffer = buf;
 
-    // Layer 1: Rolling ocean swell rushing toward the shore, then receding softly
+    // Layer 1: Gentle warm ocean swell gliding toward shore and ebbing softly
     const bodyFilter = ac.createBiquadFilter();
     bodyFilter.type = "lowpass";
-    bodyFilter.Q.setValueAtTime(0.85, now);
-    bodyFilter.frequency.setValueAtTime(170 * varScale, now);
-    bodyFilter.frequency.exponentialRampToValueAtTime(1180 * varScale, now + 0.19);
-    bodyFilter.frequency.exponentialRampToValueAtTime(760 * varScale, now + 0.32);
-    bodyFilter.frequency.exponentialRampToValueAtTime(220 * varScale, now + 0.60);
+    bodyFilter.Q.setValueAtTime(0.55, now);
+    bodyFilter.frequency.setValueAtTime(140 * varScale, now);
+    bodyFilter.frequency.exponentialRampToValueAtTime(580 * varScale, now + 0.21);
+    bodyFilter.frequency.exponentialRampToValueAtTime(380 * varScale, now + 0.34);
+    bodyFilter.frequency.exponentialRampToValueAtTime(175 * varScale, now + 0.54);
 
     const bodyGain = ac.createGain();
     bodyGain.gain.setValueAtTime(0.0001, now);
-    bodyGain.gain.linearRampToValueAtTime(0.055, now + 0.075);
-    bodyGain.gain.linearRampToValueAtTime(0.185, now + 0.19);
-    bodyGain.gain.linearRampToValueAtTime(0.115, now + 0.32);
-    bodyGain.gain.exponentialRampToValueAtTime(0.0001, now + 0.60);
+    bodyGain.gain.linearRampToValueAtTime(0.018, now + 0.09);
+    bodyGain.gain.linearRampToValueAtTime(0.052, now + 0.21);
+    bodyGain.gain.linearRampToValueAtTime(0.030, now + 0.34);
+    bodyGain.gain.exponentialRampToValueAtTime(0.0001, now + 0.54);
 
-    // Layer 2: Airy seafoam wash cresting onto the shore and dissolving into sand
+    // Layer 2: Whisper-soft shore foam lapping lightly onto sand
     const foamFilter = ac.createBiquadFilter();
     foamFilter.type = "bandpass";
-    foamFilter.Q.setValueAtTime(0.85, now);
-    foamFilter.frequency.setValueAtTime(920 * varScale, now);
-    foamFilter.frequency.setValueAtTime(920 * varScale, now + 0.07);
-    foamFilter.frequency.exponentialRampToValueAtTime(2450 * varScale, now + 0.23);
-    foamFilter.frequency.exponentialRampToValueAtTime(1050 * varScale, now + 0.56);
+    foamFilter.Q.setValueAtTime(0.7, now);
+    foamFilter.frequency.setValueAtTime(680 * varScale, now);
+    foamFilter.frequency.setValueAtTime(680 * varScale, now + 0.09);
+    foamFilter.frequency.exponentialRampToValueAtTime(1350 * varScale, now + 0.24);
+    foamFilter.frequency.exponentialRampToValueAtTime(720 * varScale, now + 0.50);
 
     const foamGain = ac.createGain();
     foamGain.gain.setValueAtTime(0.0001, now);
-    foamGain.gain.setValueAtTime(0.0001, now + 0.07);
-    foamGain.gain.linearRampToValueAtTime(0.115, now + 0.23);
-    foamGain.gain.exponentialRampToValueAtTime(0.0001, now + 0.56);
+    foamGain.gain.setValueAtTime(0.0001, now + 0.09);
+    foamGain.gain.linearRampToValueAtTime(0.016, now + 0.24);
+    foamGain.gain.exponentialRampToValueAtTime(0.0001, now + 0.50);
 
     src.connect(bodyFilter);
     bodyFilter.connect(bodyGain);
@@ -1148,7 +1166,12 @@
       musicFilter.frequency.setValueAtTime(Math.min(4800, track.filterHz + 950), ac.currentTime);
       musicFilter.Q.setValueAtTime(0.7, ac.currentTime);
 
-      const targetVol = gameId === "archipelago_voyage" ? 1.85 : 3.6;
+      const targetVol =
+        gameId === "lesson_focus"
+          ? 1.65
+          : gameId === "archipelago_voyage"
+            ? 1.85
+            : 3.6;
       musicBus.gain.setValueAtTime(0.0001, ac.currentTime);
       musicBus.gain.linearRampToValueAtTime(targetVol, ac.currentTime + 0.25);
 

@@ -30,8 +30,8 @@
       due: { x: 514, y: 312, dir: -1 },
     },
     cebu: {
-      onDemand: { x: 280, y: 186, dir: 1 },
-      due: { x: 468, y: 384, dir: -1 },
+      onDemand: { x: 268, y: 196, dir: 1 },
+      due: { x: 422, y: 448, dir: -1 },
     },
     mindanao: {
       onDemand: { x: 294, y: 406, dir: 1 },
@@ -390,133 +390,148 @@
   }
 
   // ===========================================================================
-  // CULTURALLY TAILORED ANIMATED SHIP SVG RENDERER (5 ISLAND STYLES)
+  // REVIEW & DUE-WORDS PIRATE SHIP SVG RENDERER (LIQUID-GLASS NAUTICAL STYLE)
   // ===========================================================================
   function renderCulturalShipSvg(island, ship, dockPos, dueCount) {
     const culture = island.shipCulture;
-    const style = culture.style;
+    const accent = (island.oceanTheme && island.oceanTheme.accent) || "#38bdf8";
     const x = dockPos.x;
     const y = dockPos.y;
     const flip = dockPos.dir < 0 ? -1 : 1;
     const delay = ship.delay || "0s";
     const isDueShip = Boolean(ship.isDueShip);
+    const shipScale = getShipScaleForIsland(island);
+    const dueLabel = dueCount > 99 ? "99+" : String(dueCount);
 
-    let shipArt = "";
+    if (isDueShip) {
+      // Menacing Pirate Corsair Vessel — appears only when words are due for review
+      const pirateArt = `
+        <g transform="scale(${flip}, 1)" filter="url(#softShadow)">
+          <!-- Sharp bowsprit & rigging lines -->
+          <line x1="25" y1="7" x2="40" y2="-3" stroke="#334155" stroke-width="2" stroke-linecap="round"/>
+          <line x1="0" y1="-34" x2="36" y2="-1" stroke="rgba(248, 113, 113, 0.45)" stroke-width="1"/>
+          <line x1="0" y1="-34" x2="-28" y2="5" stroke="rgba(148, 163, 184, 0.45)" stroke-width="1"/>
 
-    if (style === "bohol_baroto") {
-      shipArt = `
-        <g transform="scale(${flip}, 1)">
-          <path d="M-36,17 L36,17" stroke="#d97706" stroke-width="2.4" stroke-linecap="round"/>
-          <path d="M-16,13 L-22,17 M16,13 L22,17" stroke="#b45309" stroke-width="2"/>
-          <path d="M-34,11 Q-26,22 0,22 Q26,22 36,9 Q22,13 0,13 Q-22,13 -34,11 Z" fill="${culture.hullColor}" stroke="#451a03" stroke-width="1.4"/>
-          <path d="M-26,14 Q0,17 28,13" stroke="${culture.trimColor}" stroke-width="2" fill="none"/>
-          <line x1="0" y1="13" x2="0" y2="-36" stroke="#78350f" stroke-width="2.8" stroke-linecap="round"/>
-          <path d="M-24,-31 Q0,-35 24,-31" stroke="#92400e" stroke-width="2.2" fill="none"/>
-          <path d="M-23,-30 Q-28,-10 -20,6 Q0,2 22,6 Q29,-10 23,-30 Q0,-33 -23,-30 Z" fill="${culture.sailMain}" stroke="${culture.sailAccent}" stroke-width="2"/>
-          <path d="M-22,-24 Q0,-27 22,-24" stroke="${culture.sailAccent}" stroke-width="2.4" fill="none" opacity="0.85"/>
-          <path d="M-20,0 Q0,-3 20,0" stroke="${culture.trimColor}" stroke-width="2.2" fill="none" opacity="0.85"/>
-          <path d="M0,-36 L14,-32 L0,-28 Z" fill="${culture.sailAccent}"/>
+          <!-- Dark mast & yardarms -->
+          <line x1="0" y1="12" x2="0" y2="-38" stroke="#1e293b" stroke-width="3" stroke-linecap="round"/>
+          <line x1="-22" y1="-29" x2="22" y2="-29" stroke="#334155" stroke-width="2.2" stroke-linecap="round"/>
+          <line x1="-15" y1="-36" x2="15" y2="-36" stroke="#334155" stroke-width="1.6" stroke-linecap="round"/>
+
+          <!-- Tattered black pirate topsail -->
+          <path d="M-13,-35 Q0,-37 13,-35 L15,-29 Q0,-31 -15,-29 Z" fill="#1e293b" stroke="#ef4444" stroke-width="1.1"/>
+
+          <!-- Battle-worn black pirate mainsail with notched lower edge -->
+          <path d="M-21,-28 Q-25,-12 -20,4 L-12,1 L-5,5 L2,1 L10,5 L19,3 Q25,-12 21,-28 Q0,-31 -21,-28 Z"
+                fill="#0f172a" stroke="#ef4444" stroke-width="1.6" stroke-linejoin="round"/>
+          <path d="M-19,-25 Q0,-28 19,-25" stroke="rgba(248, 113, 113, 0.55)" stroke-width="1.2" fill="none"/>
+
+          <!-- Bold crimson & black swallowtail Jolly Roger masthead flag -->
+          <path d="M0,-39 L18,-36 L13,-33 L18,-30 L0,-31 Z" fill="#dc2626" stroke="#fecaca" stroke-width="0.7" stroke-linejoin="round"/>
+
+          <!-- Armored dark warship hull with raised stern & prow -->
+          <path d="M-34,4 L-26,7 L22,7 L35,2 Q28,18 14,20 L-18,20 Q-31,18 -34,4 Z"
+                fill="#111827" stroke="#475569" stroke-width="1.4" stroke-linejoin="round"/>
+          <!-- Crimson gunwale trim stripe -->
+          <path d="M-30,9 Q0,12 31,8" stroke="#dc2626" stroke-width="2.2" fill="none" stroke-linecap="round"/>
+          <!-- Glowing brass cannon portholes -->
+          <circle cx="-13" cy="14.5" r="2" fill="#fbbf24" stroke="#7f1d1d" stroke-width="0.9"/>
+          <circle cx="0" cy="15" r="2" fill="#fbbf24" stroke="#7f1d1d" stroke-width="0.9"/>
+          <circle cx="13" cy="14.5" r="2" fill="#fbbf24" stroke="#7f1d1d" stroke-width="0.9"/>
         </g>
       `;
-    } else if (style === "leyte_balangay") {
-      shipArt = `
-        <g transform="scale(${flip}, 1)">
-          <path d="M-38,4 Q-32,22 0,22 Q32,22 40,2 Q32,12 24,13 L-24,13 Q-31,12 -38,4 Z" fill="${culture.hullColor}" stroke="#3b150c" stroke-width="1.5"/>
-          <path d="M-30,14 Q0,19 32,13" stroke="${culture.trimColor}" stroke-width="2.3" fill="none"/>
-          <polygon points="-14,15 -10,18 -14,20 -18,18" fill="${culture.trimColor}"/>
-          <polygon points="0,16 4,19 0,21 -4,19" fill="${culture.trimColor}"/>
-          <polygon points="14,15 18,18 14,20 10,18" fill="${culture.trimColor}"/>
-          <line x1="0" y1="13" x2="0" y2="-38" stroke="#5c2414" stroke-width="3" stroke-linecap="round"/>
-          <path d="M-24,-32 Q-29,-12 -22,6 Q0,2 23,6 Q30,-12 24,-32 Q0,-35 -24,-32 Z" fill="${culture.sailMain}" stroke="${culture.sailAccent}" stroke-width="2.2"/>
-          <path d="M-23,-26 L23,-26" stroke="${culture.sailAccent}" stroke-width="3.2"/>
-          <path d="M-21,1 L21,1" stroke="${culture.trimColor}" stroke-width="2.4"/>
-          <path d="M0,-38 Q12,-41 20,-35 Q12,-31 0,-32 Z" fill="${culture.sailAccent}"/>
+
+      // Crisp centered Skull & Crossbones emblem (unflipped so it always reads cleanly)
+      const skullEmblem = `
+        <g transform="translate(0, -13)" pointer-events="none">
+          <!-- Crossbones -->
+          <line x1="-10" y1="6" x2="10" y2="-4" stroke="#f8fafc" stroke-width="2.3" stroke-linecap="round"/>
+          <line x1="-10" y1="-4" x2="10" y2="6" stroke="#f8fafc" stroke-width="2.3" stroke-linecap="round"/>
+          <circle cx="-10.5" cy="6.2" r="1.4" fill="#f8fafc"/>
+          <circle cx="10.5" cy="-4.2" r="1.4" fill="#f8fafc"/>
+          <circle cx="-10.5" cy="-4.2" r="1.4" fill="#f8fafc"/>
+          <circle cx="10.5" cy="6.2" r="1.4" fill="#f8fafc"/>
+          <!-- Skull cranium & jaw -->
+          <path d="M-6.5,-2.5 A6.5,6.2 0 1 1 6.5,-2.5 C6.5,0.6 4.8,2.2 4.2,3.4 L4.2,5.6 L-4.2,5.6 L-4.2,3.4 C-4.8,2.2 -6.5,0.6 -6.5,-2.5 Z"
+                fill="#ffffff" stroke="#0f172a" stroke-width="0.9"/>
+          <!-- Eye sockets & nose -->
+          <circle cx="-2.4" cy="-1.6" r="1.7" fill="#0f172a"/>
+          <circle cx="2.4" cy="-1.6" r="1.7" fill="#0f172a"/>
+          <polygon points="0,0.4 -1,2.2 1,2.2" fill="#0f172a"/>
+          <!-- Teeth notches -->
+          <line x1="-1.6" y1="3.8" x2="-1.6" y2="5.6" stroke="#0f172a" stroke-width="0.8"/>
+          <line x1="0" y1="3.8" x2="0" y2="5.6" stroke="#0f172a" stroke-width="0.8"/>
+          <line x1="1.6" y1="3.8" x2="1.6" y2="5.6" stroke="#0f172a" stroke-width="0.8"/>
         </g>
       `;
-    } else if (style === "negros_paraw") {
-      shipArt = `
-        <g transform="scale(${flip}, 1)">
-          <path d="M-38,18 L38,18" stroke="#f59e0b" stroke-width="2.4" stroke-linecap="round"/>
-          <path d="M-34,12 Q-20,22 0,22 Q24,22 38,10 Q18,14 0,14 Q-20,14 -34,12 Z" fill="${culture.hullColor}" stroke="#3b1f0f" stroke-width="1.4"/>
-          <path d="M-26,15 Q0,18 28,14" stroke="${culture.trimColor}" stroke-width="2" fill="none"/>
-          <line x1="-2" y1="14" x2="-2" y2="-38" stroke="#78350f" stroke-width="2.6" stroke-linecap="round"/>
-          <path d="M-2,-34 L-28,6 L-4,6 Z" fill="#fef3c7" stroke="#f97316" stroke-width="1.6"/>
-          <path d="M-22,-30 Q-26,-11 -20,7 Q2,3 25,7 Q31,-11 22,-31 Q2,-35 -22,-30 Z" fill="${culture.sailMain}" stroke="${culture.sailAccent}" stroke-width="2.2"/>
-          <path d="M-21,-23 Q2,-27 22,-23" stroke="${culture.trimColor}" stroke-width="2.8" fill="none"/>
-          <path d="M-19,2 Q2,-2 22,2" stroke="${culture.sailAccent}" stroke-width="2.4" fill="none"/>
-          <path d="M-2,-38 L13,-34 L-2,-30 Z" fill="${culture.trimColor}"/>
-        </g>
-      `;
-    } else if (style === "cebu_karakoa") {
-      shipArt = `
-        <g transform="scale(${flip}, 1)">
-          <path d="M-40,3 Q-34,22 0,23 Q34,22 41,2 L34,11 L-32,11 Z" fill="${culture.hullColor}" stroke="#450a0a" stroke-width="1.5"/>
-          <path d="M-34,12 L35,12" stroke="${culture.trimColor}" stroke-width="2.6" stroke-linecap="round"/>
-          <line x1="-18" y1="18" x2="-22" y2="25" stroke="#fde047" stroke-width="1.6"/>
-          <line x1="-6" y1="19" x2="-9" y2="26" stroke="#fde047" stroke-width="1.6"/>
-          <line x1="6" y1="19" x2="9" y2="26" stroke="#fde047" stroke-width="1.6"/>
-          <line x1="18" y1="18" x2="22" y2="25" stroke="#fde047" stroke-width="1.6"/>
-          <line x1="0" y1="12" x2="0" y2="-40" stroke="#78350f" stroke-width="3" stroke-linecap="round"/>
-          <path d="M-25,-33 Q-30,-12 -23,6 Q0,1 24,6 Q31,-12 25,-33 Q0,-37 -25,-33 Z" fill="${culture.sailMain}" stroke="${culture.sailAccent}" stroke-width="2.3"/>
-          <path d="M-24,-27 Q0,-31 24,-27" stroke="${culture.sailAccent}" stroke-width="3.2" fill="none"/>
-          <path d="M-22,1 Q0,-3 22,1" stroke="${culture.trimColor}" stroke-width="3" fill="none"/>
-          <path d="M0,-40 L17,-36 L0,-31 Z" fill="${culture.trimColor}" stroke="${culture.sailAccent}" stroke-width="1"/>
-        </g>
-      `;
-    } else {
-      shipArt = `
-        <g transform="scale(${flip}, 1)">
-          <path d="M-39,18 L39,18" stroke="#f59e0b" stroke-width="2.5" stroke-linecap="round"/>
-          <path d="M-35,10 Q-25,22 0,22 Q26,22 37,8 Q24,13 0,13 Q-24,13 -35,10 Z" fill="${culture.hullColor}" stroke="#271207" stroke-width="1.4"/>
-          <path d="M-28,14 Q0,18 29,14" stroke="#ec4899" stroke-width="2.2" fill="none"/>
-          <line x1="0" y1="13" x2="0" y2="-39" stroke="#78350f" stroke-width="2.8" stroke-linecap="round"/>
-          <path d="M-25,-33 Q-29,-12 -23,6 Q0,2 24,6 Q30,-12 25,-33 Q0,-36 -25,-33 Z" fill="#ffffff" stroke="#7e22ce" stroke-width="2.2"/>
-          <path d="M-24,-31 Q0,-34 24,-31 L24,-25 Q0,-28 -24,-25 Z" fill="#ec4899"/>
-          <path d="M-24,-25 Q0,-28 24,-25 L24,-20 Q0,-23 -24,-20 Z" fill="#f59e0b"/>
-          <path d="M-23,-1 Q0,-4 23,-1 L22,4 Q0,1 -22,4 Z" fill="#10b981"/>
-          <path d="M-22,4 Q0,1 22,4 L21,6 Q0,3 -21,6 Z" fill="#0ea5e9"/>
-          <polygon points="-24,-18 -18,-12 -24,-6" fill="#9333ea" opacity="0.85"/>
-          <polygon points="24,-18 18,-12 24,-6" fill="#9333ea" opacity="0.85"/>
-          <path d="M0,-39 L16,-35 L0,-31 Z" fill="#ec4899"/>
+
+      return `
+        <g class="arch-ship-btn cursor-pointer" data-ship-tab="review" data-ship-kind="due" role="button" tabindex="0" aria-label="Defeat pirate ship: Review ${dueCount} due words" transform="translate(${x}, ${y}) scale(${shipScale})">
+          <g class="arch-ship-bob" style="animation-delay: ${delay}">
+            <!-- Subtle pulsing crimson target reticle indicating threat to eliminate -->
+            <circle cx="0" cy="-6" r="44" fill="rgba(220, 38, 38, 0.14)" stroke="rgba(248, 113, 113, 0.78)" stroke-width="1.6" stroke-dasharray="6 5" class="arch-frontier-ring" pointer-events="none"/>
+            <g stroke="rgba(254, 202, 202, 0.72)" stroke-width="1.4" stroke-linecap="round" pointer-events="none">
+              <line x1="0" y1="-52" x2="0" y2="-46"/>
+              <line x1="-46" y1="-6" x2="-40" y2="-6"/>
+              <line x1="40" y1="-6" x2="46" y2="-6"/>
+            </g>
+            <!-- Dark turbulent water wake -->
+            <ellipse cx="0" cy="22" rx="34" ry="6.5" fill="rgba(15, 23, 42, 0.28)" class="arch-wake-pulse"/>
+            <path d="M-26,23 Q-10,26 0,23.5 Q12,21 26,23.5" stroke="rgba(252, 165, 165, 0.45)" stroke-width="1.4" fill="none" stroke-linecap="round"/>
+            <circle cx="0" cy="-6" r="48" fill="transparent"/>
+            ${pirateArt}
+            ${skullEmblem}
+            <!-- Crimson Due Counter Badge -->
+            <g transform="translate(25, -34)">
+              <circle r="12.5" fill="#dc2626" stroke="#fef2f2" stroke-width="1.8"/>
+              <text text-anchor="middle" y="3.8" fill="#ffffff" font-size="9.8" font-weight="900" font-family="Plus Jakarta Sans, sans-serif">${dueLabel}</text>
+            </g>
+            <!-- Crimson Liquid-Glass Threat Pill -->
+            <g transform="translate(0, 36)">
+              <rect x="-40" y="-10.5" width="80" height="21" rx="10.5" fill="rgba(127, 29, 29, 0.90)" stroke="rgba(252, 165, 165, 0.85)" stroke-width="1.2"/>
+              <text text-anchor="middle" y="3.3" fill="#fef2f2" font-size="10.2" font-weight="800" letter-spacing="0.02em" font-family="Plus Jakarta Sans, sans-serif">${dueLabel} Due</text>
+            </g>
+          </g>
         </g>
       `;
     }
 
-    const badgeHtml =
-      isDueShip && dueCount > 0
-        ? `
-        <g transform="translate(26, -34)">
-          <circle r="13" fill="#f59e0b" stroke="#ffffff" stroke-width="2"/>
-          <text text-anchor="middle" y="4" fill="#451a03" font-size="10" font-weight="900" font-family="Plus Jakarta Sans, sans-serif">${dueCount > 99 ? "99+" : dueCount}</text>
-        </g>
-      `
-        : "";
+    // Sleek On-Demand Review Vessel — harmonizes with SugboLingo's liquid-glass ocean UI
+    const modernBoatArt = `
+      <g transform="scale(${flip}, 1)" filter="url(#softShadow)">
+        <!-- Slender silver mast & rigging -->
+        <line x1="0" y1="11" x2="0" y2="-35" stroke="#e2e8f0" stroke-width="2.2" stroke-linecap="round"/>
+        <line x1="0" y1="-31" x2="24" y2="8" stroke="rgba(186, 230, 253, 0.55)" stroke-width="1"/>
+        <!-- Fore jib sail (translucent frosted ice-blue) -->
+        <path d="M2,-30 Q16,-14 23,6 Q11,4 2,6 Z" fill="rgba(224, 242, 254, 0.84)" stroke="rgba(255, 255, 255, 0.88)" stroke-width="1.2" stroke-linejoin="round"/>
+        <!-- Sculpted billowing main sail (luminous glass-white) -->
+        <path d="M-2,-31 Q-22,-15 -22,6 Q-10,3 -2,6 Z" fill="rgba(255, 255, 255, 0.95)" stroke="rgba(186, 230, 253, 0.95)" stroke-width="1.3" stroke-linejoin="round"/>
+        <!-- Subtle island accent trim band along mainsail -->
+        <path d="M-19,0 Q-11,-2 -2,0" stroke="${accent}" stroke-width="2.1" fill="none" stroke-linecap="round" opacity="0.9"/>
+        <!-- Clean masthead pennant -->
+        <path d="M0,-35 L13,-31.5 L0,-28 Z" fill="${accent}" stroke="rgba(255,255,255,0.8)" stroke-width="0.7" stroke-linejoin="round"/>
+        <!-- Modern sleek deep-navy hull with luminous sky-aqua sheer line -->
+        <path d="M-30,9 L31,7 Q24,19 10,20 L-16,20 Q-26,18 -30,9 Z" fill="rgba(12, 42, 74, 0.94)" stroke="rgba(186, 230, 253, 0.85)" stroke-width="1.35" stroke-linejoin="round"/>
+        <path d="M-26,11.5 Q0,13.5 27,10.5" stroke="#7dd3fc" stroke-width="1.6" fill="none" stroke-linecap="round" opacity="0.9"/>
+      </g>
+    `;
 
-    const dueHaloHtml = isDueShip
-      ? `<circle cx="0" cy="-4" r="46" fill="rgba(251, 191, 36, 0.16)" stroke="rgba(253, 224, 71, 0.72)" stroke-width="1.8" stroke-dasharray="5 4" class="arch-frontier-ring" pointer-events="none"/>`
-      : "";
-
-    const pillFill = isDueShip ? "rgba(180, 83, 9, 0.90)" : "rgba(8, 25, 48, 0.74)";
-    const pillStroke = isDueShip ? "rgba(254, 240, 138, 0.92)" : "rgba(255,255,255,0.46)";
-    const labelText = isDueShip ? `${dueCount > 99 ? "99+" : dueCount} Due` : ship.label;
-
-    const shipScale = getShipScaleForIsland(island);
     return `
-      <g class="arch-ship-btn cursor-pointer" data-ship-tab="review" data-ship-kind="${isDueShip ? "due" : "ondemand"}" role="button" tabindex="0" aria-label="${isDueShip ? `Review ${dueCount} due words` : "On-demand word review"} (${escapeHtml(culture.name)})" transform="translate(${x}, ${y}) scale(${shipScale})">
+      <g class="arch-ship-btn cursor-pointer" data-ship-tab="review" data-ship-kind="ondemand" role="button" tabindex="0" aria-label="On-demand word review (${escapeHtml(culture.name)})" transform="translate(${x}, ${y}) scale(${shipScale})">
         <g class="arch-ship-bob" style="animation-delay: ${delay}">
-          ${dueHaloHtml}
-          <ellipse cx="0" cy="24" rx="40" ry="9" fill="rgba(255,255,255,0.24)" class="arch-wake-pulse"/>
-          <path d="M-32,26 Q-14,31 0,27 Q16,23 32,27" stroke="rgba(255,255,255,0.58)" stroke-width="1.8" fill="none" stroke-linecap="round"/>
-          <circle cx="0" cy="-6" r="48" fill="transparent"/>
-          ${shipArt}
-          <g transform="translate(0, -12)">
-            <circle r="13.5" fill="${isDueShip ? "#fef3c7" : "rgba(255,255,255,0.94)"}" stroke="${isDueShip ? "#d97706" : culture.sailAccent}" stroke-width="1.6"/>
-            ${renderSailSymbolSvg("repeat", isDueShip ? "#92400e" : "#0f172a")}
+          <!-- Delicate ocean sheen ripple under hull -->
+          <ellipse cx="0" cy="22" rx="30" ry="5.5" fill="rgba(186, 230, 253, 0.22)" class="arch-wake-pulse"/>
+          <path d="M-22,23 Q-8,25.5 0,23.5 Q10,21.5 22,23.5" stroke="rgba(224, 242, 254, 0.52)" stroke-width="1.3" fill="none" stroke-linecap="round"/>
+          <circle cx="0" cy="-4" r="44" fill="transparent"/>
+          ${modernBoatArt}
+          <!-- Frosted-glass circular review badge matching sea-ferry & header icons -->
+          <g transform="translate(0, -10)">
+            <circle r="11.5" fill="rgba(8, 38, 66, 0.88)" stroke="rgba(186, 230, 253, 0.92)" stroke-width="1.5"/>
+            <g transform="scale(0.86)">${renderSailSymbolSvg("repeat", "#ffffff")}</g>
           </g>
-          ${badgeHtml}
-          <g transform="translate(0, 39)">
-            <rect x="-38" y="-11" width="76" height="21" rx="10.5" fill="${pillFill}" stroke="${pillStroke}" stroke-width="1.2"/>
-            <text text-anchor="middle" y="3.2" fill="#ffffff" font-size="10.5" font-weight="800" letter-spacing="0.02em" font-family="Plus Jakarta Sans, sans-serif">${escapeHtml(labelText)}</text>
+          <!-- Sleek Liquid-Glass Label Pill -->
+          <g transform="translate(0, 35)">
+            <rect x="-36" y="-10" width="72" height="20" rx="10" fill="rgba(8, 36, 64, 0.78)" stroke="rgba(186, 230, 253, 0.62)" stroke-width="1.15"/>
+            <text text-anchor="middle" y="3.3" fill="#f0f9ff" font-size="10.2" font-weight="800" letter-spacing="0.02em" font-family="Plus Jakarta Sans, sans-serif">${escapeHtml(ship.label)}</text>
           </g>
         </g>
       </g>
