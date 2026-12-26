@@ -200,27 +200,49 @@
     return d;
   }
 
+  function getNodeRadiusForSubregion(sr) {
+    const spacing = sr.nodeMinSpacing || 14;
+    return Math.max(1.8, Math.min(6.4, spacing * 0.27));
+  }
+
   function transformBoxForSubregion(sr) {
     const ov = getOverviewViewBox();
-    const [bx, by, bw, bh] = sr.zoomBox;
-    // Compute exact framing bounds covering the subregion + all 10 lesson nodes + entry/exit border points
-    let minX = bx;
-    let maxX = bx + bw;
-    let minY = by;
-    let maxY = by + bh;
-    const pts = [];
-    if (sr.entryPoint) pts.push(sr.entryPoint);
-    if (sr.exitPoint) pts.push(sr.exitPoint);
-    (sr.mapLessonNodes || []).forEach((n) => pts.push(n));
-    pts.forEach((p) => {
-      minX = Math.min(minX, p.x - 14);
-      maxX = Math.max(maxX, p.x + 14);
-      minY = Math.min(minY, p.y - 14);
-      maxY = Math.max(maxY, p.y + 18);
-    });
+    const nodes = sr.mapLessonNodes || [];
+    const nodeR = getNodeRadiusForSubregion(sr);
 
-    const contentW = Math.max(58, maxX - minX + 18);
-    const contentH = Math.max(58, maxY - minY + 18);
+    // Frame tightly around the 10 lesson nodes + pills so the pathway maximizes screen space
+    let minX = Infinity;
+    let maxX = -Infinity;
+    let minY = Infinity;
+    let maxY = -Infinity;
+
+    if (nodes.length) {
+      const padX = Math.max(7.5, nodeR * 2.15);
+      const padTop = Math.max(6.5, nodeR * 1.85);
+      const padBottom = Math.max(10.5, nodeR * 2.75);
+      nodes.forEach((p) => {
+        minX = Math.min(minX, p.x - padX);
+        maxX = Math.max(maxX, p.x + padX);
+        minY = Math.min(minY, p.y - padTop);
+        maxY = Math.max(maxY, p.y + padBottom);
+      });
+      [sr.entryPoint, sr.exitPoint].forEach((ep) => {
+        if (!ep) return;
+        minX = Math.min(minX, ep.x - nodeR * 0.75);
+        maxX = Math.max(maxX, ep.x + nodeR * 0.75);
+        minY = Math.min(minY, ep.y - nodeR * 0.75);
+        maxY = Math.max(maxY, ep.y + nodeR * 0.75);
+      });
+    } else {
+      const [bx, by, bw, bh] = sr.zoomBox;
+      minX = bx;
+      maxX = bx + bw;
+      minY = by;
+      maxY = by + bh;
+    }
+
+    const contentW = Math.max(34, maxX - minX);
+    const contentH = Math.max(34, maxY - minY);
     const cx = (minX + maxX) / 2;
     const cy = (minY + maxY) / 2;
 
@@ -228,18 +250,18 @@
     const vh = Math.max(420, window.innerHeight || 780);
     const isMobile = vw < 640;
 
-    // Frame squarely inside the open ocean between top progress bar & compact bottom unit bar + nav
-    const padLeft = isMobile ? 16 : 36;
-    const padRight = isMobile ? 16 : 36;
-    const padTop = isMobile ? 148 : 144;
-    const padBottom = isMobile ? 164 : 162;
+    // Maximize usable space between top glass progress bar and compact bottom unit bar + nav
+    const padLeft = isMobile ? 10 : 28;
+    const padRight = isMobile ? 10 : 28;
+    const padTop = isMobile ? 140 : 136;
+    const padBottom = isMobile ? 154 : 152;
 
     const availW = Math.max(180, vw - padLeft - padRight);
     const availH = Math.max(180, vh - padTop - padBottom);
 
     const scale = Math.min(availW / contentW, availH / contentH);
-    const minW = Math.max(68, ov.w * 0.16);
-    const w = Math.max(minW, Math.min(ov.w * 0.92, vw / scale));
+    const minW = Math.max(38, ov.w * 0.09);
+    const w = Math.max(minW, Math.min(ov.w * 0.90, vw / scale));
     const effectiveScale = vw / w;
     const h = vh / effectiveScale;
     const x = cx - (padLeft + availW / 2) / effectiveScale;
@@ -250,7 +272,7 @@
   function clampViewBox(vb) {
     const ov = getOverviewViewBox();
     const aspect = ov.h / ov.w;
-    const minW = Math.max(68, ov.w * 0.16);
+    const minW = Math.max(38, ov.w * 0.09);
     const w = Math.max(minW, Math.min(ov.w, vb.w));
     const h = w * aspect;
     const padX = ov.w * 0.22;
@@ -319,7 +341,7 @@
   function zoomByFactor(factor) {
     const ov = getOverviewViewBox();
     const aspect = ov.h / ov.w;
-    const minW = Math.max(68, ov.w * 0.16);
+    const minW = Math.max(38, ov.w * 0.09);
     const cx = currentViewBox.x + currentViewBox.w / 2;
     const cy = currentViewBox.y + currentViewBox.h / 2;
     const nw = Math.max(minW, Math.min(ov.w, currentViewBox.w * factor));
@@ -339,7 +361,7 @@
     const shipsLayer = document.getElementById("archipelagoShipsLayer");
     if (!shipsLayer) return;
     const hide = zoomedUnitId !== null;
-    shipsLayer.style.opacity = hide ? "0.14" : "1";
+    shipsLayer.style.opacity = hide ? "0" : "1";
     shipsLayer.style.pointerEvents = hide ? "none" : "auto";
   }
 
@@ -1087,9 +1109,10 @@
   }
 
   // ===========================================================================
-  // ON-ISLAND ZOOMED ADVENTURE PATHWAY (MAPPED DIRECTLY ONTO THE SUBREGION)
+  // ON-ISLAND ZOOMED ADVENTURE PATHWAY (ACTIVE SUBREGION + TRANSLUCENT SURROUNDING PATHS)
   // ===========================================================================
-  function buildOnIslandPathwaySvg(island, sr) {
+  function buildOnIslandPathwaySvg(island, sr, opts) {
+    const isInteractive = !opts || opts.interactive !== false;
     const { UNITS_50 } = getData();
     const unit = UNITS_50.find((u) => u.id === sr.unitId);
     if (!unit || !sr.mapLessonNodes || !sr.mapLessonNodes.length) return "";
@@ -1099,55 +1122,44 @@
     const unitUnlocked = cb.isUnitUnlocked(sr.unitId);
     const nodes = sr.mapLessonNodes;
 
-    // Scale node radius & strokes proportionally to this subregion's spacing so nodes NEVER collide
-    const spacing = sr.nodeMinSpacing || 14;
-    const nodeR = Math.max(3.2, Math.min(7.2, spacing * 0.34));
-    const hitR = Math.max(nodeR * 1.7, 6.8);
-    const trailW = Math.max(1.5, nodeR * 0.42);
-    const fontSz = Math.max(3.2, nodeR * 0.84);
-    const tagFontSz = Math.max(2.9, nodeR * 0.64);
+    // Scale node radius & strokes proportionally to subregion spacing so nodes never overlap
+    const nodeR = getNodeRadiusForSubregion(sr);
+    const hitR = Math.max(nodeR * 1.65, 5.6);
+    const trailW = Math.max(1.15, nodeR * 0.40);
+    const fontSz = Math.max(2.2, nodeR * 0.84);
+    const tagFontSz = Math.max(1.9, nodeR * 0.62);
 
-    // Build continuous neighbor connector stubs across shared borders so the path visibly continues!
-    let neighborStubsHtml = "";
+    // Clean border-crossing junction dots (surrounding real trails connect right at these points!)
+    let borderJunctionsHtml = "";
     const prevSr = island.subregions.find((s) => s.unitId === sr.unitId - 1);
     const nextSr = island.subregions.find((s) => s.unitId === sr.unitId + 1);
     const hasSeaFromPrev = (island.seaConnections || []).some((sc) => sc.toUnit === sr.unitId);
     const hasSeaToNext = (island.seaConnections || []).some((sc) => sc.fromUnit === sr.unitId);
 
-    if (prevSr && !hasSeaFromPrev && prevSr.mapLessonNodes && prevSr.mapLessonNodes.length && sr.entryPoint) {
-      const prevLast = prevSr.mapLessonNodes[prevSr.mapLessonNodes.length - 1];
-      const stubX = sr.entryPoint.x + (prevLast.x - sr.entryPoint.x) * 0.45;
-      const stubY = sr.entryPoint.y + (prevLast.y - sr.entryPoint.y) * 0.45;
-      neighborStubsHtml += `
-        <path d="M ${stubX.toFixed(1)},${stubY.toFixed(1)} L ${sr.entryPoint.x},${sr.entryPoint.y}"
-              fill="none" stroke="rgba(255,255,255,0.52)" stroke-width="${(trailW * 0.85).toFixed(1)}"
-              stroke-dasharray="${(trailW * 1.4).toFixed(1)} ${(trailW * 1.4).toFixed(1)}" stroke-linecap="round" pointer-events="none"/>
-        <circle cx="${sr.entryPoint.x}" cy="${sr.entryPoint.y}" r="${(nodeR * 0.42).toFixed(1)}"
-                fill="#ffffff" stroke="rgba(15,23,42,0.55)" stroke-width="${(trailW * 0.35).toFixed(1)}" pointer-events="none"/>
-      `;
-    } else if (hasSeaFromPrev && sr.entryPoint) {
-      neighborStubsHtml += `
-        <circle cx="${sr.entryPoint.x}" cy="${sr.entryPoint.y}" r="${(nodeR * 0.56).toFixed(1)}"
-                fill="#fde047" stroke="#0f172a" stroke-width="${(trailW * 0.4).toFixed(1)}" pointer-events="none"/>
-      `;
-    }
+    if (isInteractive) {
+      if (prevSr && !hasSeaFromPrev && sr.entryPoint) {
+        borderJunctionsHtml += `
+          <circle cx="${sr.entryPoint.x}" cy="${sr.entryPoint.y}" r="${(nodeR * 0.42).toFixed(1)}"
+                  fill="#ffffff" stroke="rgba(15,23,42,0.55)" stroke-width="${(trailW * 0.35).toFixed(1)}" pointer-events="none"/>
+        `;
+      } else if (hasSeaFromPrev && sr.entryPoint) {
+        borderJunctionsHtml += `
+          <circle cx="${sr.entryPoint.x}" cy="${sr.entryPoint.y}" r="${(nodeR * 0.54).toFixed(1)}"
+                  fill="#fde047" stroke="#0f172a" stroke-width="${(trailW * 0.4).toFixed(1)}" pointer-events="none"/>
+        `;
+      }
 
-    if (nextSr && !hasSeaToNext && nextSr.mapLessonNodes && nextSr.mapLessonNodes.length && sr.exitPoint) {
-      const nextFirst = nextSr.mapLessonNodes[0];
-      const stubX = sr.exitPoint.x + (nextFirst.x - sr.exitPoint.x) * 0.45;
-      const stubY = sr.exitPoint.y + (nextFirst.y - sr.exitPoint.y) * 0.45;
-      neighborStubsHtml += `
-        <path d="M ${sr.exitPoint.x},${sr.exitPoint.y} L ${stubX.toFixed(1)},${stubY.toFixed(1)}"
-              fill="none" stroke="rgba(255,255,255,0.52)" stroke-width="${(trailW * 0.85).toFixed(1)}"
-              stroke-dasharray="${(trailW * 1.4).toFixed(1)} ${(trailW * 1.4).toFixed(1)}" stroke-linecap="round" pointer-events="none"/>
-        <circle cx="${sr.exitPoint.x}" cy="${sr.exitPoint.y}" r="${(nodeR * 0.42).toFixed(1)}"
-                fill="#ffffff" stroke="rgba(15,23,42,0.55)" stroke-width="${(trailW * 0.35).toFixed(1)}" pointer-events="none"/>
-      `;
-    } else if (hasSeaToNext && sr.exitPoint) {
-      neighborStubsHtml += `
-        <circle cx="${sr.exitPoint.x}" cy="${sr.exitPoint.y}" r="${(nodeR * 0.56).toFixed(1)}"
-                fill="#fde047" stroke="#0f172a" stroke-width="${(trailW * 0.4).toFixed(1)}" pointer-events="none"/>
-      `;
+      if (nextSr && !hasSeaToNext && sr.exitPoint) {
+        borderJunctionsHtml += `
+          <circle cx="${sr.exitPoint.x}" cy="${sr.exitPoint.y}" r="${(nodeR * 0.42).toFixed(1)}"
+                  fill="#ffffff" stroke="rgba(15,23,42,0.55)" stroke-width="${(trailW * 0.35).toFixed(1)}" pointer-events="none"/>
+        `;
+      } else if (hasSeaToNext && sr.exitPoint) {
+        borderJunctionsHtml += `
+          <circle cx="${sr.exitPoint.x}" cy="${sr.exitPoint.y}" r="${(nodeR * 0.54).toFixed(1)}"
+                  fill="#fde047" stroke="#0f172a" stroke-width="${(trailW * 0.4).toFixed(1)}" pointer-events="none"/>
+        `;
+      }
     }
 
     // Completed trail overlay along the winding on-island path
@@ -1163,7 +1175,7 @@
     }
     const doneTrailPath = donePts.length >= 2 ? buildSmoothPathFromPoints(donePts) : "";
 
-    // Build all 10 interactive stepping-stone lesson nodes directly on the island
+    // Build all 10 stepping-stone lesson nodes directly on the island
     const nodesHtml = nodes
       .map((pt, idx) => {
         const lessonNum = unit.startLesson + idx;
@@ -1203,9 +1215,9 @@
           `;
         }
 
-        const pillW = Math.max(nodeR * 2.55, tagFontSz * 3.15);
-        const pillH = Math.max(nodeR * 0.95, tagFontSz * 1.48);
-        const pillY = nodeR + pillH * 0.72;
+        const pillW = Math.max(nodeR * 2.4, tagFontSz * 3.05);
+        const pillH = Math.max(nodeR * 0.9, tagFontSz * 1.42);
+        const pillY = nodeR + pillH * 0.7;
         const pillBg = isCurrent
           ? "#15803d"
           : done
@@ -1220,6 +1232,20 @@
                         fill="#fde047" stroke="#92400e" stroke-width="0.7"/>
              </g>`
           : "";
+
+        if (!isInteractive) {
+          return `
+            <g class="arch-surrounding-lesson-node" transform="translate(${pt.x}, ${pt.y})" pointer-events="none">
+              ${capitalStar}
+              <circle r="${nodeR.toFixed(2)}" fill="${fill}" stroke="${stroke}" stroke-width="${Math.max(0.65, nodeR * 0.2).toFixed(2)}"/>
+              ${innerSvg}
+              <g transform="translate(0, ${pillY.toFixed(2)})">
+                <rect x="${(-pillW / 2).toFixed(2)}" y="${(-pillH / 2).toFixed(2)}" width="${pillW.toFixed(2)}" height="${pillH.toFixed(2)}" rx="${(pillH / 2).toFixed(2)}" fill="${pillBg}" stroke="rgba(255,255,255,0.36)" stroke-width="${Math.max(0.35, nodeR * 0.07).toFixed(2)}"/>
+                <text x="0" y="${(tagFontSz * 0.35).toFixed(2)}" text-anchor="middle" fill="#ffffff" font-size="${tagFontSz.toFixed(2)}" font-weight="800" font-family="Plus Jakarta Sans, sans-serif">L${lessonNum}</text>
+              </g>
+            </g>
+          `;
+        }
 
         return `
           <g class="arch-map-lesson-node cursor-pointer"
@@ -1236,10 +1262,10 @@
                 : ""
             }
             ${capitalStar}
-            <circle r="${nodeR.toFixed(2)}" fill="${fill}" stroke="${stroke}" stroke-width="${Math.max(0.85, nodeR * 0.22).toFixed(2)}" filter="url(#softShadow)"/>
+            <circle r="${nodeR.toFixed(2)}" fill="${fill}" stroke="${stroke}" stroke-width="${Math.max(0.8, nodeR * 0.22).toFixed(2)}" filter="url(#softShadow)"/>
             ${innerSvg}
             <g transform="translate(0, ${pillY.toFixed(2)})" pointer-events="none">
-              <rect x="${(-pillW / 2).toFixed(2)}" y="${(-pillH / 2).toFixed(2)}" width="${pillW.toFixed(2)}" height="${pillH.toFixed(2)}" rx="${(pillH / 2).toFixed(2)}" fill="${pillBg}" stroke="rgba(255,255,255,0.42)" stroke-width="${Math.max(0.45, nodeR * 0.08).toFixed(2)}"/>
+              <rect x="${(-pillW / 2).toFixed(2)}" y="${(-pillH / 2).toFixed(2)}" width="${pillW.toFixed(2)}" height="${pillH.toFixed(2)}" rx="${(pillH / 2).toFixed(2)}" fill="${pillBg}" stroke="rgba(255,255,255,0.42)" stroke-width="${Math.max(0.4, nodeR * 0.08).toFixed(2)}"/>
               <text x="0" y="${(tagFontSz * 0.35).toFixed(2)}" text-anchor="middle" fill="#ffffff" font-size="${tagFontSz.toFixed(2)}" font-weight="800" font-family="Plus Jakarta Sans, sans-serif">L${lessonNum}</text>
             </g>
           </g>
@@ -1247,13 +1273,13 @@
       })
       .join("");
 
-    const trailStrokeColor = unitUnlocked ? "rgba(255, 255, 255, 0.94)" : "rgba(226, 232, 240, 0.74)";
+    const trailStrokeColor = unitUnlocked ? "rgba(255, 255, 255, 0.94)" : "rgba(226, 232, 240, 0.76)";
 
     return `
-      <g class="arch-onmap-trail-group">
-        ${neighborStubsHtml}
+      <g class="arch-onmap-trail-group" data-trail-unit="${sr.unitId}">
+        ${borderJunctionsHtml}
         <!-- Soft dark shadow beneath the winding adventure trail -->
-        <path d="${sr.mapTrailPath}" fill="none" stroke="rgba(15, 23, 42, 0.44)" stroke-width="${(trailW * 1.75).toFixed(2)}" stroke-linecap="round" stroke-linejoin="round" pointer-events="none"/>
+        <path d="${sr.mapTrailPath}" fill="none" stroke="rgba(15, 23, 42, 0.44)" stroke-width="${(trailW * 1.72).toFixed(2)}" stroke-linecap="round" stroke-linejoin="round" pointer-events="none"/>
         <!-- Main continuous winding pathway mapped onto the island -->
         <path d="${sr.mapTrailPath}" fill="none" stroke="${trailStrokeColor}" stroke-width="${trailW.toFixed(2)}" stroke-dasharray="${(trailW * 1.5).toFixed(1)} ${(trailW * 1.4).toFixed(1)}" stroke-linecap="round" stroke-linejoin="round" pointer-events="none"/>
         ${
@@ -1261,7 +1287,7 @@
             ? `<path d="${doneTrailPath}" fill="none" stroke="#fde047" stroke-width="${(trailW * 1.25).toFixed(2)}" stroke-linecap="round" stroke-linejoin="round" pointer-events="none"/>`
             : ""
         }
-        <!-- 10 Interactive Lesson Nodes -->
+        <!-- 10 Lesson Nodes -->
         ${nodesHtml}
       </g>
     `;
@@ -1277,7 +1303,10 @@
 
     if (!island || zoomedUnitId === null) {
       layer.innerHTML = "";
-      if (landmarksLayer) landmarksLayer.style.opacity = "1";
+      if (landmarksLayer) {
+        landmarksLayer.style.opacity = "1";
+        landmarksLayer.style.pointerEvents = "auto";
+      }
       svg.querySelectorAll(".arch-subregion-marker").forEach((m) => {
         m.style.opacity = "1";
         m.style.pointerEvents = "auto";
@@ -1291,22 +1320,34 @@
       return;
     }
 
-    // Dim landmarks slightly & hide ONLY the zoomed unit's overview number circle so the 10 lesson nodes shine
-    if (landmarksLayer) landmarksLayer.style.opacity = "0.28";
+    // Completely hide cultural landmarks and overview unit markers while zoomed in on the pathway
+    if (landmarksLayer) {
+      landmarksLayer.style.opacity = "0";
+      landmarksLayer.style.pointerEvents = "none";
+    }
     svg.querySelectorAll(".arch-subregion-marker").forEach((m) => {
-      const uid = Number(m.dataset.unitId);
-      if (uid === zoomedUnitId) {
-        m.style.opacity = "0";
-        m.style.pointerEvents = "none";
-      } else {
-        m.style.opacity = "0.62";
-        m.style.pointerEvents = "auto";
-      }
+      m.style.opacity = "0";
+      m.style.pointerEvents = "none";
     });
 
-    layer.innerHTML = buildOnIslandPathwaySvg(island, sr);
+    // Render translucent surrounding subregion pathways beneath the crisp active subregion pathway
+    const surroundingHtml = island.subregions
+      .filter((otherSr) => otherSr.unitId !== zoomedUnitId)
+      .map((otherSr) => buildOnIslandPathwaySvg(island, otherSr, { interactive: false }))
+      .join("");
 
-    // Wire click/keyboard interaction directly on the 10 on-island lesson nodes
+    const activeHtml = buildOnIslandPathwaySvg(island, sr, { interactive: true });
+
+    layer.innerHTML = `
+      <g class="arch-surrounding-pathways" opacity="0.34" pointer-events="none">
+        ${surroundingHtml}
+      </g>
+      <g class="arch-active-pathway">
+        ${activeHtml}
+      </g>
+    `;
+
+    // Wire click/keyboard interaction directly on the 10 active on-island lesson nodes
     layer.querySelectorAll(".arch-map-lesson-node").forEach((nodeEl) => {
       const handler = (e) => {
         if (pointerState.dragging) return;

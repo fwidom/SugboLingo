@@ -714,6 +714,26 @@
     }
     .arch-slide-from-right { animation: archSlideFromRight 0.32s cubic-bezier(0.22, 1, 0.36, 1); }
     .arch-slide-from-left { animation: archSlideFromLeft 0.32s cubic-bezier(0.22, 1, 0.36, 1); }
+    .arch-subregion,
+    .arch-subregion-marker,
+    .arch-map-lesson-node,
+    .arch-ship-btn,
+    .arch-landmark,
+    .arch-sea-route,
+    .arch-seagull-btn {
+      outline: none;
+      -webkit-tap-highlight-color: transparent;
+    }
+    .arch-subregion:focus,
+    .arch-subregion:focus-visible,
+    .arch-subregion-marker:focus,
+    .arch-map-lesson-node:focus,
+    .arch-ship-btn:focus,
+    .arch-landmark:focus,
+    .arch-sea-route:focus,
+    .arch-seagull-btn:focus {
+      outline: none !important;
+    }
     .arch-subregion .subregion-poly {
       transition: filter 0.16s ease, stroke-width 0.16s ease;
     }
@@ -722,7 +742,7 @@
       filter: brightness(1.1);
     }
     .arch-subregion.subregion-selected .subregion-poly {
-      filter: brightness(1.16);
+      filter: brightness(1.08);
     }
     body.dark-mode .arch-node-caption {
       background-color: rgba(18, 32, 42, 0.86);
@@ -733,7 +753,7 @@
      * FULL-SCREEN EDGE-TO-EDGE SEA + iOS LIQUID GLASS UI SYSTEM
      * ========================================================================= */
     body.on-learn-map {
-      background-color: #0b4f7c;
+      background-color: #052847;
       overflow: hidden;
       height: 100dvh;
     }
@@ -1833,8 +1853,8 @@
 
   <!-- APP-WIDE SOUND/VISUAL FX ENGINE, ARCHIPELAGO MAP & 10-GAME RECALL ARCADE -->
   <script src="/fx-engine.js?v=23"></script>
-  <script src="/archipelago-data.js?v=25"></script>
-  <script src="/archipelago-map.js?v=29"></script>
+  <script src="/archipelago-data.js?v=26"></script>
+  <script src="/archipelago-map.js?v=30"></script>
   <script src="/games-engine.js?v=15"></script>
   <script>
     // =========================================================================
