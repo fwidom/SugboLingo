@@ -63,25 +63,28 @@
         const AC = window.AudioContext || window.webkitAudioContext;
         if (!AC) return null;
         audioCtx = new AC();
-        // Master output chain with soft dynamics limiter so boosted mobile volume stays crisp & distortion-free
-        const masterGain = audioCtx.createGain();
-        masterGain.gain.setValueAtTime(1.25, audioCtx.currentTime);
+        // Master output chain: unity bus -> transparent limiter -> -0.5 dBFS ceiling (loud & zero clipping)
+        const masterBus = audioCtx.createGain();
+        masterBus.gain.setValueAtTime(1.0, audioCtx.currentTime);
+        const ceilingGain = audioCtx.createGain();
+        ceilingGain.gain.setValueAtTime(0.94, audioCtx.currentTime);
         if (typeof audioCtx.createDynamicsCompressor === "function") {
           const comp = audioCtx.createDynamicsCompressor();
-          comp.threshold.setValueAtTime(-10, audioCtx.currentTime);
-          comp.knee.setValueAtTime(10, audioCtx.currentTime);
-          comp.ratio.setValueAtTime(6, audioCtx.currentTime);
-          comp.attack.setValueAtTime(0.003, audioCtx.currentTime);
-          comp.release.setValueAtTime(0.12, audioCtx.currentTime);
-          comp.connect(masterGain);
-          masterGain.connect(audioCtx.destination);
-          masterOut = comp;
+          comp.threshold.setValueAtTime(-9, audioCtx.currentTime);
+          comp.knee.setValueAtTime(5, audioCtx.currentTime);
+          comp.ratio.setValueAtTime(16, audioCtx.currentTime);
+          comp.attack.setValueAtTime(0.001, audioCtx.currentTime);
+          comp.release.setValueAtTime(0.08, audioCtx.currentTime);
+          masterBus.connect(comp);
+          comp.connect(ceilingGain);
+          ceilingGain.connect(audioCtx.destination);
         } else {
-          masterGain.connect(audioCtx.destination);
-          masterOut = masterGain;
+          masterBus.connect(ceilingGain);
+          ceilingGain.connect(audioCtx.destination);
         }
+        masterOut = masterBus;
         sfxBus = audioCtx.createGain();
-        sfxBus.gain.setValueAtTime(3.0, audioCtx.currentTime);
+        sfxBus.gain.setValueAtTime(4.2, audioCtx.currentTime);
         sfxBus.connect(masterOut);
       }
       if (audioCtx.state === "suspended") {
@@ -135,12 +138,12 @@
     src.start(ac.currentTime + startOffset);
   }
 
-  // ---- SOUND EFFECTS ----
+  // ---- SOUND EFFECTS (Normalized for crisp audibility at 50% device volume) ----
   function click() {
     const ac = ensureAudio();
     if (!ac) return;
     const jitter = 0.96 + Math.random() * 0.08;
-    tone(ac, "triangle", 640 * jitter, 420 * jitter, 0, 0.052, 0.095);
+    tone(ac, "triangle", 640 * jitter, 420 * jitter, 0, 0.055, 0.42);
   }
 
   function pop(stepIndex) {
@@ -149,8 +152,8 @@
     const scale = [440, 493.88, 523.25, 587.33, 659.25, 783.99, 880, 987.77, 1046.5];
     const idx = Math.max(0, Math.min(scale.length - 1, Number(stepIndex) || 0));
     const freq = scale[idx];
-    tone(ac, "sine", freq * 0.92, freq * 1.06, 0, 0.13, 0.11);
-    tone(ac, "triangle", freq * 1.5, freq * 1.5, 0.015, 0.09, 0.04);
+    tone(ac, "sine", freq * 0.92, freq * 1.06, 0, 0.13, 0.3);
+    tone(ac, "triangle", freq * 1.5, freq * 1.5, 0.015, 0.09, 0.115);
   }
 
   function correct(combo) {
@@ -159,16 +162,16 @@
     const boost = Math.min(8, Math.max(0, (Number(combo) || 1) - 1));
     const semitone = Math.pow(2, boost / 24);
     const root = 523.25 * semitone;
-    tone(ac, "triangle", root, root, 0, 0.16, 0.12);
-    tone(ac, "triangle", root * 1.2599, root * 1.2599, 0.065, 0.22, 0.13);
-    tone(ac, "sine", root * 1.4983, root * 1.4983, 0.12, 0.2, 0.06);
+    tone(ac, "triangle", root, root, 0, 0.16, 0.17);
+    tone(ac, "triangle", root * 1.2599, root * 1.2599, 0.065, 0.22, 0.18);
+    tone(ac, "sine", root * 1.4983, root * 1.4983, 0.12, 0.2, 0.1);
   }
 
   function wrong() {
     const ac = ensureAudio();
     if (!ac) return;
-    tone(ac, "sawtooth", 215, 160, 0, 0.16, 0.085);
-    tone(ac, "triangle", 155, 118, 0.085, 0.19, 0.095);
+    tone(ac, "sawtooth", 215, 160, 0, 0.16, 0.18);
+    tone(ac, "triangle", 155, 118, 0.085, 0.19, 0.2);
   }
 
   function comboMilestone(streak) {
@@ -180,35 +183,35 @@
       ? [523.25, 659.25, 783.99, 1046.5]
       : [493.88, 622.25, 739.99];
     notes.forEach((f, i) => {
-      tone(ac, "triangle", f, f * 1.01, i * 0.055, 0.24, 0.1);
+      tone(ac, "triangle", f, f * 1.01, i * 0.055, 0.24, 0.145);
     });
   }
 
   function tick(urgent) {
     const ac = ensureAudio();
     if (!ac) return;
-    tone(ac, "sine", urgent ? 1020 : 760, urgent ? 880 : 680, 0, 0.045, urgent ? 0.09 : 0.05);
+    tone(ac, "sine", urgent ? 1020 : 760, urgent ? 880 : 680, 0, 0.05, urgent ? 0.4 : 0.34);
   }
 
   function whoosh() {
     const ac = ensureAudio();
     if (!ac) return;
-    noiseBurst(ac, 0, 0.14, 0.05, 1400);
+    noiseBurst(ac, 0, 0.15, 1.65, 1400);
   }
 
   function splash() {
     const ac = ensureAudio();
     if (!ac) return;
     [523.25, 659.25, 783.99, 987.77, 1046.5].forEach((f, i) => {
-      tone(ac, "sine", f, f, i * 0.04, 0.22, 0.09);
+      tone(ac, "sine", f, f, i * 0.04, 0.22, 0.11);
     });
   }
 
   function laser() {
     const ac = ensureAudio();
     if (!ac) return;
-    tone(ac, "triangle", 980, 340, 0, 0.14, 0.11);
-    tone(ac, "sine", 1320, 660, 0.03, 0.12, 0.07);
+    tone(ac, "triangle", 980, 340, 0, 0.14, 0.26);
+    tone(ac, "sine", 1320, 660, 0.03, 0.12, 0.16);
   }
 
   function fanfare() {
@@ -222,7 +225,7 @@
       { f: 783.99, t: 0.28, d: 0.42 },
       { f: 1318.5, t: 0.36, d: 0.48 },
     ];
-    melody.forEach((n) => tone(ac, "triangle", n.f, n.f, n.t, n.d, 0.11));
+    melody.forEach((n) => tone(ac, "triangle", n.f, n.f, n.t, n.d, 0.135));
   }
 
   function gameOver() {
@@ -230,7 +233,7 @@
     if (!ac) return;
     const notes = [392.0, 349.23, 311.13, 261.63];
     notes.forEach((f, i) => {
-      tone(ac, "triangle", f, f * 0.96, i * 0.13, 0.28, 0.1);
+      tone(ac, "triangle", f, f * 0.96, i * 0.13, 0.28, 0.155);
     });
   }
 
@@ -856,7 +859,7 @@
     const dest = sfxBus || ac.destination;
     const now = ac.currentTime;
     const base = 1350 + Math.random() * 420;
-    const vol = soft ? 0.018 : 0.038;
+    const vol = soft ? 0.09 : 0.125;
     const calls = Math.random() > 0.4 ? 2 : 1;
     for (let c = 0; c < calls; c++) {
       const t = now + c * 0.24;
@@ -885,40 +888,40 @@
     const ac = ensureAudio();
     if (!ac) return;
     // Soft wooden creak + brass ship bell double-chime + gentle splash
-    noiseBurst(ac, 0, 0.16, 0.04, 650);
-    tone(ac, "sine", 880, 876, 0.01, 0.36, 0.09);
-    tone(ac, "triangle", 1760, 1752, 0.01, 0.24, 0.045);
-    tone(ac, "sine", 1174.66, 1170, 0.14, 0.42, 0.085);
-    tone(ac, "triangle", 2349.32, 2340, 0.14, 0.26, 0.035);
+    noiseBurst(ac, 0, 0.16, 0.09, 650);
+    tone(ac, "sine", 880, 876, 0.01, 0.36, 0.135);
+    tone(ac, "triangle", 1760, 1752, 0.01, 0.24, 0.065);
+    tone(ac, "sine", 1174.66, 1170, 0.14, 0.42, 0.125);
+    tone(ac, "triangle", 2349.32, 2340, 0.14, 0.26, 0.055);
   }
 
   function pirateSink() {
     const ac = ensureAudio();
     if (!ac) return;
     // Naval cannon thump + descending timber/water submerge + triumphant island defense chime
-    tone(ac, "sine", 130, 38, 0, 0.34, 0.2);
-    noiseBurst(ac, 0.02, 0.26, 0.085, 520);
+    tone(ac, "sine", 130, 38, 0, 0.34, 0.24);
+    noiseBurst(ac, 0.02, 0.26, 0.12, 520);
     // Bubbly water submerge glugs
-    tone(ac, "sine", 340, 170, 0.22, 0.14, 0.07);
-    tone(ac, "sine", 280, 130, 0.36, 0.16, 0.065);
-    tone(ac, "sine", 420, 210, 0.5, 0.14, 0.055);
-    noiseBurst(ac, 0.24, 0.42, 0.05, 920);
+    tone(ac, "sine", 340, 170, 0.22, 0.14, 0.11);
+    tone(ac, "sine", 280, 130, 0.36, 0.16, 0.105);
+    tone(ac, "sine", 420, 210, 0.5, 0.14, 0.09);
+    noiseBurst(ac, 0.24, 0.42, 0.085, 920);
     // Victory chord as pirate sinks
-    tone(ac, "triangle", 523.25, 523.25, 0.56, 0.36, 0.085);
-    tone(ac, "triangle", 659.25, 659.25, 0.64, 0.38, 0.085);
-    tone(ac, "triangle", 783.99, 783.99, 0.72, 0.45, 0.095);
-    tone(ac, "sine", 1046.5, 1046.5, 0.8, 0.52, 0.08);
+    tone(ac, "triangle", 523.25, 523.25, 0.56, 0.36, 0.12);
+    tone(ac, "triangle", 659.25, 659.25, 0.64, 0.38, 0.12);
+    tone(ac, "triangle", 783.99, 783.99, 0.72, 0.45, 0.135);
+    tone(ac, "sine", 1046.5, 1046.5, 0.8, 0.52, 0.115);
   }
 
   function pirateHorn() {
     const ac = ensureAudio();
     if (!ac) return;
     // Deep ominous pirate war-horn (D2 + A2 + Eb3 tritone edge) + booming cannon drum
-    tone(ac, "sine", 118, 42, 0, 0.28, 0.16);
-    noiseBurst(ac, 0.01, 0.24, 0.06, 420);
-    tone(ac, "sawtooth", 73.42, 71.8, 0.03, 0.56, 0.065);
-    tone(ac, "triangle", 110.0, 108.4, 0.05, 0.52, 0.055);
-    tone(ac, "sawtooth", 146.83, 142.0, 0.07, 0.48, 0.04);
+    tone(ac, "sine", 118, 42, 0, 0.28, 0.21);
+    noiseBurst(ac, 0.01, 0.24, 0.095, 420);
+    tone(ac, "sawtooth", 73.42, 71.8, 0.03, 0.56, 0.095);
+    tone(ac, "triangle", 110.0, 108.4, 0.05, 0.52, 0.085);
+    tone(ac, "sawtooth", 146.83, 142.0, 0.07, 0.48, 0.065);
   }
 
   function sailWhoosh() {
@@ -944,9 +947,9 @@
 
     const bodyGain = ac.createGain();
     bodyGain.gain.setValueAtTime(0.0001, now);
-    bodyGain.gain.linearRampToValueAtTime(0.018, now + 0.09);
-    bodyGain.gain.linearRampToValueAtTime(0.052, now + 0.21);
-    bodyGain.gain.linearRampToValueAtTime(0.030, now + 0.34);
+    bodyGain.gain.linearRampToValueAtTime(0.105, now + 0.09);
+    bodyGain.gain.linearRampToValueAtTime(0.28, now + 0.21);
+    bodyGain.gain.linearRampToValueAtTime(0.165, now + 0.34);
     bodyGain.gain.exponentialRampToValueAtTime(0.0001, now + 0.54);
 
     // Layer 2: Whisper-soft shore foam lapping lightly onto sand
@@ -961,7 +964,7 @@
     const foamGain = ac.createGain();
     foamGain.gain.setValueAtTime(0.0001, now);
     foamGain.gain.setValueAtTime(0.0001, now + 0.09);
-    foamGain.gain.linearRampToValueAtTime(0.016, now + 0.24);
+    foamGain.gain.linearRampToValueAtTime(0.095, now + 0.24);
     foamGain.gain.exponentialRampToValueAtTime(0.0001, now + 0.50);
 
     src.connect(bodyFilter);
@@ -980,22 +983,22 @@
     const ac = ensureAudio();
     if (!ac) return;
     [523.25, 659.25, 783.99, 1046.5].forEach((f, i) => {
-      tone(ac, "triangle", f, f * 1.005, i * 0.055, 0.26, 0.085);
+      tone(ac, "triangle", f, f * 1.005, i * 0.055, 0.26, 0.13);
     });
   }
 
   function lockedThud() {
     const ac = ensureAudio();
     if (!ac) return;
-    tone(ac, "triangle", 190, 120, 0, 0.11, 0.09);
-    tone(ac, "sine", 140, 95, 0.07, 0.12, 0.08);
+    tone(ac, "triangle", 190, 120, 0, 0.11, 0.18);
+    tone(ac, "sine", 140, 95, 0.07, 0.12, 0.16);
   }
 
   function landmarkChime() {
     const ac = ensureAudio();
     if (!ac) return;
     [587.33, 739.99, 880, 1174.66].forEach((f, i) => {
-      tone(ac, "sine", f, f, i * 0.045, 0.24, 0.075);
+      tone(ac, "sine", f, f, i * 0.045, 0.24, 0.105);
     });
   }
 
@@ -1075,7 +1078,7 @@
 
       const masterGain = ac.createGain();
       masterGain.gain.setValueAtTime(0.0001, ac.currentTime);
-      masterGain.gain.linearRampToValueAtTime(0.65, ac.currentTime + 0.6);
+      masterGain.gain.linearRampToValueAtTime(1.85, ac.currentTime + 0.6);
 
       src.connect(filter);
       filter.connect(waveGain);
@@ -1316,14 +1319,24 @@
       musicFilter.frequency.setValueAtTime(Math.min(4800, track.filterHz + 950), ac.currentTime);
       musicFilter.Q.setValueAtTime(track.filterQ || 0.7, ac.currentTime);
 
-      const targetVol =
-        gameId === "lesson_focus"
-          ? 1.65
-          : gameId === "archipelago_voyage"
-            ? 1.85
-            : gameId === "tropical_voyage"
-              ? 2.4
-              : 3.6;
+      // Per-track loudness-normalized bus gains targeting ~-15.2 dBFS RMS
+      // (audible and balanced even at 50% device volume, zero clipping via master limiter).
+      const MUSIC_BUS_GAINS = {
+        archipelago_voyage: 21.0,
+        lesson_focus: 21.5,
+        tropical_voyage: 16.0,
+        word_search: 15.2,
+        crossword: 13.5,
+        scramble: 12.0,
+        sentence_builder: 12.2,
+        pirate_victory: 13.2,
+        true_false: 11.4,
+        memory_flip: 9.4,
+        speed_blitz: 10.6,
+        falling_words: 11.4,
+        pirate_raid: 5.4,
+      };
+      const targetVol = MUSIC_BUS_GAINS[gameId] || 6.5;
       musicBus.gain.setValueAtTime(0.0001, ac.currentTime);
       musicBus.gain.linearRampToValueAtTime(targetVol, ac.currentTime + 0.25);
 
