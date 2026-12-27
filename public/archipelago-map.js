@@ -423,11 +423,22 @@
     if (animFrameId) {
       cancelAnimationFrame(animFrameId);
       animFrameId = null;
+      if (svg) {
+        svg.style.transform = "";
+        svg.style.transformOrigin = "";
+        svg.style.willChange = "";
+        applyViewBoxImmediate(currentViewBox, svg, true);
+      }
     }
     const reduced =
       window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     if (reduced || durationMs <= 0 || !svg) {
-      if (svg) svg.classList.remove("arch-camera-moving");
+      if (svg) {
+        svg.classList.remove("arch-camera-moving");
+        svg.style.transform = "";
+        svg.style.transformOrigin = "";
+        svg.style.willChange = "";
+      }
       applyViewBoxImmediate(targetViewBox, svg, false);
       return;
     }
@@ -441,25 +452,48 @@
       applyViewBoxImmediate(targetViewBox, svg, false);
       return;
     }
+
+    const rect = svg.getBoundingClientRect();
+    const pxW = rect.width || window.innerWidth || 390;
+    const pxH = rect.height || window.innerHeight || 780;
+    // Use pure GPU compositor transform when the zoom ratio stays moderate (unit-to-unit stepping & zoom buttons)
+    const scaleRatio = startVb.w / Math.max(1, targetViewBox.w);
+    const useGpuGlide = pxW > 0 && pxH > 0 && scaleRatio >= 0.45 && scaleRatio <= 2.35;
+
     svg.classList.add("arch-camera-moving");
+    if (useGpuGlide) {
+      svg.style.transformOrigin = "0 0";
+      svg.style.willChange = "transform";
+    }
+
     const startTime = performance.now();
     function step(now) {
       const t = Math.min(1, (now - startTime) / durationMs);
       const ease = 1 - Math.pow(1 - t, 3);
-      applyViewBoxImmediate(
-        {
-          x: startVb.x + dx * ease,
-          y: startVb.y + dy * ease,
-          w: startVb.w + dw * ease,
-          h: startVb.h + dh * ease,
-        },
-        svg,
-        t < 1
-      );
+      const cur = {
+        x: startVb.x + dx * ease,
+        y: startVb.y + dy * ease,
+        w: startVb.w + dw * ease,
+        h: startVb.h + dh * ease,
+      };
+      if (t < 1 && useGpuGlide) {
+        currentViewBox = cur;
+        const sx = startVb.w / cur.w;
+        const sy = startVb.h / cur.h;
+        const txPx = ((startVb.x - cur.x) / cur.w) * pxW;
+        const tyPx = ((startVb.y - cur.y) / cur.h) * pxH;
+        svg.style.transform = `translate3d(${txPx.toFixed(2)}px, ${tyPx.toFixed(2)}px, 0) scale(${sx.toFixed(4)}, ${sy.toFixed(4)})`;
+      } else if (t < 1) {
+        applyViewBoxImmediate(cur, svg, true);
+      }
       if (t < 1) {
         animFrameId = requestAnimationFrame(step);
       } else {
         animFrameId = null;
+        svg.style.transform = "";
+        svg.style.transformOrigin = "";
+        svg.style.willChange = "";
+        applyViewBoxImmediate(targetViewBox, svg, false);
         svg.classList.remove("arch-camera-moving");
       }
     }
@@ -1287,6 +1321,7 @@
       <svg id="archipelagoSvg"
            viewBox="${currentViewBox.x.toFixed(1)} ${currentViewBox.y.toFixed(1)} ${currentViewBox.w.toFixed(1)} ${currentViewBox.h.toFixed(1)}"
            preserveAspectRatio="xMidYMid meet"
+           overflow="visible"
            class="w-full h-full select-none block touch-none"
            role="img"
            aria-label="${escapeHtml(island.name)} interactive Cebuano learning island map">
@@ -2192,6 +2227,7 @@
       if (e.button !== 0 && e.pointerType === "mouse") return;
       const ov = getOverviewViewBox(island);
       const isOverview = currentViewBox.w >= ov.w * 0.94 && zoomedUnitId === null;
+      const rect = svg.getBoundingClientRect();
       pointerState = {
         active: true,
         startX: e.clientX,
@@ -2201,6 +2237,8 @@
         dragging: false,
         mode: isOverview ? "swipe" : "pan",
         startVb: Object.assign({}, currentViewBox),
+        rectW: rect.width || window.innerWidth || 390,
+        rectH: rect.height || window.innerHeight || 780,
       };
     });
 
@@ -2210,25 +2248,25 @@
       const dy = e.clientY - pointerState.startY;
       if (!pointerState.dragging && Math.hypot(dx, dy) > 10) {
         pointerState.dragging = true;
+        svg.classList.add("arch-camera-moving");
       }
       if (!pointerState.dragging) return;
 
       if (pointerState.mode === "swipe") {
         const clampedDx = Math.max(-110, Math.min(110, dx));
-        svg.style.transform = `translateX(${clampedDx * 0.45}px)`;
+        svg.style.transform = `translate3d(${(clampedDx * 0.45).toFixed(1)}px, 0, 0)`;
       } else if (pointerState.mode === "pan") {
-        const rect = svg.getBoundingClientRect();
-        if (rect.width > 0 && rect.height > 0) {
+        if (pointerState.rectW > 0 && pointerState.rectH > 0) {
           const uniformScale = Math.max(
-            pointerState.startVb.w / rect.width,
-            pointerState.startVb.h / rect.height
+            pointerState.startVb.w / pointerState.rectW,
+            pointerState.startVb.h / pointerState.rectH
           );
           applyViewBoxImmediate({
             x: pointerState.startVb.x - dx * uniformScale,
             y: pointerState.startVb.y - dy * uniformScale,
             w: pointerState.startVb.w,
             h: pointerState.startVb.h,
-          });
+          }, svg, true);
         }
       }
     });
@@ -2237,7 +2275,10 @@
       if (!pointerState.active) return;
       const dx = e.clientX - pointerState.startX;
       const wasSwipe = pointerState.mode === "swipe" && pointerState.dragging;
+      const wasPan = pointerState.mode === "pan" && pointerState.dragging;
       svg.style.transform = "";
+      if (!animFrameId) svg.classList.remove("arch-camera-moving");
+      if (wasPan) updateZoomReadout();
       pointerState.active = false;
       setTimeout(() => {
         pointerState.dragging = false;

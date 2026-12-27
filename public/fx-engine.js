@@ -235,6 +235,9 @@
   }
 
   // ---- CANVAS2D POOLED PARTICLE SYSTEM ----
+  let canvasResizeBound = false;
+  let canvasResizeTimer = null;
+
   function ensureCanvas() {
     if (canvas && ctx) return true;
     canvas = document.getElementById("fxCanvasOverlay");
@@ -248,7 +251,13 @@
     }
     ctx = canvas.getContext("2d");
     resizeCanvas();
-    window.addEventListener("resize", resizeCanvas);
+    if (!canvasResizeBound) {
+      canvasResizeBound = true;
+      window.addEventListener("resize", () => {
+        clearTimeout(canvasResizeTimer);
+        canvasResizeTimer = setTimeout(resizeCanvas, 120);
+      }, { passive: true });
+    }
     return Boolean(ctx);
   }
 
@@ -704,8 +713,62 @@
   let oceanWanted = false;
   let oceanActive = false;
   let oceanNodes = null;
+  let oceanBufCache = null;
+  let sailBufCache = null;
   let gullTimeout = null;
   let ambienceEnabled = true;
+
+  function getOceanSurfBuffer(ac) {
+    if (oceanBufCache && oceanBufCache.sampleRate === ac.sampleRate) return oceanBufCache;
+    const len = ac.sampleRate * 3;
+    const buf = ac.createBuffer(1, len, ac.sampleRate);
+    const ch = buf.getChannelData(0);
+    let b0 = 0, b1 = 0, b2 = 0;
+    for (let i = 0; i < len; i++) {
+      const white = Math.random() * 2 - 1;
+      b0 = 0.997 * b0 + white * 0.029;
+      b1 = 0.985 * b1 + white * 0.032;
+      b2 = 0.950 * b2 + white * 0.048;
+      ch[i] = (b0 + b1 + b2 + white * 0.015) * 0.55;
+    }
+    oceanBufCache = buf;
+    return buf;
+  }
+
+  function getSailWaveBuffer(ac, duration) {
+    const sampleRate = ac.sampleRate || 44100;
+    if (sailBufCache && sailBufCache.sampleRate === sampleRate) return sailBufCache;
+    const len = Math.max(1, Math.floor(sampleRate * duration));
+    const buf = ac.createBuffer(1, len, sampleRate);
+    const ch = buf.getChannelData(0);
+    let b0 = 0, b1 = 0, b2 = 0;
+    for (let w = 0; w < 64; w++) {
+      const white = Math.random() * 2 - 1;
+      b0 = 0.997 * b0 + white * 0.029;
+      b1 = 0.985 * b1 + white * 0.032;
+      b2 = 0.950 * b2 + white * 0.048;
+    }
+    const fadeInSamples = Math.min(len, Math.floor(sampleRate * 0.035));
+    const fadeOutSamples = Math.min(len, Math.floor(sampleRate * 0.055));
+    for (let i = 0; i < len; i++) {
+      const white = Math.random() * 2 - 1;
+      b0 = 0.997 * b0 + white * 0.029;
+      b1 = 0.985 * b1 + white * 0.032;
+      b2 = 0.950 * b2 + white * 0.048;
+      let sample = (b0 + b1 + b2 + white * 0.03) * 0.48;
+      if (sample > 0.95) sample = 0.95;
+      else if (sample < -0.95) sample = -0.95;
+      if (i < fadeInSamples) {
+        sample *= 0.5 - 0.5 * Math.cos((Math.PI * i) / fadeInSamples);
+      } else if (i > len - fadeOutSamples) {
+        const rem = len - i;
+        sample *= 0.5 - 0.5 * Math.cos((Math.PI * rem) / fadeOutSamples);
+      }
+      ch[i] = sample;
+    }
+    sailBufCache = buf;
+    return buf;
+  }
 
   function seagull(soft) {
     const ac = ensureAudio();
@@ -773,37 +836,7 @@
     const dest = sfxBus || ac.destination;
     const now = ac.currentTime;
     const duration = 0.56;
-    const sampleRate = ac.sampleRate || 44100;
-    const len = Math.max(1, Math.floor(sampleRate * duration));
-    const buf = ac.createBuffer(1, len, sampleRate);
-    const ch = buf.getChannelData(0);
-
-    // Silky pink-brown surf noise with minimal high-frequency hiss and smooth cosine edge tapers
-    let b0 = 0, b1 = 0, b2 = 0;
-    for (let w = 0; w < 64; w++) {
-      const white = Math.random() * 2 - 1;
-      b0 = 0.997 * b0 + white * 0.029;
-      b1 = 0.985 * b1 + white * 0.032;
-      b2 = 0.950 * b2 + white * 0.048;
-    }
-    const fadeInSamples = Math.min(len, Math.floor(sampleRate * 0.035));
-    const fadeOutSamples = Math.min(len, Math.floor(sampleRate * 0.055));
-    for (let i = 0; i < len; i++) {
-      const white = Math.random() * 2 - 1;
-      b0 = 0.997 * b0 + white * 0.029;
-      b1 = 0.985 * b1 + white * 0.032;
-      b2 = 0.950 * b2 + white * 0.048;
-      let sample = (b0 + b1 + b2 + white * 0.03) * 0.48;
-      if (sample > 0.95) sample = 0.95;
-      else if (sample < -0.95) sample = -0.95;
-      if (i < fadeInSamples) {
-        sample *= 0.5 - 0.5 * Math.cos((Math.PI * i) / fadeInSamples);
-      } else if (i > len - fadeOutSamples) {
-        const rem = len - i;
-        sample *= 0.5 - 0.5 * Math.cos((Math.PI * rem) / fadeOutSamples);
-      }
-      ch[i] = sample;
-    }
+    const buf = getSailWaveBuffer(ac, duration);
 
     const varScale = 0.94 + Math.random() * 0.12;
     const src = ac.createBufferSource();
@@ -896,21 +929,24 @@
       gullTimeout = null;
     }
     oceanActive = false;
-    if (oceanNodes && audioCtx) {
+    const nodesToStop = oceanNodes;
+    oceanNodes = null;
+    if (nodesToStop && audioCtx) {
       try {
         const now = audioCtx.currentTime;
-        oceanNodes.masterGain.gain.cancelScheduledValues(now);
-        oceanNodes.masterGain.gain.setValueAtTime(Math.max(0.0001, oceanNodes.masterGain.gain.value), now);
-        oceanNodes.masterGain.gain.exponentialRampToValueAtTime(0.0001, now + 0.18);
+        nodesToStop.masterGain.gain.cancelScheduledValues(now);
+        nodesToStop.masterGain.gain.setValueAtTime(Math.max(0.0001, nodesToStop.masterGain.gain.value), now);
+        nodesToStop.masterGain.gain.exponentialRampToValueAtTime(0.0001, now + 0.18);
         setTimeout(() => {
-          try {
-            oceanNodes && oceanNodes.src.stop();
-            oceanNodes && oceanNodes.lfo.stop();
-          } catch (_) {}
+          try { nodesToStop.src.stop(); } catch (_) {}
+          try { nodesToStop.lfo.stop(); } catch (_) {}
+          try { nodesToStop.masterGain.disconnect(); } catch (_) {}
         }, 210);
-      } catch (_) {}
+      } catch (_) {
+        try { nodesToStop.src.stop(); } catch (__) {}
+        try { nodesToStop.lfo.stop(); } catch (__) {}
+      }
     }
-    oceanNodes = null;
   }
 
   function beginOceanPlayback() {
@@ -919,18 +955,7 @@
     const ac = ensureAudio();
     if (!ac) return false;
     try {
-      // 3-second seamless pink-ish ocean surf buffer
-      const len = ac.sampleRate * 3;
-      const buf = ac.createBuffer(1, len, ac.sampleRate);
-      const ch = buf.getChannelData(0);
-      let b0 = 0, b1 = 0, b2 = 0;
-      for (let i = 0; i < len; i++) {
-        const white = Math.random() * 2 - 1;
-        b0 = 0.997 * b0 + white * 0.029;
-        b1 = 0.985 * b1 + white * 0.032;
-        b2 = 0.950 * b2 + white * 0.048;
-        ch[i] = (b0 + b1 + b2 + white * 0.015) * 0.55;
-      }
+      const buf = getOceanSurfBuffer(ac);
       const src = ac.createBufferSource();
       src.buffer = buf;
       src.loop = true;
@@ -1121,16 +1146,22 @@
       musicTimer = null;
     }
     activeMusicId = null;
-    if (musicBus && audioCtx) {
-      try {
-        const now = audioCtx.currentTime;
-        musicBus.gain.cancelScheduledValues(now);
-        musicBus.gain.setValueAtTime(Math.max(0.0001, musicBus.gain.value), now);
-        musicBus.gain.exponentialRampToValueAtTime(0.0001, now + 0.09);
-      } catch (_) {}
-    }
+    const oldBus = musicBus;
+    const oldFilter = musicFilter;
     musicBus = null;
     musicFilter = null;
+    if (oldBus && audioCtx) {
+      try {
+        const now = audioCtx.currentTime;
+        oldBus.gain.cancelScheduledValues(now);
+        oldBus.gain.setValueAtTime(Math.max(0.0001, oldBus.gain.value), now);
+        oldBus.gain.exponentialRampToValueAtTime(0.0001, now + 0.09);
+        setTimeout(() => {
+          try { oldFilter && oldFilter.disconnect(); } catch (_) {}
+          try { oldBus.disconnect(); } catch (_) {}
+        }, 130);
+      } catch (_) {}
+    }
   }
 
   function beginMusicPlayback(gameId) {

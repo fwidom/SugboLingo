@@ -80,6 +80,7 @@
   let activeGame = null;
   let checkpointContext = null; // { gameId, containerEl, lessonWords, checkpointNumber, lessonNum, onComplete }
   let keydownHandler = null;
+  let resizeHandler = null;
   let rafId = null;
   let intervalId = null;
   let timeoutIds = [];
@@ -316,6 +317,10 @@
       window.removeEventListener("keydown", keydownHandler);
       keydownHandler = null;
     }
+    if (resizeHandler) {
+      window.removeEventListener("resize", resizeHandler);
+      resizeHandler = null;
+    }
   }
 
   function addTimeout(fn, ms) {
@@ -333,9 +338,12 @@
   }
 
   // =========================================================================
-  // BESPOKE ARCADE SVG LOGOS (10 UNIQUE VIBRANT GAME EMBLEMS)
+  // BESPOKE ARCADE SVG LOGOS (8 UNIQUE VIBRANT GAME EMBLEMS)
   // =========================================================================
+  let logoUidCounter = 0;
+
   function renderGameLogoSvg(gameId) {
+    const u = ++logoUidCounter;
     const gloss = `<path d="M12,18 Q40,6 68,18 L68,28 Q40,18 12,28 Z" fill="rgba(255,255,255,0.22)"/>`;
     const rim = `<rect x="2" y="2" width="76" height="76" rx="20" fill="none" stroke="rgba(255,255,255,0.34)" stroke-width="2"/>`;
 
@@ -344,17 +352,17 @@
         return `
           <svg viewBox="0 0 80 80" class="w-full h-full block" aria-hidden="true">
             <defs>
-              <linearGradient id="gl_fw_bg" x1="0" y1="0" x2="1" y2="1">
+              <linearGradient id="gl_fw_bg_${u}" x1="0" y1="0" x2="1" y2="1">
                 <stop offset="0%" stop-color="#34d399"/>
                 <stop offset="52%" stop-color="#059669"/>
                 <stop offset="100%" stop-color="#065f46"/>
               </linearGradient>
-              <linearGradient id="gl_fw_bar" x1="0" y1="0" x2="1" y2="0">
+              <linearGradient id="gl_fw_bar_${u}" x1="0" y1="0" x2="1" y2="0">
                 <stop offset="0%" stop-color="#fde047"/>
                 <stop offset="100%" stop-color="#f59e0b"/>
               </linearGradient>
             </defs>
-            <rect width="80" height="80" rx="22" fill="url(#gl_fw_bg)"/>
+            <rect width="80" height="80" rx="22" fill="url(#gl_fw_bg_${u})"/>
             ${gloss}
             <!-- Kinetic meteor rain trails -->
             <line x1="22" y1="10" x2="22" y2="26" stroke="#a7f3d0" stroke-width="2.6" stroke-linecap="round" opacity="0.7"/>
@@ -374,7 +382,7 @@
               <text x="9" y="13.5" text-anchor="middle" fill="#047857" font-size="12" font-weight="900" font-family="Plus Jakarta Sans,sans-serif">G</text>
             </g>
             <!-- Glowing arcade catcher paddle -->
-            <rect x="13" y="59" width="54" height="9" rx="4.5" fill="url(#gl_fw_bar)" stroke="#ffffff" stroke-width="1.6"/>
+            <rect x="13" y="59" width="54" height="9" rx="4.5" fill="url(#gl_fw_bar_${u})" stroke="#ffffff" stroke-width="1.6"/>
             <path d="M22,63.5 H58" stroke="#ffffff" stroke-width="1.8" stroke-linecap="round" opacity="0.65"/>
             ${rim}
           </svg>
@@ -384,13 +392,13 @@
         return `
           <svg viewBox="0 0 80 80" class="w-full h-full block" aria-hidden="true">
             <defs>
-              <linearGradient id="gl_cw_bg" x1="0" y1="0" x2="1" y2="1">
+              <linearGradient id="gl_cw_bg_${u}" x1="0" y1="0" x2="1" y2="1">
                 <stop offset="0%" stop-color="#38bdf8"/>
                 <stop offset="55%" stop-color="#0284c7"/>
                 <stop offset="100%" stop-color="#1e3a8a"/>
               </linearGradient>
             </defs>
-            <rect width="80" height="80" rx="22" fill="url(#gl_cw_bg)"/>
+            <rect width="80" height="80" rx="22" fill="url(#gl_cw_bg_${u})"/>
             ${gloss}
             <!-- Interlocking 3D crossword tiles -->
             <g font-family="Plus Jakarta Sans,sans-serif" font-weight="900" font-size="12.5" text-anchor="middle">
@@ -420,13 +428,13 @@
         return `
           <svg viewBox="0 0 80 80" class="w-full h-full block" aria-hidden="true">
             <defs>
-              <linearGradient id="gl_ws_bg" x1="0" y1="0" x2="1" y2="1">
+              <linearGradient id="gl_ws_bg_${u}" x1="0" y1="0" x2="1" y2="1">
                 <stop offset="0%" stop-color="#a78bfa"/>
                 <stop offset="52%" stop-color="#7c3aed"/>
                 <stop offset="100%" stop-color="#4c1d95"/>
               </linearGradient>
             </defs>
-            <rect width="80" height="80" rx="22" fill="url(#gl_ws_bg)"/>
+            <rect width="80" height="80" rx="22" fill="url(#gl_ws_bg_${u})"/>
             ${gloss}
             <!-- Crisp letter matrix card -->
             <rect x="13" y="14" width="46" height="46" rx="10" fill="rgba(255,255,255,0.95)"/>
@@ -452,13 +460,13 @@
         return `
           <svg viewBox="0 0 80 80" class="w-full h-full block" aria-hidden="true">
             <defs>
-              <linearGradient id="gl_mf_bg" x1="0" y1="0" x2="1" y2="1">
+              <linearGradient id="gl_mf_bg_${u}" x1="0" y1="0" x2="1" y2="1">
                 <stop offset="0%" stop-color="#fbbf24"/>
                 <stop offset="52%" stop-color="#f59e0b"/>
                 <stop offset="100%" stop-color="#b45309"/>
               </linearGradient>
             </defs>
-            <rect width="80" height="80" rx="22" fill="url(#gl_mf_bg)"/>
+            <rect width="80" height="80" rx="22" fill="url(#gl_mf_bg_${u})"/>
             ${gloss}
             <!-- Back card (deep navy with star emblem) -->
             <g transform="translate(15,17) rotate(-11)">
@@ -483,13 +491,13 @@
         return `
           <svg viewBox="0 0 80 80" class="w-full h-full block" aria-hidden="true">
             <defs>
-              <linearGradient id="gl_sc_bg" x1="0" y1="0" x2="1" y2="1">
+              <linearGradient id="gl_sc_bg_${u}" x1="0" y1="0" x2="1" y2="1">
                 <stop offset="0%" stop-color="#2dd4bf"/>
                 <stop offset="52%" stop-color="#0d9488"/>
                 <stop offset="100%" stop-color="#115e59"/>
               </linearGradient>
             </defs>
-            <rect width="80" height="80" rx="22" fill="url(#gl_sc_bg)"/>
+            <rect width="80" height="80" rx="22" fill="url(#gl_sc_bg_${u})"/>
             ${gloss}
             <!-- Swirling golden shuffle arcs -->
             <path d="M22,22 A24,24 0 0 1 60,25" fill="none" stroke="#fde047" stroke-width="3.2" stroke-linecap="round"/>
@@ -517,24 +525,24 @@
         return `
           <svg viewBox="0 0 80 80" class="w-full h-full block" aria-hidden="true">
             <defs>
-              <linearGradient id="gl_sb_bg" x1="0" y1="0" x2="1" y2="1">
+              <linearGradient id="gl_sb_bg_${u}" x1="0" y1="0" x2="1" y2="1">
                 <stop offset="0%" stop-color="#fb923c"/>
                 <stop offset="50%" stop-color="#ea580c"/>
                 <stop offset="100%" stop-color="#9a3412"/>
               </linearGradient>
-              <linearGradient id="gl_sb_bolt" x1="0" y1="0" x2="0" y2="1">
+              <linearGradient id="gl_sb_bolt_${u}" x1="0" y1="0" x2="0" y2="1">
                 <stop offset="0%" stop-color="#fef9c3"/>
                 <stop offset="100%" stop-color="#facc15"/>
               </linearGradient>
             </defs>
-            <rect width="80" height="80" rx="22" fill="url(#gl_sb_bg)"/>
+            <rect width="80" height="80" rx="22" fill="url(#gl_sb_bg_${u})"/>
             ${gloss}
             <!-- Racing stopwatch shell -->
             <rect x="34" y="10" width="12" height="5" rx="2.5" fill="#fed7aa"/>
             <circle cx="40" cy="43" r="24" fill="rgba(15,23,42,0.34)" stroke="#ffedd5" stroke-width="3.2"/>
             <circle cx="40" cy="43" r="18.5" fill="none" stroke="rgba(254,215,170,0.45)" stroke-width="2" stroke-dasharray="3 4.2"/>
             <!-- Massive electrifying lightning bolt -->
-            <polygon points="44,17 25,45 38,45 33,67 56,37 43,37" fill="url(#gl_sb_bolt)" stroke="#7c2d12" stroke-width="2" stroke-linejoin="round"/>
+            <polygon points="44,17 25,45 38,45 33,67 56,37 43,37" fill="url(#gl_sb_bolt_${u})" stroke="#7c2d12" stroke-width="2" stroke-linejoin="round"/>
             <!-- Energy sparks -->
             <circle cx="17" cy="26" r="2.4" fill="#fef08a"/>
             <circle cx="64" cy="54" r="2.6" fill="#fef08a"/>
@@ -546,22 +554,22 @@
         return `
           <svg viewBox="0 0 80 80" class="w-full h-full block" aria-hidden="true">
             <defs>
-              <clipPath id="gl_tf_clip">
+              <clipPath id="gl_tf_clip_${u}">
                 <rect width="80" height="80" rx="22"/>
               </clipPath>
-              <linearGradient id="gl_tf_yes" x1="0" y1="0" x2="1" y2="1">
+              <linearGradient id="gl_tf_yes_${u}" x1="0" y1="0" x2="1" y2="1">
                 <stop offset="0%" stop-color="#4ade80"/>
                 <stop offset="100%" stop-color="#15803d"/>
               </linearGradient>
-              <linearGradient id="gl_tf_no" x1="0" y1="0" x2="1" y2="1">
+              <linearGradient id="gl_tf_no_${u}" x1="0" y1="0" x2="1" y2="1">
                 <stop offset="0%" stop-color="#fb7185"/>
                 <stop offset="100%" stop-color="#be123c"/>
               </linearGradient>
             </defs>
-            <g clip-path="url(#gl_tf_clip)">
+            <g clip-path="url(#gl_tf_clip_${u})">
               <!-- Split Emerald / Crimson duotone -->
-              <polygon points="0,0 80,0 0,80" fill="url(#gl_tf_yes)"/>
-              <polygon points="80,0 80,80 0,80" fill="url(#gl_tf_no)"/>
+              <polygon points="0,0 80,0 0,80" fill="url(#gl_tf_yes_${u})"/>
+              <polygon points="80,0 80,80 0,80" fill="url(#gl_tf_no_${u})"/>
               <!-- Gleaming diagonal slash divider -->
               <line x1="76" y1="4" x2="4" y2="76" stroke="#ffffff" stroke-width="4.5" opacity="0.92"/>
               ${gloss}
@@ -579,13 +587,13 @@
         return `
           <svg viewBox="0 0 80 80" class="w-full h-full block" aria-hidden="true">
             <defs>
-              <linearGradient id="gl_snb_bg" x1="0" y1="0" x2="1" y2="1">
+              <linearGradient id="gl_snb_bg_${u}" x1="0" y1="0" x2="1" y2="1">
                 <stop offset="0%" stop-color="#22d3ee"/>
                 <stop offset="55%" stop-color="#0284c7"/>
                 <stop offset="100%" stop-color="#0c4a6e"/>
               </linearGradient>
             </defs>
-            <rect width="80" height="80" rx="22" fill="url(#gl_snb_bg)"/>
+            <rect width="80" height="80" rx="22" fill="url(#gl_snb_bg_${u})"/>
             ${gloss}
             <!-- Colorful interlocking word-block sentence bricks -->
             <rect x="11" y="19" width="26" height="15" rx="6" fill="#fef08a" stroke="#ca8a04" stroke-width="1.4"/>
@@ -817,11 +825,21 @@
             </div>
             <div class="min-w-0 w-full space-y-0.5">
               <div class="word-headword game-tile-title font-extrabold tracking-tight leading-snug">${esc(g.title)}</div>
-              <div class="text-[10px] font-extrabold uppercase tracking-wider ${a.text} opacity-90">${esc(g.tag)}</div>
+              <div class="game-tile-tag text-[10px] font-extrabold uppercase tracking-wider ${a.text} opacity-90" data-accent="${g.accent}">${esc(g.tag)}</div>
             </div>
           </button>
         `;
       }).join("");
+    }
+  }
+
+  function hydrateIconsIn(rootEl) {
+    if (!window.lucide || !rootEl) return;
+    if (!rootEl.querySelector("[data-lucide]")) return;
+    try {
+      lucide.createIcons({ root: rootEl });
+    } catch (_) {
+      lucide.createIcons();
     }
   }
 
@@ -847,9 +865,9 @@
 
     stageEl.innerHTML = `
       <div class="max-w-3xl mx-auto space-y-3 sm:space-y-4 fade-in" id="activeGameRoot" data-game="${meta.id}" data-checkpoint="${isCheckpoint ? "1" : "0"}">
-        <!-- Unified Game HUD Bar -->
-        <div class="surface-card bg-white rounded-2xl border-2 ${isCheckpoint ? "border-emerald-300" : "border-slate-200"} px-3.5 py-2.5 sm:px-4 sm:py-3 flex flex-wrap sm:flex-nowrap items-center justify-between gap-2.5 sm:gap-3">
-          <div class="flex items-center gap-2.5 min-w-0 flex-1">
+        <!-- Unified Game HUD Bar (two crisp rows on mobile so titles never truncate, single row on sm+) -->
+        <div class="surface-card game-panel-card bg-white rounded-2xl border-2 ${isCheckpoint ? "border-emerald-300" : "border-slate-200"} px-3.5 py-2.5 sm:px-4 sm:py-3 flex flex-wrap sm:flex-nowrap items-center justify-between gap-2 sm:gap-3">
+          <div class="flex items-center gap-2.5 min-w-0 flex-1 order-1">
             ${
               isCheckpoint
                 ? `<div class="w-10 h-10 rounded-xl shrink-0 overflow-hidden shadow-sm" aria-hidden="true">
@@ -865,14 +883,14 @@
             </div>
           </div>
 
-          <div class="flex items-center gap-3 sm:gap-4 shrink-0" id="gameHudStats">
-            ${statsHtml}
-          </div>
-
-          <div class="flex items-center gap-1.5 shrink-0">
+          <div class="flex items-center gap-1.5 shrink-0 order-2 sm:order-3">
             <button type="button" id="gameRestartBtn" aria-label="Restart Game" title="Restart" class="p-2 rounded-xl border border-slate-200 hover:bg-slate-100 text-slate-600 min-w-[40px] min-h-[40px] flex items-center justify-center game-hud-btn">
               <i data-lucide="rotate-ccw" class="w-4 h-4"></i>
             </button>
+          </div>
+
+          <div class="w-full sm:w-auto flex items-center justify-around sm:justify-end gap-3 sm:gap-4 shrink-0 order-3 sm:order-2 pt-2 sm:pt-0 border-t sm:border-t-0 border-slate-200/70 game-hud-stats-row" id="gameHudStats">
+            ${statsHtml}
           </div>
         </div>
 
@@ -882,7 +900,7 @@
         </div>
 
         <!-- End Summary Overlay (hidden until win / game over) -->
-        <div id="gameResultCard" class="hidden surface-card bg-white rounded-3xl border-2 border-emerald-200 p-6 sm:p-7 text-center space-y-4 fade-in"></div>
+        <div id="gameResultCard" class="hidden surface-card game-panel-card bg-white rounded-3xl border-2 border-emerald-200 p-6 sm:p-7 text-center space-y-4 fade-in"></div>
       </div>
     `;
 
@@ -903,7 +921,7 @@
         launchGame(meta.id, origin);
       }
     });
-    if (window.lucide) lucide.createIcons();
+    hydrateIconsIn(stageEl);
   }
 
   function finishGame({ gameId, victory, score, metricLabel, metricValue, xpEarned, subtitle }) {
@@ -946,7 +964,7 @@
 
     resultEl.classList.remove("hidden");
     resultEl.innerHTML = `
-      <div class="w-16 h-16 mx-auto rounded-3xl ${victory ? "bg-amber-100 text-amber-500" : "bg-sky-100 text-sky-600"} flex items-center justify-center">
+      <div class="w-16 h-16 mx-auto rounded-3xl ${victory ? "bg-amber-100 text-amber-500" : "bg-sky-100 text-sky-600"} flex items-center justify-center game-icon-box">
         <i data-lucide="${victory ? "trophy" : "flag"}" class="w-9 h-9"></i>
       </div>
       <div>
@@ -975,7 +993,7 @@
               <button type="button" id="checkpointContinueBtn" class="duo-btn w-full sm:w-auto px-6 py-3 rounded-2xl bg-[#58cc02] hover:bg-[#4ec000] text-white font-extrabold text-sm uppercase border-b-4 border-[#46a302]">
                 ${esc(continueBtnText)}
               </button>
-              <button type="button" id="gamePlayAgainBtn" class="surface-card w-full sm:w-auto px-5 py-3 rounded-2xl border-2 border-slate-200 font-extrabold text-sm hover:border-emerald-400">
+              <button type="button" id="gamePlayAgainBtn" class="surface-card game-outline-btn w-full sm:w-auto px-5 py-3 rounded-2xl border-2 border-slate-200 font-extrabold text-sm hover:border-emerald-400">
                 Replay Mini-Game
               </button>
             `
@@ -983,7 +1001,7 @@
               <button type="button" id="gamePlayAgainBtn" data-start="true" class="duo-btn w-full sm:w-auto px-6 py-3 rounded-2xl bg-[#58cc02] hover:bg-[#4ec000] text-white font-extrabold text-sm uppercase border-b-4 border-[#46a302]">
                 Play Again
               </button>
-              <button type="button" id="gameReturnHubBtn" class="surface-card w-full sm:w-auto px-5 py-3 rounded-2xl border-2 border-slate-200 font-extrabold text-sm hover:border-emerald-400">
+              <button type="button" id="gameReturnHubBtn" class="surface-card game-outline-btn w-full sm:w-auto px-5 py-3 rounded-2xl border-2 border-slate-200 font-extrabold text-sm hover:border-emerald-400">
                 All Games
               </button>
             `
@@ -1020,7 +1038,7 @@
         renderHub();
       });
     }
-    if (window.lucide) lucide.createIcons();
+    hydrateIconsIn(resultEl);
   }
 
   // =========================================================================
@@ -1053,7 +1071,7 @@
           </div>
         </div>
 
-        <div class="surface-card bg-white rounded-2xl border-2 border-slate-200 p-3 sm:p-4 space-y-2.5">
+        <div class="surface-card game-panel-card bg-white rounded-2xl border-2 border-slate-200 p-3 sm:p-4 space-y-2.5">
           <div class="flex items-center justify-between gap-2 text-xs">
             <span class="font-extrabold uppercase tracking-wider word-sub">Choose meaning for locked word:</span>
             <span id="fwLockedWord" class="font-black text-sm text-emerald-600">—</span>
@@ -1084,6 +1102,13 @@
     const layerEl = document.getElementById("fwWordsLayer");
     const choicesEl = document.getElementById("fwChoices");
     const lockedLabel = document.getElementById("fwLockedWord");
+    let cachedArenaH = arenaEl.clientHeight || 320;
+    resizeHandler = () => {
+      if (arenaEl && arenaEl.isConnected) {
+        cachedArenaH = arenaEl.clientHeight || 320;
+      }
+    };
+    window.addEventListener("resize", resizeHandler, { passive: true });
 
     function updateHud() {
       const sEl = document.getElementById("fwScore");
@@ -1107,9 +1132,10 @@
       const speed = 28 + Math.min(48, wave * 5.5) + Math.random() * 8;
 
       const el = document.createElement("div");
-      el.className = "fw-word-pill absolute px-3.5 py-2 rounded-2xl border-2 font-extrabold text-sm sm:text-base shadow-lg transition-colors whitespace-nowrap";
+      el.className = "fw-word-pill absolute px-3.5 py-1.5 rounded-2xl border-2 border-slate-600 bg-slate-800/90 text-slate-200 font-bold text-sm shadow whitespace-nowrap opacity-85";
       el.style.left = `${xPct}%`;
-      el.style.transform = `translate(-50%, 0px)`;
+      el.style.willChange = "transform";
+      el.style.transform = `translate3d(-50%, -12px, 0)`;
       el.textContent = entry.word;
       layerEl.appendChild(el);
 
@@ -1123,24 +1149,29 @@
         el,
       });
       fx().whoosh();
-      syncLockedTarget();
+      syncLockedTarget(true);
     }
 
-    function syncLockedTarget() {
+    function syncLockedTarget(forceStyle) {
       if (entities.length === 0) {
-        lockedId = null;
-        lockedLabel.textContent = "Incoming...";
-        choicesEl.innerHTML = "";
+        if (lockedId !== null || forceStyle) {
+          lockedId = null;
+          lockedLabel.textContent = "Incoming...";
+          choicesEl.innerHTML = "";
+        }
         return;
       }
-      // Lock onto lowest (highest y) falling word
-      entities.sort((a, b) => b.y - a.y);
-      const target = entities[0];
+      // Find lowest (highest y) falling word without mutating DOM unless locked target changed
+      let target = entities[0];
+      for (let i = 1; i < entities.length; i++) {
+        if (entities[i].y > target.y) target = entities[i];
+      }
       const changed = target.id !== lockedId;
+      if (!changed && !forceStyle) return;
       lockedId = target.id;
 
-      entities.forEach((e, idx) => {
-        if (idx === 0) {
+      entities.forEach((e) => {
+        if (e.id === lockedId) {
           e.el.className = "fw-word-pill absolute px-4 py-2 rounded-2xl border-2 border-emerald-400 bg-emerald-950/95 text-emerald-100 font-black text-base shadow-xl whitespace-nowrap z-10";
         } else {
           e.el.className = "fw-word-pill absolute px-3.5 py-1.5 rounded-2xl border-2 border-slate-600 bg-slate-800/90 text-slate-200 font-bold text-sm shadow whitespace-nowrap opacity-85";
@@ -1155,7 +1186,7 @@
           ...dists.map((d) => ({ text: d.text, correct: false })),
         ]);
         choicesEl.innerHTML = currentChoices.map((c, idx) => `
-          <button type="button" data-idx="${idx}" class="duo-btn surface-card text-left px-3.5 py-3 rounded-2xl border-2 border-slate-200 border-b-4 hover:border-emerald-400 bg-white font-bold text-xs sm:text-sm flex items-center gap-2.5 min-h-[48px] transition">
+          <button type="button" data-idx="${idx}" class="duo-btn surface-card text-left px-3.5 py-3 rounded-2xl border-2 border-slate-200 border-b-4 hover:border-emerald-400 bg-white font-bold text-xs sm:text-sm flex items-center gap-2.5 min-h-[48px] transition-colors">
             <span class="w-6 h-6 rounded-lg border border-slate-300 text-[11px] font-black flex items-center justify-center shrink-0 opacity-70">${idx + 1}</span>
             <span class="leading-snug">${esc(c.text)}</span>
           </button>
@@ -1204,11 +1235,11 @@
           return;
         }
         if (entities.length === 0) spawnWord();
-        else syncLockedTarget();
+        else syncLockedTarget(true);
       } else {
         combo = 0;
         if (btnEl) {
-          btnEl.classList.add("border-rose-400", "bg-rose-50", "text-rose-700");
+          btnEl.classList.add("fw-choice-wrong");
           fx().shake(btnEl);
         }
         fx().wrong();
@@ -1235,7 +1266,7 @@
     window.addEventListener("keydown", keydownHandler);
 
     function tick(ts) {
-      if (ended) return;
+      if (ended || !arenaEl.isConnected) return;
       const rawDt = Math.min(0.05, Math.max(0.001, (ts - lastTs) / 1000));
       lastTs = ts;
 
@@ -1245,8 +1276,7 @@
         return;
       }
 
-      const arenaH = arenaEl.clientHeight || 320;
-      const dangerY = arenaH - 42;
+      const dangerY = cachedArenaH - 42;
 
       spawnTimer -= rawDt;
       const spawnGap = Math.max(1.85, 3.6 - wave * 0.25);
@@ -1259,7 +1289,7 @@
       for (let i = entities.length - 1; i >= 0; i--) {
         const ent = entities[i];
         ent.y += ent.speed * rawDt;
-        ent.el.style.transform = `translate(-50%, ${Math.round(ent.y)}px)`;
+        ent.el.style.transform = `translate3d(-50%, ${ent.y.toFixed(1)}px, 0)`;
         if (ent.y >= dangerY) {
           const r = ent.el.getBoundingClientRect();
           fx().burst(r.left + r.width / 2, r.top, "#f43f5e", 16);
@@ -1293,9 +1323,9 @@
           return;
         }
         if (entities.length === 0) spawnWord();
-        else syncLockedTarget();
+        else syncLockedTarget(true);
       } else if (entities.length > 0) {
-        syncLockedTarget();
+        syncLockedTarget(false);
       }
 
       rafId = requestAnimationFrame(tick);
@@ -1490,13 +1520,13 @@
     const bodyHtml = `
       <div class="space-y-3">
         <!-- Active Clue Banner -->
-        <div id="cwActiveClue" class="surface-card bg-sky-50 border-2 border-sky-200 rounded-2xl px-4 py-3 flex items-center justify-between gap-3">
+        <div id="cwActiveClue" class="surface-card game-panel-card cw-active-banner bg-sky-50 border-2 border-sky-200 rounded-2xl px-4 py-3 flex items-center justify-between gap-3">
           <div class="min-w-0">
-            <div id="cwActiveMeta" class="text-[11px] font-extrabold uppercase tracking-wider text-sky-700">Select a clue</div>
+            <div id="cwActiveMeta" class="cw-active-meta text-[11px] font-extrabold uppercase tracking-wider text-sky-700">Select a clue</div>
             <div id="cwActiveText" class="word-headword text-sm sm:text-base font-bold mt-0.5">—</div>
           </div>
           <div class="flex items-center gap-1.5 shrink-0">
-            <button type="button" id="cwHintBtn" class="px-3 py-2 rounded-xl bg-amber-100 hover:bg-amber-200 text-amber-800 text-xs font-extrabold min-h-[40px] flex items-center gap-1">
+            <button type="button" id="cwHintBtn" class="game-hint-btn px-3 py-2 rounded-xl bg-amber-100 hover:bg-amber-200 text-amber-800 text-xs font-extrabold min-h-[40px] flex items-center gap-1">
               <i data-lucide="lightbulb" class="w-3.5 h-3.5"></i><span>Hint</span>
             </button>
           </div>
@@ -1504,14 +1534,14 @@
 
         <div class="grid grid-cols-1 lg:grid-cols-12 gap-3.5 items-start">
           <!-- Grid -->
-          <div class="lg:col-span-7 surface-card bg-white rounded-3xl border-2 border-slate-200 p-3 sm:p-4 flex flex-col items-center gap-3 overflow-x-auto">
+          <div class="lg:col-span-7 surface-card game-panel-card bg-white rounded-3xl border-2 border-slate-200 p-3 sm:p-4 flex flex-col items-center gap-3 overflow-x-auto">
             <div id="cwGrid" class="grid gap-1" style="grid-template-columns: repeat(${cw.cols}, minmax(0, 1fr));"></div>
             <!-- Compact Mobile Letter Keyboard -->
-            <div id="cwKeyboard" class="w-full flex flex-wrap justify-center gap-1 pt-2 border-t border-slate-100"></div>
+            <div id="cwKeyboard" class="cw-kb-divider w-full flex flex-wrap justify-center gap-1 pt-2 border-t border-slate-100"></div>
           </div>
 
           <!-- Clues List -->
-          <div class="lg:col-span-5 surface-card bg-white rounded-3xl border-2 border-slate-200 p-4 space-y-3 max-h-[420px] overflow-y-auto">
+          <div class="lg:col-span-5 surface-card game-panel-card bg-white rounded-3xl border-2 border-slate-200 p-4 space-y-3 max-h-[420px] overflow-y-auto">
             <div>
               <div class="text-xs font-extrabold uppercase tracking-wider text-emerald-600 mb-1.5">Across</div>
               <div id="cwAcrossList" class="space-y-1.5"></div>
@@ -1570,14 +1600,14 @@
             const num = cw.cellNumbers[r][c];
             const val = userGrid[r][c];
             const cls = isFocus
-              ? "border-sky-500 bg-sky-100 text-sky-950 ring-2 ring-sky-400/50"
+              ? "cw-cell-focus border-sky-500 bg-sky-100 text-sky-950 ring-2 ring-sky-400/50"
               : isSolved
-              ? "border-emerald-400 bg-emerald-50 text-emerald-800"
+              ? "cw-cell-solved border-emerald-400 bg-emerald-50 text-emerald-800"
               : isWord
-              ? "border-sky-300 bg-sky-50/70 text-slate-900"
-              : "border-slate-300 bg-white text-slate-800";
+              ? "cw-cell-word border-sky-300 bg-sky-50/70 text-slate-900"
+              : "cw-cell-idle border-slate-300 bg-white text-slate-800";
             html += `
-              <button type="button" data-r="${r}" data-c="${c}" class="cw-cell relative ${cellPx} rounded-lg border-2 font-black uppercase flex items-center justify-center transition ${cls}">
+              <button type="button" data-r="${r}" data-c="${c}" class="cw-cell relative ${cellPx} rounded-lg border-2 font-black uppercase flex items-center justify-center transition-colors ${cls}">
                 ${num ? `<span class="absolute top-0.5 left-1 text-[9px] font-extrabold opacity-65 leading-none">${num}</span>` : ""}
                 <span>${esc(val)}</span>
               </button>
@@ -1599,12 +1629,12 @@
             const isAct = activePlacement && activePlacement.id === p.id;
             const done = solvedIds.has(p.id);
             return `
-              <button type="button" data-pid="${p.id}" class="cw-clue w-full text-left px-3 py-2 rounded-xl border text-xs transition ${
+              <button type="button" data-pid="${p.id}" class="cw-clue w-full text-left px-3 py-2 rounded-xl border text-xs transition-colors ${
                 done
-                  ? "border-emerald-300 bg-emerald-50 text-emerald-800 line-through opacity-80"
+                  ? "cw-clue-solved border-emerald-300 bg-emerald-50 text-emerald-800 line-through opacity-80"
                   : isAct
-                  ? "border-sky-400 bg-sky-50 text-sky-900 font-bold"
-                  : "border-slate-200 hover:border-sky-300 word-body"
+                  ? "cw-clue-active border-sky-400 bg-sky-50 text-sky-900 font-bold"
+                  : "cw-clue-idle border-slate-200 hover:border-sky-300 word-body"
               }">
                 <span class="font-black mr-1">${p.number}.</span>${esc(p.clue)} <span class="opacity-60">(${p.answer.length})</span>
               </button>
@@ -1688,7 +1718,7 @@
       LETTERS.map(
         (ch) => `<button type="button" data-key="${ch}" class="w-8 h-9 sm:w-9 sm:h-9 rounded-lg border border-slate-300 bg-slate-50 hover:bg-emerald-50 hover:border-emerald-400 font-extrabold text-xs cw-kb-key">${ch}</button>`
       ).join("") +
-      `<button type="button" data-key="BACK" class="px-2.5 h-9 rounded-lg border border-rose-200 bg-rose-50 hover:bg-rose-100 text-rose-700 font-extrabold text-xs">⌫</button>`;
+      `<button type="button" data-key="BACK" class="cw-kb-back px-2.5 h-9 rounded-lg border border-rose-200 bg-rose-50 hover:bg-rose-100 text-rose-700 font-extrabold text-xs">⌫</button>`;
 
     kbEl.addEventListener("click", (e) => {
       const btn = e.target.closest("button[data-key]");
@@ -1831,17 +1861,17 @@
 
     const bodyHtml = `
       <div class="grid grid-cols-1 lg:grid-cols-12 gap-3.5 items-start">
-        <div class="lg:col-span-7 surface-card bg-white rounded-3xl border-2 border-slate-200 p-3.5 sm:p-4 space-y-3">
+        <div class="lg:col-span-7 surface-card game-panel-card bg-white rounded-3xl border-2 border-slate-200 p-3.5 sm:p-4 space-y-3">
           <div class="flex items-center justify-between gap-2">
             <span class="text-xs font-bold word-sub">Tap first letter, then last letter of a word</span>
-            <button type="button" id="wsHintBtn" class="px-3 py-1.5 rounded-xl bg-amber-100 hover:bg-amber-200 text-amber-800 text-xs font-extrabold flex items-center gap-1 min-h-[36px]">
+            <button type="button" id="wsHintBtn" class="game-hint-btn px-3 py-1.5 rounded-xl bg-amber-100 hover:bg-amber-200 text-amber-800 text-xs font-extrabold flex items-center gap-1 min-h-[36px]">
               <i data-lucide="lightbulb" class="w-3.5 h-3.5"></i><span>Hint</span>
             </button>
           </div>
           <div id="wsGrid" class="grid gap-1 max-w-[396px] mx-auto select-none" style="grid-template-columns: repeat(${ws.size}, minmax(0, 1fr));"></div>
         </div>
-        <div class="lg:col-span-5 surface-card bg-white rounded-3xl border-2 border-slate-200 p-4 space-y-2.5">
-          <div class="text-xs font-extrabold uppercase tracking-wider text-violet-600">Recall &amp; Find These Meanings</div>
+        <div class="lg:col-span-5 surface-card game-panel-card bg-white rounded-3xl border-2 border-slate-200 p-4 space-y-2.5">
+          <div class="ws-heading text-xs font-extrabold uppercase tracking-wider text-violet-600">Recall &amp; Find These Meanings</div>
           <div id="wsClues" class="space-y-2"></div>
         </div>
       </div>
@@ -1871,13 +1901,13 @@
           const isFound = foundCells.has(key);
           const isHint = hintedKey === key;
           const cls = isStart
-            ? "border-sky-500 bg-sky-500 text-white scale-105"
+            ? "ws-tile-start border-sky-500 bg-sky-500 text-white scale-105"
             : isHint
-            ? "border-amber-400 bg-amber-100 text-amber-900 animate-pulse"
+            ? "ws-tile-hint border-amber-400 bg-amber-100 text-amber-900 animate-pulse"
             : isFound
-            ? "border-emerald-400 bg-emerald-100 text-emerald-900"
+            ? "ws-tile-found border-emerald-400 bg-emerald-100 text-emerald-900"
             : "border-slate-200 bg-slate-50 hover:border-violet-400 text-slate-800 ws-tile-idle";
-          html += `<button type="button" data-r="${r}" data-c="${c}" class="aspect-square rounded-xl border-2 font-black text-sm sm:text-base flex items-center justify-center transition ${cls}">${ws.grid[r][c]}</button>`;
+          html += `<button type="button" data-r="${r}" data-c="${c}" class="aspect-square rounded-xl border-2 font-black text-sm sm:text-base flex items-center justify-center transition-[transform,border-color,background-color] ${cls}">${ws.grid[r][c]}</button>`;
         }
       }
       gridEl.innerHTML = html;
@@ -1885,14 +1915,14 @@
       cluesEl.innerHTML = ws.placements.map((p) => {
         const done = foundRanks.has(p.rank);
         return `
-          <div class="px-3 py-2.5 rounded-xl border-2 text-xs transition ${
-            done ? "border-emerald-300 bg-emerald-50 text-emerald-900" : "border-slate-200 word-body"
+          <div class="px-3 py-2.5 rounded-xl border-2 text-xs transition-colors ${
+            done ? "ws-clue-done border-emerald-300 bg-emerald-50 text-emerald-900" : "ws-clue-idle border-slate-200 word-body"
           }">
             <div class="flex items-center justify-between gap-2">
               <span class="font-bold">${esc(p.clue)}</span>
               <span class="text-[10px] font-extrabold uppercase opacity-65 shrink-0">${p.lang} · ${p.answer.length}L</span>
             </div>
-            ${done ? `<div class="mt-1 font-black text-emerald-700 text-sm">✓ ${esc(p.word)}</div>` : ""}
+            ${done ? `<div class="mt-1 font-black text-emerald-700 ws-clue-word text-sm">✓ ${esc(p.word)}</div>` : ""}
           </div>
         `;
       }).join("");
@@ -2013,7 +2043,7 @@
     `;
 
     const bodyHtml = `
-      <div id="mfGrid" class="grid grid-cols-3 sm:grid-cols-4 gap-2.5 sm:gap-3"></div>
+      <div id="mfGrid" class="grid grid-cols-4 gap-2 sm:gap-3"></div>
     `;
 
     mountGameShell(meta, statsHtml, bodyHtml, poolInfo);
@@ -2033,21 +2063,21 @@
         const isMatched = matchedRanks.has(card.rank);
         const isUp = isMatched || flipped.includes(idx);
         const frontStyle = card.kind === "ceb"
-          ? "border-emerald-400 bg-emerald-50 text-emerald-950"
-          : "border-sky-400 bg-sky-50 text-sky-950";
+          ? "mf-card-ceb border-emerald-400 bg-emerald-50 text-emerald-950"
+          : "mf-card-mean border-sky-400 bg-sky-50 text-sky-950";
         return `
-          <button type="button" data-idx="${idx}" ${isMatched ? "disabled" : ""} class="mf-card relative h-24 sm:h-28 rounded-2xl border-2 p-2.5 flex flex-col items-center justify-center text-center transition-all duration-200 ${
+          <button type="button" data-idx="${idx}" ${isMatched ? "disabled" : ""} class="mf-card relative h-[5.5rem] sm:h-28 rounded-2xl border-2 p-1.5 sm:p-2.5 flex flex-col items-center justify-center text-center transition-[transform,border-color,background-color,opacity] duration-200 ${
             isMatched
-              ? "border-emerald-300 bg-emerald-50/60 opacity-55 scale-[0.97]"
+              ? "mf-card-matched border-emerald-300 bg-emerald-50/60 opacity-55 scale-[0.97]"
               : isUp
               ? `${frontStyle} shadow-md`
-              : "surface-card border-slate-200 border-b-4 hover:border-amber-400 bg-white"
+              : "surface-card mf-card-back border-slate-200 border-b-4 hover:border-amber-400 bg-white"
           }">
             ${
               isUp
-                ? `<span class="text-[9px] font-extrabold uppercase tracking-wider opacity-60">${esc(card.sub)}</span>
-                   <span class="font-extrabold ${card.kind === "ceb" ? "text-base sm:text-lg" : "text-xs sm:text-sm leading-snug"} mt-0.5 break-words line-clamp-3">${esc(card.label)}</span>`
-                : `<span class="w-9 h-9 rounded-xl bg-amber-50 text-amber-500 flex items-center justify-center font-black text-lg">?</span>`
+                ? `<span class="text-[8px] sm:text-[9px] font-extrabold uppercase tracking-wider opacity-65">${esc(card.sub)}</span>
+                   <span class="font-extrabold ${card.kind === "ceb" ? "text-xs sm:text-lg" : "text-[11px] sm:text-sm leading-tight"} mt-0.5 break-words line-clamp-3">${esc(card.label)}</span>`
+                : `<span class="mf-q-badge w-8 h-8 sm:w-9 sm:h-9 rounded-xl bg-amber-50 text-amber-500 flex items-center justify-center font-black text-base sm:text-lg">?</span>`
             }
           </button>
         `;
@@ -2132,9 +2162,9 @@
     `;
 
     const bodyHtml = `
-      <div id="scCard" class="surface-card bg-white rounded-3xl border-2 border-slate-200 p-5 sm:p-7 space-y-5 text-center">
+      <div id="scCard" class="surface-card game-panel-card bg-white rounded-3xl border-2 border-slate-200 p-5 sm:p-7 space-y-5 text-center">
         <div class="space-y-1">
-          <div id="scMeta" class="text-xs font-extrabold uppercase tracking-wider text-teal-600">Meaning Clue</div>
+          <div id="scMeta" class="sc-meta-label text-xs font-extrabold uppercase tracking-wider text-teal-600">Meaning Clue</div>
           <div id="scClue" class="word-headword text-xl sm:text-2xl font-black"></div>
           <div id="scAltClue" class="text-xs word-sub"></div>
         </div>
@@ -2146,9 +2176,9 @@
         <div id="scBank" class="flex flex-wrap justify-center gap-2 pt-2"></div>
 
         <div class="flex flex-wrap justify-center gap-2 pt-2">
-          <button type="button" id="scClearBtn" class="px-4 py-2.5 rounded-xl border-2 border-slate-200 text-xs font-extrabold hover:border-slate-400 min-h-[42px]">Clear</button>
-          <button type="button" id="scHintBtn" class="px-4 py-2.5 rounded-xl bg-amber-100 hover:bg-amber-200 text-amber-800 text-xs font-extrabold min-h-[42px]">Hint Letter</button>
-          <button type="button" id="scSkipBtn" class="px-4 py-2.5 rounded-xl border-2 border-slate-200 text-xs font-bold word-sub hover:border-rose-300 min-h-[42px]">Skip</button>
+          <button type="button" id="scClearBtn" class="game-outline-btn px-4 py-2.5 rounded-xl border-2 border-slate-200 text-xs font-extrabold hover:border-slate-400 min-h-[42px]">Clear</button>
+          <button type="button" id="scHintBtn" class="game-hint-btn px-4 py-2.5 rounded-xl bg-amber-100 hover:bg-amber-200 text-amber-800 text-xs font-extrabold min-h-[42px]">Hint Letter</button>
+          <button type="button" id="scSkipBtn" class="game-outline-btn px-4 py-2.5 rounded-xl border-2 border-slate-200 text-xs font-bold word-sub hover:border-rose-300 min-h-[42px]">Skip</button>
         </div>
       </div>
     `;
@@ -2200,14 +2230,14 @@
       slotsEl.innerHTML = Array.from({ length: answer.length }, (_, i) => {
         const tile = placed[i];
         return tile
-          ? `<button type="button" data-slot="${i}" class="w-11 h-12 sm:w-12 sm:h-13 rounded-2xl border-2 border-teal-500 border-b-4 bg-teal-50 text-teal-900 font-black text-lg flex items-center justify-center transition hover:scale-95">${tile.ch}</button>`
-          : `<div class="w-11 h-12 sm:w-12 sm:h-13 rounded-2xl border-2 border-dashed border-slate-300 bg-slate-50/70 sc-empty-slot"></div>`;
+          ? `<button type="button" data-slot="${i}" class="sc-placed-tile w-11 h-12 sm:w-12 sm:h-12 rounded-2xl border-2 border-teal-500 border-b-4 bg-teal-50 text-teal-900 font-black text-lg flex items-center justify-center transition-transform hover:scale-95">${tile.ch}</button>`
+          : `<div class="w-11 h-12 sm:w-12 sm:h-12 rounded-2xl border-2 border-dashed border-slate-300 bg-slate-50/70 sc-empty-slot"></div>`;
       }).join("");
 
       bankEl.innerHTML = bank.map((t) => `
-        <button type="button" data-bank-id="${t.id}" ${t.used ? "disabled" : ""} class="duo-btn w-11 h-12 sm:w-12 sm:h-13 rounded-2xl border-2 font-black text-lg flex items-center justify-center transition ${
+        <button type="button" data-bank-id="${t.id}" ${t.used ? "disabled" : ""} class="duo-btn w-11 h-12 sm:w-12 sm:h-12 rounded-2xl border-2 font-black text-lg flex items-center justify-center transition-colors ${
           t.used
-            ? "border-slate-200 bg-slate-100 opacity-25"
+            ? "sc-used-tile border-slate-200 bg-slate-100 opacity-30"
             : "surface-card border-slate-300 border-b-4 bg-white hover:border-teal-400"
         }">${t.ch}</button>
       `).join("");
@@ -2326,9 +2356,9 @@
     `;
 
     const bodyHtml = `
-      <div id="sbCard" class="surface-card bg-white rounded-3xl border-2 border-slate-200 p-5 sm:p-7 space-y-4 transition-colors">
-        <div class="h-2.5 bg-slate-200 rounded-full overflow-hidden">
-          <div id="sbBar" class="h-full bg-orange-500 rounded-full transition-all duration-300" style="width:100%"></div>
+      <div id="sbCard" class="surface-card game-panel-card bg-white rounded-3xl border-2 border-slate-200 p-5 sm:p-7 space-y-4 transition-colors">
+        <div class="game-progress-track h-2.5 bg-slate-200 rounded-full overflow-hidden">
+          <div id="sbBar" class="h-full w-full bg-orange-500 rounded-full origin-left transition-transform duration-300" style="transform: scaleX(1)"></div>
         </div>
         <div class="flex items-center justify-between text-xs">
           <span id="sbDir" class="font-extrabold uppercase tracking-wider text-orange-600">Cebuano → Meaning</span>
@@ -2416,7 +2446,7 @@
       const tEl = document.getElementById("sbTime");
       const bEl = document.getElementById("sbBar");
       if (tEl) tEl.textContent = `${timeLeft}s`;
-      if (bEl) bEl.style.width = `${Math.max(0, (timeLeft / totalSeconds) * 100)}%`;
+      if (bEl) bEl.style.transform = `scaleX(${Math.max(0, timeLeft / totalSeconds).toFixed(4)})`;
       if (timeLeft <= 10 && timeLeft > 0) fx().tick(timeLeft <= 5);
       if (timeLeft <= 0) {
         ended = true;
@@ -2451,9 +2481,9 @@
     `;
 
     const bodyHtml = `
-      <div id="tfCard" class="surface-card bg-white rounded-3xl border-2 border-slate-200 p-6 sm:p-8 text-center space-y-5">
-        <div class="h-2.5 bg-slate-200 rounded-full overflow-hidden">
-          <div id="tfTimerBar" class="h-full bg-rose-500 rounded-full" style="width:100%"></div>
+      <div id="tfCard" class="surface-card game-panel-card bg-white rounded-3xl border-2 border-slate-200 p-6 sm:p-8 text-center space-y-5">
+        <div class="game-progress-track h-2.5 bg-slate-200 rounded-full overflow-hidden">
+          <div id="tfTimerBar" class="h-full w-full bg-rose-500 rounded-full origin-left" style="transform: scaleX(1); will-change: transform;"></div>
         </div>
         <div class="space-y-2 py-2">
           <div id="tfPos" class="text-xs font-extrabold uppercase tracking-wider text-rose-600">Word Verification</div>
@@ -2510,7 +2540,7 @@
       document.getElementById("tfPos").textContent = `${entry.posTags[0]?.label || "Word"} · ${m.lang}`;
       document.getElementById("tfWord").textContent = entry.word;
       document.getElementById("tfMeaning").textContent = shown;
-      barEl.style.width = "100%";
+      barEl.style.transform = "scaleX(1)";
     }
 
     function submit(guessTrue, btnEl) {
@@ -2583,12 +2613,12 @@
     window.addEventListener("keydown", keydownHandler);
 
     function tick(ts) {
-      if (ended) return;
+      if (ended || !barEl.isConnected) return;
       const dt = Math.min(0.05, Math.max(0.001, (ts - lastTs) / 1000));
       lastTs = ts;
       if (!paused && curQ) {
         cardRemaining -= dt;
-        barEl.style.width = `${Math.max(0, (cardRemaining / cardTime) * 100)}%`;
+        barEl.style.transform = `scaleX(${Math.max(0, cardRemaining / cardTime).toFixed(4)})`;
         if (cardRemaining <= 0) {
           submit(!curQ.isTrue, cardEl); // Force timeout miss
         }
@@ -2632,9 +2662,9 @@
     `;
 
     const bodyHtml = `
-      <div id="sntCard" class="surface-card bg-white rounded-3xl border-2 border-slate-200 p-5 sm:p-7 space-y-5">
+      <div id="sntCard" class="surface-card game-panel-card bg-white rounded-3xl border-2 border-slate-200 p-5 sm:p-7 space-y-5">
         <div class="space-y-1.5">
-          <div id="sntMeta" class="text-xs font-extrabold uppercase tracking-wider text-cyan-600">Translate into Cebuano</div>
+          <div id="sntMeta" class="snt-meta-label text-xs font-extrabold uppercase tracking-wider text-cyan-600">Translate into Cebuano</div>
           <div id="sntPrompt" class="word-headword text-lg sm:text-xl font-black leading-snug"></div>
           <div id="sntFocus" class="text-xs word-sub"></div>
         </div>
@@ -2647,8 +2677,8 @@
 
         <div class="flex flex-wrap items-center gap-2 pt-1">
           <button type="button" id="sntCheckBtn" class="duo-btn px-5 py-3 rounded-2xl bg-[#58cc02] hover:bg-[#4ec000] text-white font-extrabold text-xs uppercase border-b-4 border-[#46a302]">Check Sentence</button>
-          <button type="button" id="sntHintBtn" class="px-4 py-3 rounded-2xl bg-amber-100 hover:bg-amber-200 text-amber-800 font-extrabold text-xs">Next Word Hint</button>
-          <button type="button" id="sntClearBtn" class="px-4 py-3 rounded-2xl border-2 border-slate-200 font-bold text-xs">Clear</button>
+          <button type="button" id="sntHintBtn" class="game-hint-btn px-4 py-3 rounded-2xl bg-amber-100 hover:bg-amber-200 text-amber-800 font-extrabold text-xs">Next Word Hint</button>
+          <button type="button" id="sntClearBtn" class="game-outline-btn px-4 py-3 rounded-2xl border-2 border-slate-200 font-bold text-xs">Clear</button>
         </div>
       </div>
     `;
@@ -2708,12 +2738,12 @@
 
     function renderChips() {
       ansEl.innerHTML = placed.length
-        ? placed.map((t, i) => `<button type="button" data-placed-idx="${i}" class="px-3.5 py-2 rounded-xl border-2 border-cyan-500 bg-white text-cyan-900 font-extrabold text-sm shadow-sm hover:scale-95 transition">${esc(t.tok)}</button>`).join("")
+        ? placed.map((t, i) => `<button type="button" data-placed-idx="${i}" class="snt-placed-chip px-3.5 py-2 rounded-xl border-2 border-cyan-500 bg-white text-cyan-900 font-extrabold text-sm shadow-sm hover:scale-95 transition-transform">${esc(t.tok)}</button>`).join("")
         : `<span class="text-xs word-sub">Tap word chips below in order...</span>`;
 
       bankEl.innerHTML = bank.map((t) => `
-        <button type="button" data-bank-id="${t.id}" ${t.used ? "disabled" : ""} class="duo-btn px-3.5 py-2.5 rounded-xl border-2 font-bold text-sm transition ${
-          t.used ? "border-slate-200 bg-slate-100 opacity-25" : "surface-card border-slate-300 border-b-4 bg-white hover:border-cyan-400"
+        <button type="button" data-bank-id="${t.id}" ${t.used ? "disabled" : ""} class="duo-btn px-3.5 py-2.5 rounded-xl border-2 font-bold text-sm transition-colors ${
+          t.used ? "snt-used-chip border-slate-200 bg-slate-100 opacity-30" : "surface-card border-slate-300 border-b-4 bg-white hover:border-cyan-400"
         }">${esc(t.tok)}</button>
       `).join("");
     }
