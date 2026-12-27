@@ -1470,6 +1470,163 @@
       background-color: rgba(22, 16, 20, 0.94);
       border-color: rgba(248, 113, 113, 0.28);
     }
+    body.pirate-game-active .game-panel-card,
+    body.pirate-game-active #gameResultCard {
+      box-shadow: 0 22px 44px -16px rgba(0, 0, 0, 0.78), 0 0 0 1px rgba(248, 113, 113, 0.28);
+      border-color: rgba(254, 202, 202, 0.85);
+    }
+    body.dark-mode.pirate-game-active .game-panel-card,
+    body.dark-mode.pirate-game-active #gameResultCard {
+      background-color: rgba(22, 16, 20, 0.94);
+      border-color: rgba(248, 113, 113, 0.30);
+      box-shadow: 0 24px 48px -16px rgba(0, 0, 0, 0.86);
+    }
+
+    /* PIRATE SHIP DEFEATED: Festive Pink Fiesta Backdrop & Sparkle Animations */
+    #pirateVictoryBackdrop {
+      position: fixed;
+      inset: 0;
+      z-index: 0;
+      pointer-events: none;
+      overflow: hidden;
+      display: none;
+      opacity: 0;
+      contain: strict;
+      background-color: #ec4899;
+    }
+    #pirateVictoryBackdrop .victory-bg-base {
+      position: absolute;
+      inset: -18%;
+      background:
+        radial-gradient(circle at 20% 18%, rgba(254, 240, 138, 0.44) 0%, transparent 48%),
+        radial-gradient(circle at 82% 24%, rgba(251, 207, 232, 0.52) 0%, transparent 50%),
+        radial-gradient(ellipse 84% 64% at 50% 96%, rgba(244, 63, 94, 0.56) 0%, transparent 72%),
+        linear-gradient(148deg, #f472b6 0%, #ec4899 42%, #db2777 74%, #be185d 100%);
+    }
+    body.dark-mode #pirateVictoryBackdrop .victory-bg-base {
+      background:
+        radial-gradient(circle at 20% 18%, rgba(250, 204, 21, 0.28) 0%, transparent 48%),
+        radial-gradient(circle at 82% 24%, rgba(244, 114, 182, 0.38) 0%, transparent 50%),
+        radial-gradient(ellipse 84% 64% at 50% 96%, rgba(190, 24, 93, 0.56) 0%, transparent 72%),
+        linear-gradient(148deg, #831843 0%, #9d174d 44%, #be185d 78%, #6b1138 100%);
+    }
+    #pirateVictoryBackdrop .victory-rays {
+      position: absolute;
+      inset: -38%;
+      background: repeating-conic-gradient(
+        from 0deg at 50% 50%,
+        rgba(255, 255, 255, 0.11) 0deg 10deg,
+        transparent 10deg 24deg
+      );
+      opacity: 0.72;
+    }
+    #pirateVictoryBackdrop .victory-sparkle {
+      position: absolute;
+      border-radius: 9999px;
+      pointer-events: none;
+      opacity: 0;
+    }
+    #pirateVictoryBackdrop .victory-sparkle-1 {
+      width: 24vmax; height: 24vmax; left: 6%; bottom: -16vmax;
+      background: radial-gradient(circle, rgba(254, 240, 138, 0.65) 0%, rgba(251, 207, 232, 0.30) 45%, transparent 70%);
+    }
+    #pirateVictoryBackdrop .victory-sparkle-2 {
+      width: 30vmax; height: 30vmax; right: 4%; bottom: -18vmax;
+      background: radial-gradient(circle, rgba(255, 255, 255, 0.55) 0%, rgba(244, 114, 182, 0.32) 46%, transparent 70%);
+    }
+    #pirateVictoryBackdrop .victory-sparkle-3 {
+      width: 20vmax; height: 20vmax; left: 38%; bottom: -14vmax;
+      background: radial-gradient(circle, rgba(253, 224, 71, 0.62) 0%, rgba(251, 113, 133, 0.28) 46%, transparent 70%);
+    }
+    #pirateVictoryBackdrop .victory-sparkle-4 {
+      width: 26vmax; height: 26vmax; left: 66%; bottom: -16vmax;
+      background: radial-gradient(circle, rgba(252, 231, 243, 0.60) 0%, rgba(236, 72, 153, 0.26) 46%, transparent 70%);
+    }
+    #pirateVictoryBackdrop .victory-sparkle-5 {
+      width: 18vmax; height: 18vmax; left: 20%; bottom: -12vmax;
+      background: radial-gradient(circle, rgba(255, 255, 255, 0.62) 0%, rgba(254, 240, 138, 0.28) 46%, transparent 70%);
+    }
+    #pirateVictoryBackdrop .victory-sparkle-6 {
+      width: 22vmax; height: 22vmax; right: 20%; bottom: -14vmax;
+      background: radial-gradient(circle, rgba(254, 215, 170, 0.58) 0%, rgba(244, 114, 182, 0.28) 46%, transparent 70%);
+    }
+    #pirateVictoryBackdrop.is-visible .victory-rays,
+    #pirateVictoryBackdrop.is-visible .victory-sparkle {
+      will-change: transform, opacity;
+    }
+    @keyframes victoryRaysSpin {
+      0%   { transform: rotate(0deg) scale(1); }
+      100% { transform: rotate(360deg) scale(1); }
+    }
+    @keyframes victoryFloatUp {
+      0%   { transform: translate3d(-4vw, 8vh, 0) scale(0.7); opacity: 0; }
+      18%  { opacity: 0.92; }
+      72%  { opacity: 0.72; }
+      100% { transform: translate3d(8vw, -108vh, 0) scale(1.32); opacity: 0; }
+    }
+    @media (prefers-reduced-motion: no-preference) {
+      #pirateVictoryBackdrop.is-visible .victory-rays {
+        animation: victoryRaysSpin 28s linear infinite;
+      }
+      #pirateVictoryBackdrop.is-visible .victory-sparkle-1 { animation: victoryFloatUp 9s linear -1s infinite; }
+      #pirateVictoryBackdrop.is-visible .victory-sparkle-2 { animation: victoryFloatUp 11s linear -4s infinite; }
+      #pirateVictoryBackdrop.is-visible .victory-sparkle-3 { animation: victoryFloatUp 8.5s linear -6s infinite; }
+      #pirateVictoryBackdrop.is-visible .victory-sparkle-4 { animation: victoryFloatUp 10.5s linear -2.5s infinite; }
+      #pirateVictoryBackdrop.is-visible .victory-sparkle-5 { animation: victoryFloatUp 9.5s linear -7.5s infinite; }
+      #pirateVictoryBackdrop.is-visible .victory-sparkle-6 { animation: victoryFloatUp 10s linear -5s infinite; }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      #pirateVictoryBackdrop.is-visible .victory-sparkle-1 { opacity: 0.6; transform: translate3d(0, -35vh, 0); }
+      #pirateVictoryBackdrop.is-visible .victory-sparkle-2 { opacity: 0.55; transform: translate3d(0, -52vh, 0); }
+    }
+    body.pirate-victory-active:not(.dark-mode) .header-pill {
+      background-color: rgba(255, 255, 255, 0.95);
+      border-color: rgba(251, 207, 232, 0.9);
+    }
+    body.pirate-victory-active #view-session > div:first-child {
+      background: rgba(131, 24, 67, 0.45);
+      backdrop-filter: blur(10px);
+      -webkit-backdrop-filter: blur(10px);
+      border: 1px solid rgba(255, 255, 255, 0.35);
+      border-radius: 1rem;
+      padding: 0.45rem 0.65rem;
+    }
+    body.pirate-victory-active #view-session #exitSessionBtn,
+    body.pirate-victory-active #view-session #sessionCounter {
+      color: #ffffff;
+    }
+    body.pirate-victory-active #view-session #typingToggleBtn {
+      background-color: rgba(255, 255, 255, 0.94);
+      color: #831843;
+      border-color: rgba(255, 255, 255, 0.98);
+    }
+    body.pirate-victory-active #view-session #sessionProgressBar {
+      background-color: #fde047 !important;
+      box-shadow: 0 0 12px rgba(253, 224, 71, 0.8);
+    }
+    body.pirate-victory-active #sessionCompleteCard {
+      border-color: rgba(251, 207, 232, 0.95) !important;
+      box-shadow: 0 24px 50px -14px rgba(131, 24, 67, 0.52), 0 0 0 2px rgba(255, 255, 255, 0.55);
+    }
+    body.dark-mode.pirate-victory-active #sessionCompleteCard {
+      background-color: rgba(34, 15, 28, 0.94);
+      border-color: rgba(244, 114, 182, 0.45) !important;
+      box-shadow: 0 24px 50px -14px rgba(0, 0, 0, 0.72);
+    }
+    body.dark-mode.pirate-victory-active #pirateProgressBox {
+      background: linear-gradient(135deg, rgba(80, 14, 50, 0.88), rgba(62, 12, 42, 0.92)) !important;
+      border-color: rgba(244, 114, 182, 0.48) !important;
+      color: #fce7f3 !important;
+    }
+    body.dark-mode.pirate-victory-active #pirateProgressBox span {
+      color: #fbcfe8;
+    }
+    body.pirate-raid-active:not(.game-theme-active) #sessionCompleteCard {
+      border-color: rgba(254, 202, 202, 0.85) !important;
+    }
+    body.dark-mode.pirate-raid-active:not(.game-theme-active) #sessionCompleteCard {
+      border-color: rgba(248, 113, 113, 0.35) !important;
+    }
 
     /* Game-specific interactive states (light & dark mode high-contrast polish) */
     .fw-choice-wrong {
@@ -2334,6 +2491,18 @@
     <div class="pirate-bg-vignette"></div>
   </div>
 
+  <!-- PIRATE SHIP DEFEATED FESTIVE PINK VICTORY BACKDROP -->
+  <div id="pirateVictoryBackdrop" aria-hidden="true">
+    <div class="victory-bg-base"></div>
+    <div class="victory-rays"></div>
+    <div class="victory-sparkle victory-sparkle-1"></div>
+    <div class="victory-sparkle victory-sparkle-2"></div>
+    <div class="victory-sparkle victory-sparkle-3"></div>
+    <div class="victory-sparkle victory-sparkle-4"></div>
+    <div class="victory-sparkle victory-sparkle-5"></div>
+    <div class="victory-sparkle victory-sparkle-6"></div>
+  </div>
+
   <!-- LOADING OVERLAY -->
   <div id="loadingOverlay" class="fixed inset-0 z-50 bg-white flex flex-col items-center justify-center p-6 text-center">
     <img src="/sugbolingo-logo.png?v=16" alt="SugboLingo logo" class="w-16 h-16 rounded-2xl object-cover shadow-lg mb-4 animate-bounce border border-slate-200/80" />
@@ -2729,30 +2898,11 @@
         </div>
 
         <!-- Continue Button -->
-        <div id="continueStepWrap" class="hidden">
+        <div id="continueStepWrap">
           <button id="continueStepBtn" type="button" class="duo-btn w-full py-3.5 rounded-2xl bg-[#58cc02] hover:bg-[#4ec000] text-white font-extrabold text-sm uppercase tracking-wide border-b-4 border-[#46a302] flex items-center justify-center gap-2 min-h-[48px]">
             <span>Continue</span>
             <i data-lucide="arrow-right" class="w-4 h-4"></i>
           </button>
-        </div>
-
-        <!-- SM-2 Spaced Repetition Rating Buttons (SRS Reviews only) -->
-        <div id="srsRatingWrap">
-          <div class="text-[11px] font-extrabold uppercase tracking-wider opacity-80 mb-2">Rate recall</div>
-          <div class="grid grid-cols-4 gap-1.5 sm:gap-2">
-            <button data-quality="1" class="srs-rate-btn duo-btn py-2.5 px-1 rounded-xl bg-rose-500 hover:bg-rose-600 text-white font-extrabold text-xs border-b-4 border-rose-700 min-h-[48px]">
-              Again<div class="text-[10px] font-semibold opacity-90" id="intLabel1">Now</div>
-            </button>
-            <button data-quality="3" class="srs-rate-btn duo-btn py-2.5 px-1 rounded-xl bg-amber-500 hover:bg-amber-600 text-white font-extrabold text-xs border-b-4 border-amber-700 min-h-[48px]">
-              Hard<div class="text-[10px] font-semibold opacity-90" id="intLabel3">1d</div>
-            </button>
-            <button data-quality="4" class="srs-rate-btn duo-btn py-2.5 px-1 rounded-xl bg-[#58cc02] hover:bg-[#4ec000] text-white font-extrabold text-xs border-b-4 border-[#46a302] min-h-[48px]">
-              Good<div class="text-[10px] font-semibold opacity-90" id="intLabel4">1d</div>
-            </button>
-            <button data-quality="5" class="srs-rate-btn duo-btn py-2.5 px-1 rounded-xl bg-[#1cb0f6] hover:bg-[#17a2e5] text-white font-extrabold text-xs border-b-4 border-[#1899d6] min-h-[48px]">
-              Easy<div class="text-[10px] font-semibold opacity-90" id="intLabel5">4d</div>
-            </button>
-          </div>
         </div>
       </div>
 
@@ -2782,11 +2932,12 @@
 
       <!-- Session Complete Card -->
       <div id="sessionCompleteCard" class="hidden surface-card bg-white rounded-3xl border-2 border-emerald-200 p-6 sm:p-7 text-center space-y-4 fade-in">
-        <div class="w-16 h-16 sm:w-20 sm:h-20 mx-auto rounded-3xl bg-amber-100 text-amber-500 flex items-center justify-center">
-          <i data-lucide="trophy" class="w-9 h-9 sm:w-11 sm:h-11"></i>
+        <div id="completeIconBox" class="w-16 h-16 sm:w-20 sm:h-20 mx-auto rounded-3xl bg-amber-100 text-amber-500 flex items-center justify-center">
+          <i id="completeIcon" data-lucide="trophy" class="w-9 h-9 sm:w-11 sm:h-11"></i>
         </div>
         <h2 id="completeTitle" class="word-headword text-xl sm:text-2xl font-black">Lesson Complete!</h2>
         <p id="completeSub" class="hidden text-sm word-sub"></p>
+        <div id="pirateProgressBox" class="hidden max-w-md mx-auto rounded-2xl border-2 p-3.5 sm:p-4 text-left space-y-2.5"></div>
         <div class="grid grid-cols-3 gap-2 sm:gap-3 max-w-md mx-auto py-1">
           <div class="entry-field text-center py-3">
             <div id="completeXp" class="font-mono-num text-lg sm:text-2xl font-black text-amber-600">+320 XP</div>
@@ -3055,10 +3206,10 @@
   <div id="toast" class="hidden fixed bottom-20 right-4 left-4 sm:left-auto z-50 bg-slate-900 text-white text-xs font-bold px-4 py-3 rounded-2xl shadow-xl fade-in text-center sm:text-left"></div>
 
   <!-- APP-WIDE SOUND/VISUAL FX ENGINE, ARCHIPELAGO MAP & 8-GAME RECALL ARCADE -->
-  <script src="/fx-engine.js?v=28"></script>
+  <script src="/fx-engine.js?v=29"></script>
   <script src="/archipelago-data.js?v=30"></script>
-  <script src="/archipelago-map.js?v=39"></script>
-  <script src="/games-engine.js?v=26"></script>
+  <script src="/archipelago-map.js?v=40"></script>
+  <script src="/games-engine.js?v=27"></script>
   <script>
     // =========================================================================
     // EMBEDDED GZIPPED BASE64 DATABASE (5,000 REAL CEBUANO WORDS, 500 LESSONS)
@@ -3720,10 +3871,64 @@
       return { reps, interval, ef: Number(ef.toFixed(2)), nextReview, lapses };
     }
 
+    function computeAutoSrs(prev, wasCorrectFirstTry, opts = {}) {
+      let reps = prev ? (prev.reps || 0) : 0;
+      let prevInterval = prev ? (Number(prev.interval) || 0) : 0;
+      let ef = prev ? (Number(prev.ef) || 2.5) : 2.5;
+      let lapses = prev ? (prev.lapses || 0) : 0;
+      const usedHint = Boolean(opts.usedHint);
+      const isNearMiss = Boolean(opts.isNearMiss);
+
+      let interval;
+      if (wasCorrectFirstTry) {
+        if (prevInterval <= 0) {
+          interval = (usedHint || isNearMiss) ? 1 : 2;
+        } else if (prevInterval < 1) {
+          interval = Math.max(1, Math.round(prevInterval * 4));
+        } else if (reps <= 1) {
+          const factor = (usedHint || isNearMiss) ? 1.5 : 2.0;
+          interval = Math.max(Math.ceil(prevInterval) + 1, Math.round(prevInterval * factor));
+        } else {
+          const mult = (usedHint || isNearMiss) ? Math.max(1.25, ef * 0.72) : ef;
+          interval = Math.max(Math.ceil(prevInterval) + 1, Math.round(prevInterval * mult));
+        }
+        interval = Math.min(365, interval);
+        reps += 1;
+        ef = Math.min(3.0, Math.max(1.3, ef + ((usedHint || isNearMiss) ? 0.0 : 0.08)));
+      } else {
+        lapses += 1;
+        reps = Math.max(0, Math.floor(reps * 0.5));
+        ef = Math.max(1.3, ef - 0.22);
+        if (prevInterval <= 0) {
+          interval = 0.25; // 6 hours — shorter than a correct recall
+        } else if (prevInterval <= 0.125) {
+          interval = 0.0833; // 2 hours
+        } else if (prevInterval <= 0.25) {
+          interval = 0.125; // 3 hours
+        } else if (prevInterval <= 1) {
+          interval = 0.25; // 6 hours
+        } else if (prevInterval <= 3) {
+          interval = 0.5; // 12 hours
+        } else {
+          interval = Math.max(0.5, Math.min(prevInterval - 1, Math.round(prevInterval * 0.35)));
+        }
+      }
+
+      const nextReview = Date.now() + Math.round(interval * 24 * 60 * 60 * 1000);
+      return {
+        reps,
+        interval: Number(interval.toFixed(4)),
+        ef: Number(ef.toFixed(2)),
+        nextReview,
+        lapses,
+      };
+    }
+
     function formatInterval(days) {
       if (days <= 0) return "Now";
+      if (days < 1) return `${Math.max(1, Math.round(days * 24))}h`;
       if (days === 1) return "1d";
-      if (days < 30) return `${days}d`;
+      if (days < 30) return `${Math.round(days)}d`;
       if (days < 365) return `${Math.round(days / 30)}mo`;
       return `${(days / 365).toFixed(1)}y`;
     }
@@ -3749,8 +3954,10 @@
       return rank >= bounds.minRank && rank <= bounds.maxRank;
     }
 
+    const PIRATE_WORDS_PER_SHIP = 15;
+
     function getPirateShipCountForDue(dueCount) {
-      return dueCount > 0 ? Math.ceil(dueCount / 20) : 0;
+      return dueCount > 0 ? Math.ceil(dueCount / PIRATE_WORDS_PER_SHIP) : 0;
     }
 
     function getDueWords(islandId = null) {
@@ -4748,10 +4955,20 @@
     }
 
     let pirateBackdropAnim = null;
+    let pirateVictoryAnim = null;
+    let pirateVictoryTimers = [];
+
+    function clearPirateVictoryTimers() {
+      while (pirateVictoryTimers.length) {
+        clearTimeout(pirateVictoryTimers.pop());
+      }
+    }
 
     function activatePirateRaidBackdrop(origin) {
+      deactivatePirateVictoryBackdrop(true);
       const el = document.getElementById("pirateRaidBackdrop");
       if (!el) return;
+      const alreadyVisible = el.classList.contains("is-visible") && el.style.display === "block" && document.body.classList.contains("pirate-raid-active");
       if (pirateBackdropAnim) {
         pirateBackdropAnim.cancel();
         pirateBackdropAnim = null;
@@ -4762,7 +4979,7 @@
       document.body.classList.add("pirate-raid-active");
 
       const reduced = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-      if (reduced || typeof el.animate !== "function") {
+      if (alreadyVisible || reduced || typeof el.animate !== "function") {
         el.style.clipPath = "none";
         return;
       }
@@ -4823,6 +5040,83 @@
       };
     }
 
+    function activatePirateVictoryBackdrop() {
+      deactivatePirateRaidBackdrop(true);
+      clearPirateVictoryTimers();
+      const el = document.getElementById("pirateVictoryBackdrop");
+      if (!el) return;
+      if (pirateVictoryAnim) {
+        pirateVictoryAnim.cancel();
+        pirateVictoryAnim = null;
+      }
+      el.style.display = "block";
+      el.style.opacity = "1";
+      el.classList.add("is-visible");
+      document.body.classList.add("pirate-victory-active");
+
+      const reduced = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+      if (reduced || typeof el.animate !== "function") {
+        el.style.clipPath = "none";
+        return;
+      }
+      const vw = window.innerWidth || 1024;
+      const vh = window.innerHeight || 768;
+      const ox = vw / 2;
+      const oy = vh * 0.42;
+      const maxR = Math.ceil(Math.hypot(Math.max(ox, vw - ox), Math.max(oy, vh - oy))) + 24;
+      el.style.clipPath = `circle(0px at ${ox.toFixed(1)}px ${oy.toFixed(1)}px)`;
+      const anim = el.animate(
+        [
+          { clipPath: `circle(0px at ${ox.toFixed(1)}px ${oy.toFixed(1)}px)`, opacity: 0.9 },
+          { clipPath: `circle(${maxR}px at ${ox.toFixed(1)}px ${oy.toFixed(1)}px)`, opacity: 1 },
+        ],
+        { duration: 600, easing: "cubic-bezier(0.22, 1, 0.36, 1)", fill: "forwards" }
+      );
+      pirateVictoryAnim = anim;
+      anim.onfinish = () => {
+        if (pirateVictoryAnim === anim) {
+          el.style.clipPath = "none";
+          el.style.opacity = "1";
+          anim.cancel();
+          pirateVictoryAnim = null;
+        }
+      };
+    }
+
+    function deactivatePirateVictoryBackdrop(immediate = false) {
+      clearPirateVictoryTimers();
+      const el = document.getElementById("pirateVictoryBackdrop");
+      document.body.classList.remove("pirate-victory-active");
+      if (!el) return;
+      if (pirateVictoryAnim) {
+        pirateVictoryAnim.cancel();
+        pirateVictoryAnim = null;
+      }
+      const reduced = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+      if (immediate || reduced || typeof el.animate !== "function" || el.style.display !== "block") {
+        el.classList.remove("is-visible");
+        el.style.display = "none";
+        el.style.opacity = "0";
+        el.style.clipPath = "none";
+        return;
+      }
+      const anim = el.animate(
+        [{ opacity: 1 }, { opacity: 0 }],
+        { duration: 240, easing: "ease-out", fill: "forwards" }
+      );
+      pirateVictoryAnim = anim;
+      anim.onfinish = () => {
+        if (pirateVictoryAnim === anim) {
+          el.classList.remove("is-visible");
+          el.style.display = "none";
+          el.style.opacity = "0";
+          el.style.clipPath = "none";
+          anim.cancel();
+          pirateVictoryAnim = null;
+        }
+      };
+    }
+
     function switchTab(tab) {
       const normalizedTab = tab === "stats" ? "account" : tab;
       const prevTab = state.activeTab;
@@ -4831,7 +5125,10 @@
       if (leavingSession || leavingRunningGame) {
         if (window.SugboGames) window.SugboGames.stopActiveGame();
         if (window.SugboFX && typeof window.SugboFX.stopMusic === "function") window.SugboFX.stopMusic();
-        if (leavingSession) deactivatePirateRaidBackdrop();
+        if (leavingSession) {
+          deactivatePirateRaidBackdrop();
+          deactivatePirateVictoryBackdrop();
+        }
         isMiniGamePlaying = false;
       }
       state.activeTab = normalizedTab;
@@ -5325,8 +5622,10 @@
         lessonNum: null,
         islandId: island ? island.id : null,
         islandName: island ? island.name : null,
+        isOnDemandPractice: Boolean(includeAllLearned && !isPirateShip),
         isPirateRaid: Boolean(isPirateShip || (island && !includeAllLearned && duePool.length > 0)),
         raidOrigin: origin || null,
+        initialDueCount: duePool.length,
         initialPirateCount: island ? getPirateShipCountForDue(duePool.length) : 0,
         lessonWords: batch,
         queue: steps,
@@ -5343,6 +5642,7 @@
         bestCombo: 0,
         answered: false,
         lastCorrect: false,
+        lastNearMiss: false,
         hintLevel: 0,
         matchState: null,
         checkpointTracker: null,
@@ -5369,6 +5669,7 @@
     function openSessionView() {
       if (window.SugboGames) window.SugboGames.stopActiveGame();
       if (window.SugboFX && typeof window.SugboFX.stopMusic === "function") window.SugboFX.stopMusic();
+      deactivatePirateVictoryBackdrop(true);
       delete document.body.dataset.checkpointGame;
       document.getElementById("sessionCompleteCard").classList.add("hidden");
       document.getElementById("lessonCheckpointCard").classList.add("hidden");
@@ -5808,7 +6109,6 @@
       document.getElementById("revealStatusIcon").setAttribute("data-lucide", "check-circle-2");
 
       document.getElementById("revealFlashcardWrap").classList.add("hidden");
-      document.getElementById("srsRatingWrap").classList.add("hidden");
       document.getElementById("continueStepWrap").classList.remove("hidden");
 
       refreshLucideIcons(document.getElementById("view-session"));
@@ -5826,6 +6126,7 @@
       const [rank, word] = item;
       const parsed = parseWordEntry(item);
       const { isNearMiss = false, feedbackNote = null, typedText = null } = options;
+      session.lastNearMiss = Boolean(isNearMiss);
 
       state.totalReviews += 1;
       let earnedXp = 0;
@@ -5908,6 +6209,15 @@
       const noteEl = document.getElementById("revealNote");
       panel.classList.remove("hidden", "reveal-correct", "reveal-wrong", "bg-emerald-50", "border-emerald-300", "text-emerald-900", "bg-rose-50", "border-rose-300", "text-rose-900");
 
+      const isTrackedSrs = session.type === "srs" && !session.isOnDemandPractice;
+      const hadPriorMiss = (session.wordMissCounts[rank] || 0) > 0;
+      const autoPreview = isTrackedSrs
+        ? computeAutoSrs(state.srs[rank], isCorrect && !hadPriorMiss, {
+            usedHint: (session.hintLevel || 0) > 0,
+            isNearMiss: Boolean(isNearMiss),
+          })
+        : null;
+
       if (isCorrect) {
         panel.classList.add("reveal-correct", "bg-emerald-50", "border-emerald-300", "text-emerald-900");
         const praise = session.combo >= 5
@@ -5919,8 +6229,17 @@
         xpBadge.textContent = `+${earnedXp} XP`;
         xpBadge.className = "font-mono-num text-xs font-extrabold px-2.5 py-1 rounded-lg bg-white/85 text-emerald-700 shrink-0";
         document.getElementById("revealStatusIcon").setAttribute("data-lucide", "check-circle-2");
-        if (feedbackNote) {
-          noteEl.textContent = feedbackNote;
+        const noteParts = [];
+        if (feedbackNote) noteParts.push(feedbackNote);
+        if (autoPreview) {
+          noteParts.push(
+            hadPriorMiss
+              ? `Shorter review timer: ${formatInterval(autoPreview.interval)}`
+              : `Next review in ${formatInterval(autoPreview.interval)}`
+          );
+        }
+        if (noteParts.length) {
+          noteEl.textContent = noteParts.join(" · ");
           noteEl.classList.remove("hidden");
         } else {
           noteEl.classList.add("hidden");
@@ -5931,7 +6250,12 @@
         xpBadge.textContent = "Retry";
         xpBadge.className = "font-mono-num text-xs font-extrabold px-2.5 py-1 rounded-lg bg-white/85 text-rose-700 shrink-0";
         document.getElementById("revealStatusIcon").setAttribute("data-lucide", "x-circle");
-        noteEl.classList.add("hidden");
+        if (autoPreview) {
+          noteEl.textContent = `Shorter review timer (${formatInterval(autoPreview.interval)}) after retry`;
+          noteEl.classList.remove("hidden");
+        } else {
+          noteEl.classList.add("hidden");
+        }
       }
 
       document.getElementById("revealFlashcardWrap").classList.remove("hidden");
@@ -5960,17 +6284,7 @@
         }
       }
 
-      const showSrsButtons = session.type === "srs";
-      document.getElementById("srsRatingWrap").classList.toggle("hidden", !showSrsButtons);
-      document.getElementById("continueStepWrap").classList.toggle("hidden", showSrsButtons);
-
-      if (showSrsButtons) {
-        const prev = state.srs[rank];
-        document.getElementById("intLabel1").textContent = formatInterval(computeSM2(prev, 1).interval);
-        document.getElementById("intLabel3").textContent = formatInterval(computeSM2(prev, 3).interval);
-        document.getElementById("intLabel4").textContent = formatInterval(computeSM2(prev, 4).interval);
-        document.getElementById("intLabel5").textContent = formatInterval(computeSM2(prev, 5).interval);
-      }
+      document.getElementById("continueStepWrap").classList.remove("hidden");
 
       refreshLucideIcons(document.getElementById("view-session"));
       updateHeader();
@@ -6160,11 +6474,18 @@
       if (!session || !session.activeCheckpoint || !window.SugboGames) return;
       const cp = session.activeCheckpoint;
       cp.stage = "playing";
-      if (window.SugboFX && typeof window.SugboFX.stopMusic === "function") {
-        window.SugboFX.stopMusic();
-      }
-      if (session.isPirateRaid) {
-        deactivatePirateRaidBackdrop(true);
+      const keepPirateTheme = Boolean(session.isPirateRaid);
+      if (keepPirateTheme) {
+        if (!document.body.classList.contains("pirate-raid-active")) {
+          activatePirateRaidBackdrop();
+        }
+        if (window.SugboFX && typeof window.SugboFX.startMusic === "function") {
+          window.SugboFX.startMusic("pirate_raid");
+        }
+      } else {
+        if (window.SugboFX && typeof window.SugboFX.stopMusic === "function") {
+          window.SugboFX.stopMusic();
+        }
       }
       document.getElementById("lessonCheckpointCard").classList.add("hidden");
       const stageEl = document.getElementById("lessonCheckpointStage");
@@ -6185,6 +6506,7 @@
         onBack: returnToCheckpointCard,
         origin,
         isReviewFinale,
+        keepPirateTheme,
         subtitleLabel,
         continueLabel: isReviewFinale ? "Finish Review →" : "Continue Lesson →",
       });
@@ -6244,31 +6566,26 @@
     function continueLessonStep() {
       if (!session || !session.answered) return;
       const cur = session.queue.shift();
+      const isTrackedSrs = session.type === "srs" && !session.isOnDemandPractice && cur.item;
+
       if (!session.lastCorrect && cur.mode !== "match_pairs") {
         queueRetryForMissedStep(cur);
-      } else if (!cur.isMistakeRetry) {
-        session.completedCount += 1;
+      } else {
+        if (isTrackedSrs) {
+          const rank = cur.item[0];
+          const wasFirstTryCorrect = (session.wordMissCounts[rank] || 0) === 0;
+          const nextSrs = computeAutoSrs(state.srs[rank], wasFirstTryCorrect, {
+            usedHint: (session.hintLevel || 0) > 0,
+            isNearMiss: Boolean(session.lastNearMiss),
+          });
+          nextSrs.lastMode = cur.mode;
+          state.srs[rank] = nextSrs;
+          session.wordRatedRanks.add(rank);
+        }
+        if (!cur.isMistakeRetry) {
+          session.completedCount += 1;
+        }
       }
-      saveState(true, false);
-      if (checkAndTriggerLessonCheckpoint(cur)) return;
-      renderCurrentCard();
-    }
-
-    function applySrsRating(quality) {
-      if (!session || !session.answered) return;
-      const cur = session.queue.shift();
-      const rank = cur.item[0];
-      const nextSrs = computeSM2(state.srs[rank], quality);
-      nextSrs.lastMode = cur.mode;
-      state.srs[rank] = nextSrs;
-      session.wordRatedRanks.add(rank);
-
-      if (quality === 1 || !session.lastCorrect) {
-        queueRetryForMissedStep(cur);
-      } else if (!cur.isMistakeRetry) {
-        session.completedCount += 1;
-      }
-
       saveState(true, false);
       if (checkAndTriggerLessonCheckpoint(cur)) return;
       renderCurrentCard();
@@ -6276,12 +6593,10 @@
 
     function finishSession() {
       if (window.SugboGames) window.SugboGames.stopActiveGame();
-      if (window.SugboFX && typeof window.SugboFX.stopMusic === "function") window.SugboFX.stopMusic();
-      deactivatePirateRaidBackdrop();
       delete document.body.dataset.checkpointGame;
       updateStreak();
       // After completing a lesson, automatically classify all 10 lesson words as due for review
-      // so a pirate ship appears immediately and spaced-repetition rating happens during review sessions.
+      // so a pirate ship appears immediately and automatic spaced repetition runs during pirate/due reviews.
       if (session.type === "lesson" && session.lessonWords) {
         const dueNowTs = Date.now();
         session.lessonWords.forEach(w => {
@@ -6297,13 +6612,14 @@
           };
           session.wordRatedRanks.add(rank);
         });
-      } else if (session.lessonWords) {
+      } else if (session.type === "srs" && !session.isOnDemandPractice && session.lessonWords) {
+        // Automatic spaced repetition for any unrated words in non-on-demand SRS reviews.
+        // On-demand boat reviews NEVER alter pirate ship / SRS timers.
         session.lessonWords.forEach(w => {
           const rank = w[0];
           if (!session.wordRatedRanks.has(rank)) {
             const misses = session.wordMissCounts[rank] || 0;
-            const autoQuality = misses === 0 ? 4 : 3;
-            const nextSrs = computeSM2(state.srs[rank], autoQuality);
+            const nextSrs = computeAutoSrs(state.srs[rank], misses === 0);
             state.srs[rank] = nextSrs;
             session.wordRatedRanks.add(rank);
           }
@@ -6347,43 +6663,178 @@
       const piratesDefeated = session.type === "srs" && session.islandId
         ? Math.max(0, (session.initialPirateCount || 0) - newPirateCount)
         : 0;
+      const wordsCleared = session.type === "srs"
+        ? Math.max(0, (session.initialDueCount || 0) - islandDueAfter)
+        : 0;
 
-      document.getElementById("completeTitle").textContent = newlyConqueredUnit
-        ? `${newlyConqueredUnit.subregionName} Conquered!`
-        : session.type === "lesson"
-          ? `Lesson ${session.lessonNum} Complete!`
-          : piratesDefeated > 0
-            ? (piratesDefeated === 1 ? "Pirate Ship Defeated!" : `${piratesDefeated} Pirate Ships Defeated!`)
+      const iconBox = document.getElementById("completeIconBox");
+      const iconEl = document.getElementById("completeIcon");
+      const progressBox = document.getElementById("pirateProgressBox");
+      const subEl = document.getElementById("completeSub");
+      const nextBtn = document.getElementById("nextLessonAfterBtn");
+
+      // Reset defaults before applying mode-specific styling
+      if (iconBox) {
+        iconBox.className = "w-16 h-16 mx-auto rounded-3xl bg-amber-50 text-amber-500 flex items-center justify-center";
+      }
+      if (iconEl) {
+        iconEl.setAttribute("data-lucide", "trophy");
+      }
+      if (progressBox) {
+        progressBox.classList.add("hidden");
+        progressBox.innerHTML = "";
+      }
+      if (nextBtn) {
+        delete nextBtn.dataset.pirateIsland;
+        delete nextBtn.dataset.nextLesson;
+        nextBtn.className = "hidden btn-3d px-6 py-3 rounded-2xl bg-[#58cc02] hover:bg-[#4db802] text-white font-extrabold text-sm";
+      }
+
+      if (session.isPirateRaid) {
+        const isPirateBeaten = piratesDefeated > 0 || islandDueAfter === 0;
+        const islandLabel = session.islandName || "this island";
+
+        if (isPirateBeaten) {
+          // Pirate ship defeated -> Festive Pink Fiesta celebration!
+          deactivatePirateRaidBackdrop(true);
+          activatePirateVictoryBackdrop();
+          if (window.SugboFX && typeof window.SugboFX.startMusic === "function") {
+            window.SugboFX.startMusic("pirate_victory");
+          }
+          if (iconBox) {
+            iconBox.className = "w-16 h-16 mx-auto rounded-3xl bg-gradient-to-br from-pink-500 to-rose-500 text-white shadow-lg shadow-pink-500/35 flex items-center justify-center";
+          }
+          if (iconEl) iconEl.setAttribute("data-lucide", "trophy");
+          document.getElementById("completeTitle").textContent = piratesDefeated > 1
+            ? `${piratesDefeated} Pirate Ships Beaten!`
+            : "Pirate Ship Beaten!";
+          if (subEl) {
+            const subMsg = islandDueAfter > 0
+              ? `You sank a pirate ship off ${islandLabel}! ${newPirateCount} ${newPirateCount === 1 ? "ship" : "ships"} left.`
+              : `The waters of ${islandLabel} are safe and clear!`;
+            subEl.textContent = subMsg;
+            subEl.classList.remove("hidden");
+          }
+          if (progressBox) {
+            progressBox.className = "max-w-md mx-auto rounded-2xl border-2 border-pink-300 bg-gradient-to-br from-pink-50 via-rose-50 to-amber-50 dark:border-pink-400/40 dark:from-pink-950/70 dark:to-rose-950/70 p-3.5 sm:p-4 text-left space-y-2.5";
+            progressBox.innerHTML = `
+              <div class="flex items-center justify-between gap-2 text-xs font-extrabold">
+                <span class="inline-flex items-center gap-1.5 text-pink-700 dark:text-pink-200 uppercase tracking-wider">
+                  <i data-lucide="party-popper" class="w-4 h-4"></i>
+                  Pirate Ship Beaten!
+                </span>
+                <span class="font-mono-num px-2 py-0.5 rounded-full bg-pink-500 text-white text-[11px]">100%</span>
+              </div>
+              <div class="w-full h-3.5 rounded-full bg-pink-200/80 dark:bg-pink-900/60 overflow-hidden shadow-inner">
+                <div class="h-full rounded-full bg-gradient-to-r from-pink-500 via-rose-400 to-amber-400 transition-all duration-700" style="width: 100%"></div>
+              </div>
+              <div class="flex items-center justify-between gap-2 text-xs font-bold text-pink-800/90 dark:text-pink-100/90">
+                <span>${islandDueAfter > 0 ? `${islandDueAfter} due ${islandDueAfter === 1 ? "word" : "words"} left on ${escapeHtml(islandLabel)}` : `All pirate ships cleared off ${escapeHtml(islandLabel)}!`}</span>
+                ${wordsCleared > 0 ? `<span class="font-mono-num text-emerald-700 dark:text-emerald-300">-${wordsCleared} cleared</span>` : ""}
+              </div>
+            `;
+            progressBox.classList.remove("hidden");
+          }
+          if (nextBtn && islandDueAfter > 0 && session.islandId) {
+            nextBtn.dataset.pirateIsland = session.islandId;
+            nextBtn.className = "btn-3d px-6 py-3 rounded-2xl bg-gradient-to-r from-pink-500 to-rose-500 hover:from-pink-600 hover:to-rose-600 text-white font-extrabold text-sm";
+            nextBtn.textContent = "Battle Next Pirate →";
+          }
+          if (window.SugboFX) {
+            if (typeof window.SugboFX.pirateSink === "function") window.SugboFX.pirateSink();
+            if (typeof window.SugboFX.fanfare === "function") window.SugboFX.fanfare();
+            if (typeof window.SugboFX.confetti === "function") {
+              window.SugboFX.confetti(120);
+              pirateVictoryTimers.push(setTimeout(() => window.SugboFX.confetti(80), 420));
+              pirateVictoryTimers.push(setTimeout(() => window.SugboFX.confetti(70), 920));
+            }
+          } else {
+            playFanfare();
+          }
+        } else {
+          // Pirate ship NOT beaten yet -> Keep red/black smoke background & threatening music!
+          deactivatePirateVictoryBackdrop(true);
+          activatePirateRaidBackdrop();
+          if (window.SugboFX && typeof window.SugboFX.startMusic === "function") {
+            window.SugboFX.startMusic("pirate_raid");
+          }
+          const tierFloor = Math.max(0, (Math.max(1, newPirateCount) - 1) * PIRATE_WORDS_PER_SHIP);
+          const wordsLeftOnShip = Math.max(1, islandDueAfter - tierFloor);
+          const shipCleared = Math.max(0, PIRATE_WORDS_PER_SHIP - wordsLeftOnShip);
+          const shipPct = Math.min(99, Math.max(5, Math.round((shipCleared / PIRATE_WORDS_PER_SHIP) * 100)));
+
+          if (iconBox) {
+            iconBox.className = "w-16 h-16 mx-auto rounded-3xl bg-gradient-to-br from-red-700 to-rose-950 text-red-100 border border-red-400/40 shadow-lg shadow-red-900/50 flex items-center justify-center";
+          }
+          if (iconEl) iconEl.setAttribute("data-lucide", "swords");
+          document.getElementById("completeTitle").textContent = "Pirate Ship Still Afloat!";
+          if (subEl) {
+            subEl.textContent = `Strike again — ${wordsLeftOnShip} more ${wordsLeftOnShip === 1 ? "word" : "words"} left to sink this pirate ship!`;
+            subEl.classList.remove("hidden");
+          }
+          if (progressBox) {
+            progressBox.className = "max-w-md mx-auto rounded-2xl border-2 border-red-400/55 bg-red-950/90 text-red-50 p-3.5 sm:p-4 text-left space-y-2.5 shadow-inner";
+            progressBox.innerHTML = `
+              <div class="flex items-center justify-between gap-2 text-xs font-extrabold">
+                <span class="inline-flex items-center gap-1.5 text-red-200 uppercase tracking-wider">
+                  <i data-lucide="flame" class="w-4 h-4 text-amber-400"></i>
+                  Pirate Ship Damage
+                </span>
+                <span class="font-mono-num px-2 py-0.5 rounded-full bg-red-600/90 text-white text-[11px]">${shipPct}%</span>
+              </div>
+              <div class="w-full h-3.5 rounded-full bg-black/55 border border-red-500/35 overflow-hidden">
+                <div class="h-full rounded-full bg-gradient-to-r from-red-600 via-orange-500 to-amber-400 transition-all duration-700" style="width: ${shipPct}%"></div>
+              </div>
+              <div class="flex items-center justify-between gap-2 text-xs font-bold text-red-100/90">
+                <span>${wordsLeftOnShip} more ${wordsLeftOnShip === 1 ? "word" : "words"} to beat this ship${newPirateCount > 1 ? ` · ${newPirateCount} ships total` : ""}</span>
+                ${wordsCleared > 0 ? `<span class="font-mono-num text-amber-300 shrink-0">-${wordsCleared} hit</span>` : ""}
+              </div>
+            `;
+            progressBox.classList.remove("hidden");
+          }
+          if (nextBtn && session.islandId) {
+            nextBtn.dataset.pirateIsland = session.islandId;
+            nextBtn.className = "btn-3d px-6 py-3 rounded-2xl bg-gradient-to-r from-red-600 to-rose-700 hover:from-red-500 hover:to-rose-600 text-white font-extrabold text-sm";
+            nextBtn.textContent = "Attack Again →";
+          }
+          if (window.SugboFX && typeof window.SugboFX.pirateHorn === "function") {
+            window.SugboFX.pirateHorn();
+          }
+        }
+      } else {
+        deactivatePirateRaidBackdrop();
+        deactivatePirateVictoryBackdrop();
+        if (window.SugboFX && typeof window.SugboFX.stopMusic === "function") window.SugboFX.stopMusic();
+
+        document.getElementById("completeTitle").textContent = newlyConqueredUnit
+          ? `${newlyConqueredUnit.subregionName} Conquered!`
+          : session.type === "lesson"
+            ? `Lesson ${session.lessonNum} Complete!`
             : session.islandName
               ? `${session.islandName} Review Complete!`
               : "Review Complete!";
-      const subEl = document.getElementById("completeSub");
-      if (subEl) {
-        const subMsg = newlyConqueredUnit
-          ? `Unit ${newlyConqueredUnit.id} conquered${newlyConqueredUnit.id < 50 ? ` · Unit ${newlyConqueredUnit.id + 1} unlocked` : ""}`
-          : piratesDefeated > 0
-            ? `Return to ${session.islandName} to watch the pirate ship sink!`
+        if (subEl) {
+          const subMsg = newlyConqueredUnit
+            ? `Unit ${newlyConqueredUnit.id} conquered${newlyConqueredUnit.id < 50 ? ` · Unit ${newlyConqueredUnit.id + 1} unlocked` : ""}`
             : "";
-        subEl.textContent = subMsg;
-        subEl.classList.toggle("hidden", !subMsg);
+          subEl.textContent = subMsg;
+          subEl.classList.toggle("hidden", !subMsg);
+        }
+        if (nextBtn && session.type === "lesson" && session.lessonNum < TOTAL_LESSONS) {
+          nextBtn.classList.remove("hidden");
+          nextBtn.dataset.nextLesson = session.lessonNum + 1;
+          nextBtn.textContent = `Start Lesson ${session.lessonNum + 1} →`;
+        }
+        playFanfare();
+        if (newlyConqueredUnit && window.SugboFX && typeof window.SugboFX.conquerChime === "function") {
+          setTimeout(() => window.SugboFX.conquerChime(), 420);
+        }
       }
+
       document.getElementById("completeXp").textContent = `+${session.xpEarned} XP`;
       document.getElementById("completeAcc").textContent = `${acc}%`;
       document.getElementById("completeCombo").textContent = `${session.bestCombo}×`;
 
-      const nextBtn = document.getElementById("nextLessonAfterBtn");
-      if (session.type === "lesson" && session.lessonNum < TOTAL_LESSONS) {
-        nextBtn.classList.remove("hidden");
-        nextBtn.dataset.nextLesson = session.lessonNum + 1;
-        nextBtn.textContent = `Start Lesson ${session.lessonNum + 1} →`;
-      } else {
-        nextBtn.classList.add("hidden");
-      }
-
-      playFanfare();
-      if (newlyConqueredUnit && window.SugboFX && typeof window.SugboFX.conquerChime === "function") {
-        setTimeout(() => window.SugboFX.conquerChime(), 420);
-      }
       updateHeader();
       // Auto-save immediately on lesson/session completion
       saveState(true, true);
@@ -7039,9 +7490,7 @@
         if (e.key !== "Enter") return;
         e.preventDefault();
         if (session && session.answered) {
-          const continueHidden = document.getElementById("continueStepWrap").classList.contains("hidden");
-          if (!continueHidden) continueLessonStep();
-          else applySrsRating(session.lastCorrect ? 4 : 1);
+          continueLessonStep();
         } else {
           document.getElementById("checkTypingBtn").click();
         }
@@ -7088,13 +7537,16 @@
         if (window.SugboFX) window.SugboFX.click();
         continueLessonStep();
       });
-      document.querySelectorAll(".srs-rate-btn").forEach(btn => {
-        btn.addEventListener("click", () => {
-          if (window.SugboFX) window.SugboFX.pop(Number(btn.dataset.quality) >= 4 ? 2 : 0);
-          applySrsRating(Number(btn.dataset.quality));
-        });
-      });
       document.getElementById("nextLessonAfterBtn").addEventListener("click", (e) => {
+        const pirateIsland = e.currentTarget.dataset.pirateIsland;
+        if (pirateIsland) {
+          if (window.SugboFX && typeof window.SugboFX.pirateHorn === "function") window.SugboFX.pirateHorn();
+          const origin = (typeof e.clientX === "number" && typeof e.clientY === "number" && (e.clientX !== 0 || e.clientY !== 0))
+            ? { x: e.clientX, y: e.clientY }
+            : null;
+          startSrsSession(false, pirateIsland, true, origin);
+          return;
+        }
         if (window.SugboFX) window.SugboFX.whoosh();
         startLesson(Number(e.currentTarget.dataset.nextLesson));
       });
@@ -7122,9 +7574,7 @@
           const btn = document.querySelector(`#choicesContainer button[data-choice="${Number(e.key) - 1}"]`);
           if (btn) btn.click();
         } else if (session.answered && e.key === "Enter") {
-          const continueHidden = document.getElementById("continueStepWrap").classList.contains("hidden");
-          if (!continueHidden) continueLessonStep();
-          else applySrsRating(session.lastCorrect ? 4 : 1);
+          continueLessonStep();
         }
       });
 

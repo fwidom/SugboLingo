@@ -697,28 +697,57 @@
     },
     pirate_raid: {
       id: "pirate_raid",
-      title: "Corsair Siege",
-      mood: "Threatening Naval War March",
-      bpm: 112,
+      title: "Dreadnought Siege",
+      mood: "Menacing Pirate Boss Battle",
+      bpm: 124,
       stepsPerBeat: 2,
-      filterHz: 960,
+      filterHz: 1180,
+      filterQ: 2.1,
       noBarLift: true,
+      detuneLead: true,
       leadWave: "sawtooth",
       bassWave: "sawtooth",
-      chordWave: "triangle",
-      leadGain: 0.044,
-      bassGain: 0.072,
-      chordGain: 0.032,
-      lead: [50, null, 53, 57, 58, null, 57, 53, 51, null, 55, 58, 57, 55, 53, 49],
-      altLead: [50, null, 57, 58, 62, null, 61, 58, 57, null, 55, 53, 51, 50, 49, null],
-      bass: [38, 38, null, 38, 46, null, 45, null, 39, 39, null, 39, 45, null, 37, 38],
+      chordWave: "sawtooth",
+      leadGain: 0.052,
+      bassGain: 0.088,
+      chordGain: 0.036,
+      subGain: 0.085,
+      // D Locrian / Phrygian + Harmonic Minor with sinister tritone (Ab = 56) & b2 (Eb = 51)
+      lead:    [50, null, 51, 50, 56, null, 55, 51, 50, null, 53, 56, 55, 51, 49, 50],
+      altLead: [50, 51, 56, null, 57, 56, 53, 51, 56, null, 55, 53, 51, 49, 44, 49],
+      bass:    [38, 38, 38, null, 44, 38, 43, 38, 39, 39, 39, null, 44, 43, 37, 38],
+      subBass: [26, null, null, null, 32, null, null, null, 27, null, null, null, 31, null, 25, null],
       chords: [
-        [50, 53, 57], null, null, null,
-        [50, 53, 58], null, null, null,
-        [51, 55, 58], null, null, null,
-        [49, 52, 57], null, [49, 55, 58], null,
+        [50, 56, 62], null, null, [50, 51, 56],
+        [50, 56, 58], null, null, null,
+        [51, 55, 58], null, null, [49, 55, 58],
+        [49, 52, 56], null, [49, 55, 61], null,
       ],
-      perc: ["T", "", "K", "H", "T", "", "S", "H", "T", "K", "T", "H", "T", "", "S", "T"],
+      perc: ["T", "T", "K", "M", "T", "K", "S", "T", "T", "T", "K", "M", "T", "S", "T", "S"],
+    },
+    pirate_victory: {
+      id: "pirate_victory",
+      title: "Sinulog Fiesta Victory",
+      mood: "Festive Island Celebration",
+      bpm: 130,
+      stepsPerBeat: 2,
+      filterHz: 2450,
+      leadWave: "triangle",
+      bassWave: "triangle",
+      chordWave: "sine",
+      leadGain: 0.068,
+      bassGain: 0.072,
+      chordGain: 0.038,
+      lead:    [72, 76, 79, null, 84, 83, 79, 76, 77, 81, 84, null, 83, 79, 86, 84],
+      altLead: [84, null, 83, 79, 81, 84, 88, null, 86, 84, 83, 81, 79, 83, 86, 84],
+      bass:    [48, null, 55, null, 48, 52, 55, null, 41, null, 48, null, 43, 47, 50, 55],
+      chords: [
+        [60, 64, 67], null, [64, 67, 72], null,
+        [60, 64, 67], null, [64, 67, 72], null,
+        [65, 69, 72], null, [65, 69, 72], null,
+        [67, 71, 74], null, [67, 71, 74], null,
+      ],
+      perc: ["K", "H", "R", "H", "K", "H", "S", "R", "K", "H", "R", "H", "K", "R", "S", "H"],
     },
   };
 
@@ -1121,15 +1150,31 @@
       const osc = ac.createOscillator();
       const g = ac.createGain();
       osc.type = "triangle";
-      osc.frequency.setValueAtTime(108, when);
-      osc.frequency.exponentialRampToValueAtTime(42, when + 0.17);
+      osc.frequency.setValueAtTime(112, when);
+      osc.frequency.exponentialRampToValueAtTime(38, when + 0.18);
       g.gain.setValueAtTime(0.0001, when);
-      g.gain.linearRampToValueAtTime(0.17, when + 0.008);
-      g.gain.exponentialRampToValueAtTime(0.0001, when + 0.21);
+      g.gain.linearRampToValueAtTime(0.20, when + 0.006);
+      g.gain.exponentialRampToValueAtTime(0.0001, when + 0.22);
       osc.connect(g);
       g.connect(dest);
       osc.start(when);
-      osc.stop(when + 0.23);
+      osc.stop(when + 0.24);
+    } else if (hit === "M") {
+      // Dark metallic anvil / cutlass clang accent
+      const src = ac.createBufferSource();
+      src.buffer = getMusicNoiseBuffer(ac);
+      const flt = ac.createBiquadFilter();
+      flt.type = "bandpass";
+      flt.frequency.setValueAtTime(2950, when);
+      flt.Q.setValueAtTime(4.2, when);
+      const g = ac.createGain();
+      g.gain.setValueAtTime(0.085, when);
+      g.gain.exponentialRampToValueAtTime(0.0001, when + 0.095);
+      src.connect(flt);
+      flt.connect(g);
+      g.connect(dest);
+      src.start(when);
+      src.stop(when + 0.11);
     } else if (hit === "R") {
       const osc = ac.createOscillator();
       const g = ac.createGain();
@@ -1169,15 +1214,25 @@
     const leadPattern = (barNum % 2 === 1 && Array.isArray(track.altLead)) ? track.altLead : track.lead;
     const leadMidi = leadPattern[stepIdx];
     const bassMidi = track.bass[stepIdx];
+    const subMidi = Array.isArray(track.subBass) ? track.subBass[stepIdx] : null;
     const chordMidis = track.chords[stepIdx];
     const percHit = track.perc[stepIdx];
 
     if (typeof leadMidi === "number") {
       const lift = (!track.noBarLift && barNum % 2 === 1 && stepIdx >= total - 2) ? 2 : 0;
-      scheduleVoice(ac, musicFilter, track.leadWave, midiFreq(leadMidi + lift), when, stepDur * 0.92, track.leadGain);
+      const baseFreq = midiFreq(leadMidi + lift);
+      scheduleVoice(ac, musicFilter, track.leadWave, baseFreq, when, stepDur * 0.92, track.leadGain);
+      if (track.detuneLead) {
+        // Thick ominous double-tracked brass/horn detune + octave-below growl
+        scheduleVoice(ac, musicFilter, track.leadWave, baseFreq * 0.995, when, stepDur * 0.96, track.leadGain * 0.65);
+        scheduleVoice(ac, musicFilter, "triangle", baseFreq * 0.5, when, stepDur * 1.05, track.leadGain * 0.55);
+      }
     }
     if (typeof bassMidi === "number") {
       scheduleVoice(ac, musicFilter, track.bassWave, midiFreq(bassMidi), when, stepDur * 1.15, track.bassGain);
+    }
+    if (typeof subMidi === "number") {
+      scheduleVoice(ac, musicFilter, "sine", midiFreq(subMidi), when, stepDur * 3.6, track.subGain || 0.08);
     }
     if (Array.isArray(chordMidis) && chordMidis.length) {
       const perVoice = track.chordGain / Math.max(1, chordMidis.length * 0.72);
@@ -1228,7 +1283,7 @@
       musicFilter = ac.createBiquadFilter();
       musicFilter.type = "lowpass";
       musicFilter.frequency.setValueAtTime(Math.min(4800, track.filterHz + 950), ac.currentTime);
-      musicFilter.Q.setValueAtTime(0.7, ac.currentTime);
+      musicFilter.Q.setValueAtTime(track.filterQ || 0.7, ac.currentTime);
 
       const targetVol =
         gameId === "lesson_focus"

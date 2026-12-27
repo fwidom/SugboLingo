@@ -95,8 +95,10 @@
     } catch (e) {}
   }
 
+  const PIRATE_WORDS_PER_SHIP = 15;
+
   function getPirateCountForDue(dueCount) {
-    return dueCount > 0 ? Math.ceil(dueCount / 20) : 0;
+    return dueCount > 0 ? Math.ceil(dueCount / PIRATE_WORDS_PER_SHIP) : 0;
   }
 
   let cb = null;
@@ -134,9 +136,17 @@
     return ISLANDS[activeIslandIndex] || ISLANDS[0] || null;
   }
 
+  const SHIP_SCALE_BY_ISLAND = {
+    bohol: 0.92,
+    leyte: 0.49,
+    negros: 0.51,
+    cebu: 0.52,
+    mindanao: 0.62,
+  };
+
   function getShipScaleForIsland(island) {
-    if (!island) return 0.9;
-    return island.id === "bohol" || island.id === "mindanao" ? 0.92 : 0.74;
+    if (!island) return 0.72;
+    return SHIP_SCALE_BY_ISLAND[island.id] || 0.62;
   }
 
   function getIslandContentBounds(island) {
@@ -1259,7 +1269,7 @@
 
     // 5. Floating Review Ships around the island:
     //    - Ship 1 ALWAYS floats around the island for on-demand word review of that island's words
-    //    - Threatening Pirate Ships: 1 pirate ship for every 20 words due on THIS island (ceil(due / 20))
+    //    - Threatening Pirate Ships: 1 pirate ship for every 15 words due on THIS island (ceil(due / 15))
     const reviewShipsList = [
       {
         tab: "review",
@@ -1276,8 +1286,8 @@
     for (let pIdx = 0; pIdx < visualPirateCount; pIdx++) {
       const shipDueCount =
         pIdx < visualPirateCount - 1
-          ? 20
-          : Math.max(1, dueCount - 20 * (visualPirateCount - 1));
+          ? PIRATE_WORDS_PER_SHIP
+          : Math.max(1, dueCount - PIRATE_WORDS_PER_SHIP * (visualPirateCount - 1));
       reviewShipsList.push({
         tab: "review",
         label: "Defend!",

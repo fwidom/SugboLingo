@@ -1054,7 +1054,8 @@
 
   function finishGame({ gameId, victory, score, metricLabel, metricValue, xpEarned, subtitle }) {
     cleanupTimers();
-    if (typeof fx().stopMusic === "function") fx().stopMusic();
+    const keepPirateMusic = Boolean(checkpointContext && checkpointContext.keepPirateTheme);
+    if (!keepPirateMusic && typeof fx().stopMusic === "function") fx().stopMusic();
     document.body.dataset.gameState = "gameover";
 
     const isCheckpoint = Boolean(checkpointContext);
@@ -3368,9 +3369,17 @@
     cleanupTimers();
     activeGame = gameId;
     setActiveState(true);
-    activateGameTheme(gameId, origin);
-    fx().whoosh();
-    if (typeof fx().startMusic === "function") fx().startMusic(gameId);
+    const keepPirate = Boolean(checkpointContext && checkpointContext.keepPirateTheme);
+    document.body.classList.toggle("pirate-game-active", keepPirate);
+    if (keepPirate) {
+      deactivateGameTheme();
+      fx().whoosh();
+      if (typeof fx().startMusic === "function") fx().startMusic("pirate_raid");
+    } else {
+      activateGameTheme(gameId, origin);
+      fx().whoosh();
+      if (typeof fx().startMusic === "function") fx().startMusic(gameId);
+    }
 
     switch (gameId) {
       case "falling_words": startFallingWords(poolInfo); break;
@@ -3395,8 +3404,8 @@
     dispatchGame(gameId, poolInfo, origin);
   }
 
-  function launchCheckpointGame({ gameId, containerEl, lessonWords, checkpointNumber = 1, lessonNum = 1, onComplete, onBack, origin, isReviewFinale = false, subtitleLabel = "", continueLabel = "" }) {
-    checkpointContext = { gameId, containerEl, lessonWords, checkpointNumber, lessonNum, onComplete, onBack, isReviewFinale, subtitleLabel, continueLabel };
+  function launchCheckpointGame({ gameId, containerEl, lessonWords, checkpointNumber = 1, lessonNum = 1, onComplete, onBack, origin, isReviewFinale = false, keepPirateTheme = false, subtitleLabel = "", continueLabel = "" }) {
+    checkpointContext = { gameId, containerEl, lessonWords, checkpointNumber, lessonNum, onComplete, onBack, isReviewFinale, keepPirateTheme, subtitleLabel, continueLabel };
     const poolInfo = buildCheckpointPoolInfo(lessonWords, lessonNum, checkpointNumber);
     dispatchGame(gameId, poolInfo, origin);
   }
@@ -3420,9 +3429,11 @@
 
   function stopActiveGame() {
     cleanupTimers();
-    if (activeGame && typeof fx().stopMusic === "function") fx().stopMusic();
+    const keepPirate = Boolean(checkpointContext && checkpointContext.keepPirateTheme);
+    if (activeGame && !keepPirate && typeof fx().stopMusic === "function") fx().stopMusic();
     activeGame = null;
     checkpointContext = null;
+    document.body.classList.remove("pirate-game-active");
     setActiveState(false);
     hideHeaderGameControls();
     deactivateGameTheme();
