@@ -2337,16 +2337,13 @@
         <div class="space-y-2">
           <div id="scMeta" class="flex justify-center"></div>
           <div id="scClue" class="word-headword text-xl sm:text-2xl font-black"></div>
+          <div class="text-[11px] word-sub">Drag letters or tap two tiles to swap</div>
         </div>
 
-        <!-- Answer Slots -->
-        <div id="scSlots" class="flex flex-wrap justify-center gap-2 min-h-[54px]"></div>
+        <!-- Rearrangeable Letter Tiles -->
+        <div id="scTiles" class="relative flex flex-wrap justify-center gap-2 py-2 min-h-[60px]"></div>
 
-        <!-- Letter Tiles Bank -->
-        <div id="scBank" class="flex flex-wrap justify-center gap-2 pt-2"></div>
-
-        <div class="flex flex-wrap justify-center gap-2 pt-2">
-          <button type="button" id="scClearBtn" class="game-outline-btn px-4 py-2.5 rounded-xl border-2 border-slate-200 text-xs font-extrabold hover:border-slate-400 min-h-[42px]">Clear</button>
+        <div class="flex flex-wrap justify-center gap-2 pt-1">
           <button type="button" id="scHintBtn" class="game-hint-btn px-4 py-2.5 rounded-xl bg-amber-100 hover:bg-amber-200 text-amber-800 text-xs font-extrabold min-h-[42px]">Hint Letter</button>
           <button type="button" id="scSkipBtn" class="game-outline-btn px-4 py-2.5 rounded-xl border-2 border-slate-200 text-xs font-bold word-sub hover:border-rose-300 min-h-[42px]">Skip</button>
         </div>
@@ -2356,11 +2353,145 @@
     mountGameShell(meta, statsHtml, bodyHtml, poolInfo);
 
     let rIdx = 0, score = 0, streak = 0, solved = 0;
-    let answer = "", bank = [], placed = [], locked = false;
+    let answer = "", tiles = [], selectedId = null, locked = false, solvedRound = false;
+    let btnById = new Map();
+    let drag = null;
 
     const cardEl = document.getElementById("scCard");
-    const slotsEl = document.getElementById("scSlots");
-    const bankEl = document.getElementById("scBank");
+    const tilesEl = document.getElementById("scTiles");
+
+    function updateTileClasses() {
+      tiles.forEach((t) => {
+        const btn = btnById.get(t.id);
+        if (!btn) return;
+        const isDragging = drag && drag.didDrag && drag.tileId === t.id;
+        const isSelected = !isDragging && selectedId === t.id;
+        btn.className = `sc-tile duo-btn w-11 h-12 sm:w-12 sm:h-12 rounded-2xl border-2 font-black text-lg flex items-center justify-center transition-[border-color,background-color,box-shadow,color] ${
+          solvedRound
+            ? "sc-tile-solved border-emerald-500 border-b-4 bg-emerald-50 text-emerald-800"
+            : t.hinted
+            ? "sc-tile-hinted border-emerald-400 border-b-4 bg-emerald-50 text-emerald-800"
+            : isDragging
+            ? "sc-tile-dragging border-teal-600 border-b-4 bg-teal-50 text-teal-900"
+            : isSelected
+            ? "sc-tile-selected border-teal-500 border-b-4 bg-teal-50 text-teal-900"
+            : "surface-card border-slate-300 border-b-4 bg-white hover:border-teal-400"
+        }`;
+        btn.setAttribute("aria-pressed", isSelected ? "true" : "false");
+      });
+    }
+
+    function flipReorderDom(excludeId = null) {
+      const firstRects = new Map();
+      tiles.forEach((t) => {
+        if (t.id === excludeId) return;
+        const btn = btnById.get(t.id);
+        if (btn) firstRects.set(t.id, btn.getBoundingClientRect());
+      });
+
+      tiles.forEach((t) => {
+        const btn = btnById.get(t.id);
+        if (btn) tilesEl.appendChild(btn);
+      });
+
+      const reduced = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+      if (reduced) return;
+
+      tiles.forEach((t) => {
+        if (t.id === excludeId) return;
+        const btn = btnById.get(t.id);
+        const oldR = firstRects.get(t.id);
+        if (!btn || !oldR) return;
+        const newR = btn.getBoundingClientRect();
+        const dx = oldR.left - newR.left;
+        const dy = oldR.top - newR.top;
+        if (Math.abs(dx) < 0.5 && Math.abs(dy) < 0.5) return;
+        btn.style.transition = "none";
+        btn.style.transform = `translate3d(${dx.toFixed(1)}px, ${dy.toFixed(1)}px, 0)`;
+        btn.getBoundingClientRect();
+        btn.style.transition = "transform 180ms cubic-bezier(0.22, 1, 0.36, 1)";
+        btn.style.transform = "translate3d(0, 0, 0)";
+        const clearAnim = () => {
+          btn.style.transition = "";
+          btn.style.transform = "";
+          btn.removeEventListener("transitionend", clearAnim);
+        };
+        btn.addEventListener("transitionend", clearAnim);
+      });
+    }
+
+    function checkSolved() {
+      if (locked || solvedRound) return false;
+      const attempt = tiles.map((t) => t.ch).join("");
+      if (attempt === answer) {
+        locked = true;
+        solvedRound = true;
+        selectedId = null;
+        streak++;
+        solved++;
+        const pts = 15 + streak * 3;
+        score += pts;
+        document.getElementById("scScore").textContent = String(score);
+        document.getElementById("scStreak").textContent = `${streak}×`;
+        updateTileClasses();
+        fx().correct(streak);
+        fx().burst(tilesEl, "#14b8a6", 20);
+        fx().floatingText(tilesEl, `+${pts} · ${rounds[rIdx].answerDisplay}`, "#14b8a6");
+        addTimeout(() => { rIdx++; loadRound(); }, 650);
+        return true;
+      }
+      return false;
+    }
+
+    function swapTileIndices(i, j) {
+      if (i === j || i < 0 || j < 0 || i >= tiles.length || j >= tiles.length) return;
+      if (tiles[i].hinted || tiles[j].hinted) return;
+      const tmp = tiles[i];
+      tiles[i] = tiles[j];
+      tiles[j] = tmp;
+      flipReorderDom();
+      updateTileClasses();
+      fx().pop(2);
+      checkSolved();
+    }
+
+    function handleTileTap(tileId) {
+      if (locked || solvedRound) return;
+      const idx = tiles.findIndex((t) => t.id === tileId);
+      if (idx === -1 || tiles[idx].hinted) return;
+
+      if (selectedId === null) {
+        selectedId = tileId;
+        fx().pop(1);
+        updateTileClasses();
+      } else if (selectedId === tileId) {
+        selectedId = null;
+        fx().click();
+        updateTileClasses();
+      } else {
+        const prevIdx = tiles.findIndex((t) => t.id === selectedId);
+        selectedId = null;
+        if (prevIdx !== -1 && !tiles[prevIdx].hinted) {
+          swapTileIndices(prevIdx, idx);
+        } else {
+          updateTileClasses();
+        }
+      }
+    }
+
+    function buildTilesDom() {
+      tilesEl.innerHTML = "";
+      btnById = new Map();
+      tiles.forEach((t) => {
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.dataset.tileId = String(t.id);
+        btn.textContent = t.ch;
+        btnById.set(t.id, btn);
+        tilesEl.appendChild(btn);
+      });
+      updateTileClasses();
+    }
 
     function loadRound() {
       if (rIdx >= rounds.length) {
@@ -2376,108 +2507,193 @@
         return;
       }
       locked = false;
+      solvedRound = false;
+      selectedId = null;
+      drag = null;
       const round = rounds[rIdx];
       answer = round.answerLetters;
       let letters = shuffle(answer.split(""));
       if (new Set(letters).size > 1 && letters.join("") === answer) {
         letters = [...letters.slice(1), letters[0]];
       }
-      bank = letters.map((ch, i) => ({ id: i, ch, used: false }));
-      placed = [];
+      tiles = letters.map((ch, i) => ({ id: i, ch, hinted: false }));
 
       document.getElementById("scRound").textContent = `${rIdx + 1} / ${rounds.length}`;
       document.getElementById("scScore").textContent = String(score);
       document.getElementById("scStreak").textContent = `${streak}×`;
       document.getElementById("scMeta").innerHTML = renderDirPill(round.fromLang, round.toLang);
       document.getElementById("scClue").textContent = round.promptText;
-      renderTiles();
+      buildTilesDom();
     }
 
-    function renderTiles() {
-      slotsEl.innerHTML = Array.from({ length: answer.length }, (_, i) => {
-        const tile = placed[i];
-        return tile
-          ? `<button type="button" data-slot="${i}" class="sc-placed-tile w-11 h-12 sm:w-12 sm:h-12 rounded-2xl border-2 border-teal-500 border-b-4 bg-teal-50 text-teal-900 font-black text-lg flex items-center justify-center transition-transform hover:scale-95">${tile.ch}</button>`
-          : `<div class="w-11 h-12 sm:w-12 sm:h-12 rounded-2xl border-2 border-dashed border-slate-300 bg-slate-50/70 sc-empty-slot"></div>`;
-      }).join("");
+    tilesEl.addEventListener("pointerdown", (e) => {
+      if (locked || solvedRound || (e.button !== undefined && e.button !== 0)) return;
+      const btn = e.target.closest("button[data-tile-id]");
+      if (!btn) return;
+      const tileId = Number(btn.dataset.tileId);
+      const tile = tiles.find((t) => t.id === tileId);
+      if (!tile || tile.hinted) return;
 
-      bankEl.innerHTML = bank.map((t) => `
-        <button type="button" data-bank-id="${t.id}" ${t.used ? "disabled" : ""} class="duo-btn w-11 h-12 sm:w-12 sm:h-12 rounded-2xl border-2 font-black text-lg flex items-center justify-center transition-colors ${
-          t.used
-            ? "sc-used-tile border-slate-200 bg-slate-100 opacity-30"
-            : "surface-card border-slate-300 border-b-4 bg-white hover:border-teal-400"
-        }">${t.ch}</button>
-      `).join("");
-    }
+      const rect = btn.getBoundingClientRect();
+      const slotCenterX = rect.left + rect.width / 2;
+      const slotCenterY = rect.top + rect.height / 2;
+      drag = {
+        tileId,
+        btn,
+        pointerId: e.pointerId,
+        startX: e.clientX,
+        startY: e.clientY,
+        grabOffsetX: e.clientX - slotCenterX,
+        grabOffsetY: e.clientY - slotCenterY,
+        slotCenterX,
+        slotCenterY,
+        didDrag: false,
+      };
+      try { btn.setPointerCapture(e.pointerId); } catch (_) {}
+    });
 
-    function checkSolved() {
-      if (placed.length < answer.length) return;
-      const attempt = placed.map((t) => t.ch).join("");
-      if (attempt === answer) {
-        locked = true;
-        streak++;
-        solved++;
-        const pts = 15 + streak * 3;
-        score += pts;
-        fx().correct(streak);
-        fx().burst(slotsEl, "#14b8a6", 20);
-        fx().floatingText(slotsEl, `+${pts} · ${rounds[rIdx].answerDisplay}`, "#14b8a6");
-        addTimeout(() => { rIdx++; loadRound(); }, 550);
+    tilesEl.addEventListener("pointermove", (e) => {
+      if (!drag || e.pointerId !== drag.pointerId || locked || solvedRound) return;
+      const dist = Math.hypot(e.clientX - drag.startX, e.clientY - drag.startY);
+      if (!drag.didDrag) {
+        if (dist <= 7) return;
+        drag.didDrag = true;
+        selectedId = null;
+        drag.btn.style.transition = "none";
+        updateTileClasses();
+      }
+
+      const tx = (e.clientX - drag.grabOffsetX) - drag.slotCenterX;
+      const ty = (e.clientY - drag.grabOffsetY) - drag.slotCenterY;
+      drag.btn.style.transform = `translate3d(${tx.toFixed(1)}px, ${ty.toFixed(1)}px, 0) scale(1.08)`;
+
+      // Check if dragged pointer entered another unlocked tile's slot
+      const curIdx = tiles.findIndex((t) => t.id === drag.tileId);
+      let targetIdx = -1;
+      let bestDist = Infinity;
+      for (let i = 0; i < tiles.length; i++) {
+        if (i === curIdx || tiles[i].hinted) continue;
+        const otherBtn = btnById.get(tiles[i].id);
+        if (!otherBtn) continue;
+        const r = otherBtn.getBoundingClientRect();
+        const cx = r.left + r.width / 2;
+        const cy = r.top + r.height / 2;
+        const d = Math.hypot(e.clientX - cx, e.clientY - cy);
+        const threshold = Math.max(r.width, r.height) * 0.62;
+        if (d < threshold && d < bestDist) {
+          bestDist = d;
+          targetIdx = i;
+        }
+      }
+
+      if (targetIdx !== -1 && curIdx !== -1) {
+        // Slide dragged tile among unlocked slots while keeping hinted tiles pinned in place
+        const unlockedIndices = [];
+        for (let k = 0; k < tiles.length; k++) {
+          if (!tiles[k].hinted) unlockedIndices.push(k);
+        }
+        const uFrom = unlockedIndices.indexOf(curIdx);
+        const uTo = unlockedIndices.indexOf(targetIdx);
+        if (uFrom !== -1 && uTo !== -1 && uFrom !== uTo) {
+          const unlockedTiles = unlockedIndices.map((k) => tiles[k]);
+          const [moved] = unlockedTiles.splice(uFrom, 1);
+          unlockedTiles.splice(uTo, 0, moved);
+          unlockedIndices.forEach((k, i) => { tiles[k] = unlockedTiles[i]; });
+
+          flipReorderDom(drag.tileId);
+
+          // Re-measure dragged button's new layout slot so it stays locked under the pointer
+          drag.btn.style.transform = "";
+          const newR = drag.btn.getBoundingClientRect();
+          drag.slotCenterX = newR.left + newR.width / 2;
+          drag.slotCenterY = newR.top + newR.height / 2;
+          const ntx = (e.clientX - drag.grabOffsetX) - drag.slotCenterX;
+          const nty = (e.clientY - drag.grabOffsetY) - drag.slotCenterY;
+          drag.btn.style.transform = `translate3d(${ntx.toFixed(1)}px, ${nty.toFixed(1)}px, 0) scale(1.08)`;
+          fx().click();
+        }
+      }
+    });
+
+    function finishPointer(e) {
+      if (!drag || e.pointerId !== drag.pointerId) return;
+      const finished = drag;
+      drag = null;
+      try { finished.btn.releasePointerCapture(e.pointerId); } catch (_) {}
+
+      if (finished.didDrag) {
+        finished.btn.style.transition = "transform 160ms cubic-bezier(0.22, 1, 0.36, 1)";
+        finished.btn.style.transform = "translate3d(0, 0, 0)";
+        const clearDone = () => {
+          finished.btn.style.transition = "";
+          finished.btn.style.transform = "";
+          finished.btn.removeEventListener("transitionend", clearDone);
+        };
+        finished.btn.addEventListener("transitionend", clearDone);
+        updateTileClasses();
+        fx().pop(2);
+        checkSolved();
       } else {
-        streak = 0;
-        fx().wrong();
-        fx().shake(slotsEl);
-        document.getElementById("scStreak").textContent = "0×";
+        handleTileTap(finished.tileId);
       }
     }
 
-    function pickBankTile(tileId) {
-      if (locked) return;
-      const t = bank.find((x) => x.id === tileId && !x.used);
-      if (!t || placed.length >= answer.length) return;
-      t.used = true;
-      placed.push(t);
-      fx().pop(placed.length);
-      renderTiles();
-      checkSolved();
-    }
-
-    bankEl.addEventListener("click", (e) => {
-      const btn = e.target.closest("button[data-bank-id]");
-      if (btn) pickBankTile(Number(btn.dataset.bankId));
-    });
-
-    slotsEl.addEventListener("click", (e) => {
-      if (locked) return;
-      const btn = e.target.closest("button[data-slot]");
-      if (!btn) return;
-      const idx = Number(btn.dataset.slot);
-      const removed = placed.splice(idx, 1)[0];
-      if (removed) removed.used = false;
-      fx().click();
-      renderTiles();
-    });
-
-    document.getElementById("scClearBtn").addEventListener("click", () => {
-      if (locked) return;
-      placed.forEach((t) => { t.used = false; });
-      placed = [];
-      fx().click();
-      renderTiles();
-    });
+    tilesEl.addEventListener("pointerup", finishPointer);
+    tilesEl.addEventListener("pointercancel", finishPointer);
 
     document.getElementById("scHintBtn").addEventListener("click", () => {
-      if (locked || placed.length >= answer.length) return;
-      // Clear any wrong prefix first
-      let okLen = 0;
-      while (okLen < placed.length && placed[okLen].ch === answer[okLen]) okLen++;
-      while (placed.length > okLen) {
-        const rem = placed.pop();
-        rem.used = false;
+      if (locked || solvedRound) return;
+      selectedId = null;
+      // Find first position not yet matching answer (or not hinted yet)
+      let targetPos = -1;
+      for (let i = 0; i < answer.length; i++) {
+        if (!tiles[i].hinted && tiles[i].ch !== answer[i]) {
+          targetPos = i;
+          break;
+        }
       }
-      const needCh = answer[okLen];
-      const t = bank.find((x) => !x.used && x.ch === needCh);
-      if (t) pickBankTile(t.id);
+      if (targetPos === -1) {
+        for (let i = 0; i < answer.length; i++) {
+          if (!tiles[i].hinted) { targetPos = i; break; }
+        }
+      }
+      if (targetPos === -1) return;
+
+      const needCh = answer[targetPos];
+      if (tiles[targetPos].ch === needCh) {
+        tiles[targetPos].hinted = true;
+        updateTileClasses();
+        fx().pop(4);
+        checkSolved();
+        return;
+      }
+
+      // Prefer an unlocked tile whose letter matches needCh and isn't already in a correct spot
+      let srcIdx = -1;
+      for (let j = 0; j < tiles.length; j++) {
+        if (j !== targetPos && !tiles[j].hinted && tiles[j].ch === needCh && tiles[j].ch !== answer[j]) {
+          srcIdx = j;
+          break;
+        }
+      }
+      if (srcIdx === -1) {
+        for (let j = 0; j < tiles.length; j++) {
+          if (j !== targetPos && !tiles[j].hinted && tiles[j].ch === needCh) {
+            srcIdx = j;
+            break;
+          }
+        }
+      }
+      if (srcIdx === -1) return;
+
+      const tmp = tiles[targetPos];
+      tiles[targetPos] = tiles[srcIdx];
+      tiles[srcIdx] = tmp;
+      tiles[targetPos].hinted = true;
+      flipReorderDom();
+      updateTileClasses();
+      fx().pop(4);
+      checkSolved();
     });
 
     document.getElementById("scSkipBtn").addEventListener("click", () => {
@@ -2490,17 +2706,25 @@
     });
 
     keydownHandler = (e) => {
-      if (locked || e.ctrlKey || e.metaKey || e.altKey) return;
-      if (/^[a-zA-Z]$/.test(e.key)) {
-        const ch = e.key.toUpperCase();
-        const t = bank.find((x) => !x.used && x.ch === ch);
-        if (t) { e.preventDefault(); pickBankTile(t.id); }
-      } else if (e.key === "Backspace" && placed.length > 0) {
-        e.preventDefault();
-        const rem = placed.pop();
-        rem.used = false;
-        fx().click();
-        renderTiles();
+      if (locked || solvedRound || e.ctrlKey || e.metaKey || e.altKey) return;
+      if (e.key === "Escape" && selectedId !== null) {
+        selectedId = null;
+        updateTileClasses();
+      } else if (e.key === "ArrowLeft" || e.key === "ArrowRight") {
+        if (selectedId === null) {
+          const first = tiles.find((t) => !t.hinted);
+          if (first) { selectedId = first.id; updateTileClasses(); }
+          return;
+        }
+        const curIdx = tiles.findIndex((t) => t.id === selectedId);
+        if (curIdx === -1) return;
+        const step = e.key === "ArrowLeft" ? -1 : 1;
+        let nextIdx = curIdx + step;
+        while (nextIdx >= 0 && nextIdx < tiles.length && tiles[nextIdx].hinted) nextIdx += step;
+        if (nextIdx >= 0 && nextIdx < tiles.length) {
+          e.preventDefault();
+          swapTileIndices(curIdx, nextIdx);
+        }
       }
     };
     window.addEventListener("keydown", keydownHandler);
@@ -2666,7 +2890,6 @@
             ✕ False
           </button>
         </div>
-        <div class="text-[11px] word-sub">Shortcuts: T / ← for True · F / → for False</div>
       </div>
     `;
 
@@ -2849,13 +3072,14 @@
         </div>
 
         <!-- Answer Drop Zone -->
-        <div id="sntAnswer" class="min-h-[68px] p-3 rounded-2xl border-2 border-dashed border-cyan-300 bg-cyan-50/40 flex flex-wrap gap-2 items-center snt-drop-zone"></div>
+        <div id="sntAnswer" class="min-h-[68px] p-3 rounded-2xl border-2 border-dashed border-cyan-300 bg-cyan-50/40 flex flex-wrap gap-2 items-center transition-colors snt-drop-zone"></div>
+
+        <div id="sntStatus" class="hidden text-xs font-extrabold"></div>
 
         <!-- Word Chips Bank -->
         <div id="sntBank" class="flex flex-wrap gap-2"></div>
 
         <div class="flex flex-wrap items-center gap-2 pt-1">
-          <button type="button" id="sntCheckBtn" class="duo-btn px-5 py-3 rounded-2xl bg-[#58cc02] hover:bg-[#4ec000] text-white font-extrabold text-xs uppercase border-b-4 border-[#46a302]">Check Sentence</button>
           <button type="button" id="sntHintBtn" class="game-hint-btn px-4 py-3 rounded-2xl bg-amber-100 hover:bg-amber-200 text-amber-800 font-extrabold text-xs">Next Word Hint</button>
           <button type="button" id="sntClearBtn" class="game-outline-btn px-4 py-3 rounded-2xl border-2 border-slate-200 font-bold text-xs">Clear</button>
         </div>
@@ -2882,6 +3106,15 @@
     const ansEl = document.getElementById("sntAnswer");
     const bankEl = document.getElementById("sntBank");
     const cardEl = document.getElementById("sntCard");
+    const statusEl = document.getElementById("sntStatus");
+
+    function clearStatus() {
+      ansEl.classList.remove("snt-drop-correct", "snt-drop-wrong");
+      if (statusEl) {
+        statusEl.className = "hidden text-xs font-extrabold";
+        statusEl.textContent = "";
+      }
+    }
 
     function loadRound() {
       if (rIdx >= rounds.length) {
@@ -2900,6 +3133,7 @@
       const r = rounds[rIdx];
       bank = r.shuf.map((tok, i) => ({ id: i, tok, used: false }));
       placed = [];
+      clearStatus();
       document.getElementById("sntRound").textContent = `${rIdx + 1} / ${rounds.length}`;
       document.getElementById("sntScore").textContent = String(score);
       document.getElementById("sntMeta").innerHTML = renderDirPill(r.fromLang, r.toLang);
@@ -2919,6 +3153,43 @@
       `).join("");
     }
 
+    function evaluateSentenceIfComplete() {
+      if (locked) return;
+      const r = rounds[rIdx];
+      if (!r || placed.length < r.tokens.length) {
+        clearStatus();
+        return;
+      }
+      const expected = r.tokens.join(" ");
+      const built = placed.map((t) => t.tok).join(" ");
+      if (built === expected) {
+        locked = true;
+        solved++;
+        score += 25;
+        document.getElementById("sntScore").textContent = String(score);
+        ansEl.classList.remove("snt-drop-wrong");
+        ansEl.classList.add("snt-drop-correct");
+        if (statusEl) {
+          statusEl.className = "text-xs font-extrabold text-emerald-600";
+          statusEl.textContent = "✓ Correct!";
+        }
+        fx().correct(2);
+        fx().burst(ansEl, "#22c55e", 22);
+        fx().floatingText(ansEl, "+25 · Maayo!", "#22c55e");
+        addTimeout(() => { rIdx++; loadRound(); }, 3000);
+      } else {
+        ansEl.classList.remove("snt-drop-correct");
+        ansEl.classList.add("snt-drop-wrong");
+        if (statusEl) {
+          statusEl.className = "text-xs font-extrabold text-rose-500";
+          statusEl.textContent = "Check word order — tap a word above to remove it";
+        }
+        fx().wrong();
+        fx().shake(ansEl);
+        fx().floatingText(cardEl, "Check word order!", "#f43f5e");
+      }
+    }
+
     bankEl.addEventListener("click", (e) => {
       if (locked) return;
       const btn = e.target.closest("button[data-bank-id]");
@@ -2929,6 +3200,7 @@
       placed.push(t);
       fx().pop(placed.length % 8);
       renderChips();
+      evaluateSentenceIfComplete();
     });
 
     ansEl.addEventListener("click", (e) => {
@@ -2937,6 +3209,7 @@
       if (!btn) return;
       const rem = placed.splice(Number(btn.dataset.placedIdx), 1)[0];
       if (rem) rem.used = false;
+      clearStatus();
       fx().click();
       renderChips();
     });
@@ -2945,6 +3218,7 @@
       if (locked) return;
       placed.forEach((t) => { t.used = false; });
       placed = [];
+      clearStatus();
       fx().click();
       renderChips();
     });
@@ -2955,6 +3229,7 @@
       let ok = 0;
       while (ok < placed.length && placed[ok].tok === expected[ok]) ok++;
       while (placed.length > ok) { placed.pop().used = false; }
+      clearStatus();
       if (ok < expected.length) {
         const nextTok = expected[ok];
         const t = bank.find((x) => !x.used && x.tok === nextTok);
@@ -2963,26 +3238,8 @@
           placed.push(t);
           fx().pop(3);
           renderChips();
+          evaluateSentenceIfComplete();
         }
-      }
-    });
-
-    document.getElementById("sntCheckBtn").addEventListener("click", () => {
-      if (locked) return;
-      const expected = rounds[rIdx].tokens.join(" ");
-      const built = placed.map((t) => t.tok).join(" ");
-      if (built === expected) {
-        locked = true;
-        solved++;
-        score += 25;
-        fx().correct(2);
-        fx().burst(ansEl, "#06b6d4", 22);
-        fx().floatingText(ansEl, "+25 · Maayo!", "#06b6d4");
-        addTimeout(() => { rIdx++; loadRound(); }, 650);
-      } else {
-        fx().wrong();
-        fx().shake(ansEl);
-        fx().floatingText(cardEl, "Check word order!", "#f43f5e");
       }
     });
 
