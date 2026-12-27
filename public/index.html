@@ -4074,11 +4074,17 @@
     }
 
     function renderSentencesHtml(parsed, opts = {}) {
-      const { limit = Infinity, hideEmpty = false } = opts;
+      const { limit = Infinity, hideEmpty = false, random = false } = opts;
       if (!parsed.sentences || !parsed.sentences.length) {
         return hideEmpty ? "" : `<div class="sentence-card text-xs word-sub italic">No example sentences available for this entry.</div>`;
       }
-      const list = Number.isFinite(limit) ? parsed.sentences.slice(0, limit) : parsed.sentences;
+      let list;
+      if (random && limit === 1 && parsed.sentences.length > 1) {
+        const pickIdx = Math.floor(Math.random() * parsed.sentences.length);
+        list = [parsed.sentences[pickIdx]];
+      } else {
+        list = Number.isFinite(limit) ? parsed.sentences.slice(0, limit) : parsed.sentences;
+      }
       return list.map(s => {
         const transRows = [];
         if (s.en) {
@@ -5336,7 +5342,18 @@
       }
       document.getElementById("fcEn").innerHTML = renderEnglishSensesHtml(parsed);
       document.getElementById("fcTl").innerHTML = renderTagalogMeaningHtml(parsed);
-      document.getElementById("fcSentences").innerHTML = renderSentencesHtml(parsed, { limit: 1, hideEmpty: true });
+      const fcSentencesEl = document.getElementById("fcSentences");
+      const questionHasSentence = cur.mode === "fill_blank" || cur.mode === "sentence_context";
+      if (fcSentencesEl) {
+        if (questionHasSentence) {
+          fcSentencesEl.innerHTML = "";
+          fcSentencesEl.classList.add("hidden");
+        } else {
+          const sentHtml = renderSentencesHtml(parsed, { limit: 1, hideEmpty: true, random: true });
+          fcSentencesEl.innerHTML = sentHtml;
+          fcSentencesEl.classList.toggle("hidden", !sentHtml);
+        }
+      }
 
       const showSrsButtons = session.type === "srs";
       document.getElementById("srsRatingWrap").classList.toggle("hidden", !showSrsButtons);
