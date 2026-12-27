@@ -932,17 +932,9 @@
       --gt-c1: #10b981; --gt-c2: #be123c; --gt-c3: #e11d48;
       --gt-orb1: rgba(134, 239, 172, 0.42); --gt-orb2: rgba(253, 164, 175, 0.38);
     }
-    #gameThemeBackdrop[data-game-theme="hangman"] {
-      --gt-c1: #6366f1; --gt-c2: #4338ca; --gt-c3: #312e81;
-      --gt-orb1: rgba(199, 210, 254, 0.38); --gt-orb2: rgba(253, 224, 71, 0.34);
-    }
     #gameThemeBackdrop[data-game-theme="sentence_builder"] {
       --gt-c1: #06b6d4; --gt-c2: #0284c7; --gt-c3: #0369a1;
       --gt-orb1: rgba(165, 243, 252, 0.44); --gt-orb2: rgba(254, 240, 138, 0.28);
-    }
-    #gameThemeBackdrop[data-game-theme="type_rush"] {
-      --gt-c1: #84cc16; --gt-c2: #16a34a; --gt-c3: #15803d;
-      --gt-orb1: rgba(217, 249, 157, 0.46); --gt-orb2: rgba(254, 240, 138, 0.32);
     }
 
     /* Dark-mode deep jewel-toned game theme palettes */
@@ -974,17 +966,9 @@
       --gt-c1: #065f46; --gt-c2: #881337; --gt-c3: #9f1239;
       --gt-orb1: rgba(74, 222, 128, 0.30); --gt-orb2: rgba(251, 113, 133, 0.32);
     }
-    body.dark-mode #gameThemeBackdrop[data-game-theme="hangman"] {
-      --gt-c1: #312e81; --gt-c2: #4338ca; --gt-c3: #1e1b4b;
-      --gt-orb1: rgba(129, 140, 248, 0.34); --gt-orb2: rgba(250, 204, 21, 0.26);
-    }
     body.dark-mode #gameThemeBackdrop[data-game-theme="sentence_builder"] {
       --gt-c1: #155e75; --gt-c2: #0369a1; --gt-c3: #0c3554;
       --gt-orb1: rgba(34, 211, 238, 0.32); --gt-orb2: rgba(250, 204, 21, 0.22);
-    }
-    body.dark-mode #gameThemeBackdrop[data-game-theme="type_rush"] {
-      --gt-c1: #3f6212; --gt-c2: #166534; --gt-c3: #144324;
-      --gt-orb1: rgba(163, 230, 53, 0.32); --gt-orb2: rgba(250, 204, 21, 0.24);
     }
 
     /* Elevated crisp cards & high-contrast session chrome while a themed game backdrop is active */
@@ -1060,10 +1044,6 @@
       background-color: #142228;
       border-color: #364f5b;
       color: #64748b;
-    }
-    body.dark-mode .hm-blank {
-      border-color: #475569;
-      color: #f8fafc;
     }
     /* =========================================================================
      * ARCHIPELAGO ANIMATED ISLAND MAP, SHIPS, WAVES & PATHWAY STYLES
@@ -1778,11 +1758,11 @@
       </div>
     </section>
 
-    <!-- VIEW 4B: GAMES ARCADE (10 VOCABULARY RECALL MINI-GAMES) -->
+    <!-- VIEW 4B: GAMES ARCADE (8 VOCABULARY RECALL MINI-GAMES) -->
     <section id="view-games" class="hidden space-y-4 sm:space-y-5 fade-in min-w-0">
       <div id="gamesHubWrap" class="min-w-0">
-        <!-- 10 Mini-Games Arcade Tile Grid -->
-        <div id="gamesCatalogGrid" class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3 sm:gap-4"></div>
+        <!-- 8 Mini-Games Arcade Tile Grid -->
+        <div id="gamesCatalogGrid" class="grid grid-cols-2 sm:grid-cols-4 gap-3 sm:gap-4"></div>
       </div>
 
       <!-- Active Game Stage Container -->
@@ -2253,11 +2233,11 @@
   <!-- TOAST NOTIFICATION -->
   <div id="toast" class="hidden fixed bottom-20 right-4 left-4 sm:left-auto z-50 bg-slate-900 text-white text-xs font-bold px-4 py-3 rounded-2xl shadow-xl fade-in text-center sm:text-left"></div>
 
-  <!-- APP-WIDE SOUND/VISUAL FX ENGINE, ARCHIPELAGO MAP & 10-GAME RECALL ARCADE -->
-  <script src="/fx-engine.js?v=24"></script>
+  <!-- APP-WIDE SOUND/VISUAL FX ENGINE, ARCHIPELAGO MAP & 8-GAME RECALL ARCADE -->
+  <script src="/fx-engine.js?v=25"></script>
   <script src="/archipelago-data.js?v=30"></script>
   <script src="/archipelago-map.js?v=36"></script>
-  <script src="/games-engine.js?v=18"></script>
+  <script src="/games-engine.js?v=19"></script>
   <script>
     // =========================================================================
     // EMBEDDED GZIPPED BASE64 DATABASE (5,000 REAL CEBUANO WORDS, 500 LESSONS)
@@ -4259,7 +4239,7 @@
         ? window.SugboGames.getEligibleCheckpointGames(words)
         : [
             "falling_words", "crossword", "word_search", "memory_flip", "scramble",
-            "speed_blitz", "true_false", "hangman", "sentence_builder", "type_rush"
+            "speed_blitz", "true_false", "sentence_builder"
           ];
       session = {
         type: "lesson",
@@ -4984,7 +4964,7 @@
     function pickNextCheckpointGameId(tracker) {
       const pool = tracker.eligibleGames && tracker.eligibleGames.length
         ? tracker.eligibleGames
-        : ["falling_words", "crossword", "word_search", "memory_flip", "scramble", "speed_blitz", "true_false", "hangman", "type_rush"];
+        : ["falling_words", "crossword", "word_search", "memory_flip", "scramble", "speed_blitz", "true_false"];
       let available = pool.filter(id => !tracker.usedGames.has(id));
       if (available.length === 0) {
         tracker.usedGames.clear();

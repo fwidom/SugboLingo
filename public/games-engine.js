@@ -1,5 +1,5 @@
 /* ============================================================================
- * SugboLingo Recall Arcade — 10 Vocabulary Recall Mini-Games (window.SugboGames)
+ * SugboLingo Recall Arcade — 8 Vocabulary Recall Mini-Games (window.SugboGames)
  * Uses random words already studied by the user (SRS + Completed Lessons),
  * with clear status & optional starter preview if < 8 words studied yet.
  * High scores stored in localStorage ("sugbolingo_games_v1"); earned XP syncs
@@ -66,28 +66,12 @@
       desc: "Decide in seconds whether a Cebuano word matches the shown meaning before the bar drains.",
     },
     {
-      id: "hangman",
-      title: "Parol Word Rescue",
-      tag: "Letter Recall",
-      accent: "indigo",
-      icon: "sparkles",
-      desc: "Guess the Cebuano word letter-by-letter from its definition before the 6 lantern stars dim.",
-    },
-    {
       id: "sentence_builder",
       title: "Sentence Builder",
       tag: "Context",
       accent: "cyan",
       icon: "align-left",
       desc: "Arrange scrambled Cebuano words into real sample sentences using the translation clue.",
-    },
-    {
-      id: "type_rush",
-      title: "Type Rush 60s",
-      tag: "Active Recall",
-      accent: "lime",
-      icon: "keyboard",
-      desc: "Type as many Cebuano words as you can in 60 seconds with diacritic & typo-grace checking.",
     },
   ];
 
@@ -590,41 +574,8 @@
           </svg>
         `;
 
-      case "hangman":
-        return `
-          <svg viewBox="0 0 80 80" class="w-full h-full block" aria-hidden="true">
-            <defs>
-              <linearGradient id="gl_hm_bg" x1="0" y1="0" x2="1" y2="1">
-                <stop offset="0%" stop-color="#6366f1"/>
-                <stop offset="55%" stop-color="#4338ca"/>
-                <stop offset="100%" stop-color="#1e1b4b"/>
-              </linearGradient>
-              <radialGradient id="gl_hm_glow" cx="50%" cy="44%" r="44%">
-                <stop offset="0%" stop-color="#fef08a" stop-opacity="0.72"/>
-                <stop offset="100%" stop-color="#fef08a" stop-opacity="0"/>
-              </radialGradient>
-            </defs>
-            <rect width="80" height="80" rx="22" fill="url(#gl_hm_bg)"/>
-            ${gloss}
-            <circle cx="40" cy="36" r="30" fill="url(#gl_hm_glow)"/>
-            <!-- Filipino Parol lantern ring & flowing tassels -->
-            <circle cx="40" cy="36" r="22" fill="none" stroke="#fde047" stroke-width="2.4" opacity="0.9"/>
-            <path d="M31,55 L26,71 L33,67 Z" fill="#f43f5e"/>
-            <path d="M49,55 L54,71 L47,67 Z" fill="#38bdf8"/>
-            <path d="M40,56 L40,72" stroke="#fde047" stroke-width="3" stroke-linecap="round"/>
-            <!-- Radiant 5-point Parol star -->
-            <polygon points="40,12 46.2,27.2 62.5,28.5 50,39.2 53.8,55 40,46.2 26.2,55 30,39.2 17.5,28.5 33.8,27.2"
-                     fill="#facc15" stroke="#ffffff" stroke-width="1.8" stroke-linejoin="round"/>
-            <polygon points="40,22 43.2,30.5 52,31.2 45.2,36.8 47.4,45.5 40,40.6 32.6,45.5 34.8,36.8 28,31.2 36.8,30.5"
-                     fill="#fef9c3"/>
-            <!-- Twinkling sky dots -->
-            <circle cx="15" cy="18" r="2" fill="#e0e7ff"/>
-            <circle cx="65" cy="17" r="1.8" fill="#fef08a"/>
-            ${rim}
-          </svg>
-        `;
-
       case "sentence_builder":
+      default:
         return `
           <svg viewBox="0 0 80 80" class="w-full h-full block" aria-hidden="true">
             <defs>
@@ -652,43 +603,6 @@
             <!-- Speech tail / flow bar -->
             <rect x="19" y="59" width="42" height="7" rx="3.5" fill="rgba(255,255,255,0.34)"/>
             <rect x="19" y="59" width="28" height="7" rx="3.5" fill="#fde047"/>
-            ${rim}
-          </svg>
-        `;
-
-      case "type_rush":
-      default:
-        return `
-          <svg viewBox="0 0 80 80" class="w-full h-full block" aria-hidden="true">
-            <defs>
-              <linearGradient id="gl_tr_bg" x1="0" y1="0" x2="1" y2="1">
-                <stop offset="0%" stop-color="#a3e635"/>
-                <stop offset="52%" stop-color="#65a30d"/>
-                <stop offset="100%" stop-color="#365314"/>
-              </linearGradient>
-            </defs>
-            <rect width="80" height="80" rx="22" fill="url(#gl_tr_bg)"/>
-            ${gloss}
-            <!-- Kinetic speed lines -->
-            <line x1="12" y1="18" x2="36" y2="18" stroke="#ecfccb" stroke-width="3" stroke-linecap="round" opacity="0.8"/>
-            <line x1="22" y1="25" x2="54" y2="25" stroke="#fef08a" stroke-width="2.6" stroke-linecap="round" opacity="0.85"/>
-            <!-- 3D mechanical keycaps -->
-            <g font-family="Plus Jakarta Sans,sans-serif" font-weight="900" text-anchor="middle">
-              <!-- Key S -->
-              <rect x="11" y="32" width="21" height="21" rx="6" fill="#3f6212"/>
-              <rect x="11" y="29" width="21" height="20" rx="6" fill="#ffffff" stroke="#365314" stroke-width="1.3"/>
-              <text x="21.5" y="43.2" fill="#365314" font-size="12.5">S</text>
-              <!-- Key G -->
-              <rect x="35" y="32" width="21" height="21" rx="6" fill="#3f6212"/>
-              <rect x="35" y="29" width="21" height="20" rx="6" fill="#fef08a" stroke="#a16207" stroke-width="1.3"/>
-              <text x="45.5" y="43.2" fill="#713f12" font-size="12.5">G</text>
-              <!-- Space / Enter bar -->
-              <rect x="18" y="56" width="49" height="12" rx="5" fill="#1a2e05"/>
-              <rect x="18" y="53.5" width="49" height="11.5" rx="5" fill="#ecfccb" stroke="#365314" stroke-width="1.3"/>
-              <path d="M46,59.5 H36 M39,56.8 L36,59.5 L39,62.2" fill="none" stroke="#365314" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
-            </g>
-            <!-- Turbo spark -->
-            <polygon points="65,14 60,25 65,25 62,34 71,22 66,22" fill="#fde047" stroke="#365314" stroke-width="1" stroke-linejoin="round"/>
             ${rim}
           </svg>
         `;
@@ -883,9 +797,7 @@
       teal: { color: "#0d9488", glow: "rgba(13, 148, 136, 0.36)", text: "text-teal-600" },
       orange: { color: "#ea580c", glow: "rgba(234, 88, 12, 0.38)", text: "text-orange-600" },
       rose: { color: "#e11d48", glow: "rgba(225, 29, 72, 0.36)", text: "text-rose-600" },
-      indigo: { color: "#4f46e5", glow: "rgba(79, 70, 229, 0.38)", text: "text-indigo-500" },
       cyan: { color: "#0891b2", glow: "rgba(8, 145, 178, 0.36)", text: "text-cyan-600" },
-      lime: { color: "#65a30d", glow: "rgba(101, 163, 13, 0.36)", text: "text-lime-600" },
     };
 
     const gridEl = document.getElementById("gamesCatalogGrid");
@@ -1067,7 +979,7 @@
                 Play Again
               </button>
               <button type="button" id="gameReturnHubBtn" class="surface-card w-full sm:w-auto px-5 py-3 rounded-2xl border-2 border-slate-200 font-extrabold text-sm hover:border-emerald-400">
-                All 10 Games
+                All Games
               </button>
             `
         }
@@ -2686,162 +2598,7 @@
   }
 
   // =========================================================================
-  // GAME 8: PAROL WORD RESCUE (Cultural Hangman Letter-by-Letter Recall)
-  // =========================================================================
-  function startHangman(poolInfo) {
-    const meta = GAME_CATALOG.find((g) => g.id === "hangman");
-    const isCheckpoint = Boolean(poolInfo.isCheckpoint);
-    const roundLimit = isCheckpoint ? 3 : 8;
-    const candidates = shuffle(poolInfo.playableWords.filter((w) => normLetters(w.word).length >= 3));
-    const rounds = (candidates.length >= roundLimit ? candidates : shuffle(poolInfo.playableWords)).slice(0, roundLimit);
-
-    const statsHtml = `
-      <div class="text-center"><div class="text-[10px] font-extrabold uppercase word-sub">Word</div><div id="hmRound" class="font-mono-num text-lg font-black text-indigo-600">1 / ${rounds.length}</div></div>
-      <div class="text-center"><div class="text-[10px] font-extrabold uppercase word-sub">Score</div><div id="hmScore" class="font-mono-num text-lg font-black text-emerald-600">0</div></div>
-      <div class="text-center"><div class="text-[10px] font-extrabold uppercase word-sub">Stars</div><div id="hmStars" class="font-mono-num text-lg font-black text-amber-500">6 / 6</div></div>
-    `;
-
-    const bodyHtml = `
-      <div id="hmCard" class="surface-card bg-white rounded-3xl border-2 border-slate-200 p-5 sm:p-6 space-y-5 text-center">
-        <!-- Custom SVG Parol Lantern Star Meter -->
-        <div class="flex flex-col items-center gap-2">
-          <div id="hmLantern" class="flex items-center justify-center gap-2"></div>
-          <div id="hmClueMeta" class="text-xs font-extrabold uppercase tracking-wider text-indigo-600">Definition Clue</div>
-          <div id="hmClue" class="word-headword text-xl sm:text-2xl font-black"></div>
-          <div id="hmAltClue" class="text-xs word-sub"></div>
-        </div>
-
-        <!-- Masked Cebuano Word Slots -->
-        <div id="hmWordSlots" class="flex flex-wrap justify-center gap-2 py-1"></div>
-
-        <!-- A-Z Keyboard -->
-        <div id="hmKeyboard" class="flex flex-wrap justify-center gap-1.5 max-w-lg mx-auto"></div>
-      </div>
-    `;
-
-    mountGameShell(meta, statsHtml, bodyHtml, poolInfo);
-
-    let rIdx = 0, score = 0, rescued = 0, misses = 0, locked = false;
-    let answer = "", guessed = new Set();
-
-    const lanternEl = document.getElementById("hmLantern");
-    const slotsEl = document.getElementById("hmWordSlots");
-    const kbEl = document.getElementById("hmKeyboard");
-    const cardEl = document.getElementById("hmCard");
-
-    function renderLantern() {
-      const lit = Math.max(0, 6 - misses);
-      let svg = "";
-      for (let i = 0; i < 6; i++) {
-        const on = i < lit;
-        svg += `<svg viewBox="0 0 24 24" class="w-7 h-7 transition-all duration-200 ${on ? "text-amber-400 scale-100" : "text-slate-300 scale-90 opacity-45"}"><path fill="currentColor" stroke="${on ? "#d97706" : "#94a3b8"}" stroke-width="1.5" d="M12 2.5l2.7 5.6 6.2.9-4.5 4.4 1.1 6.2L12 16.7 6.5 19.6l1.1-6.2-4.5-4.4 6.2-.9z"/></svg>`;
-      }
-      lanternEl.innerHTML = svg;
-      document.getElementById("hmStars").textContent = `${lit} / 6`;
-    }
-
-    function renderWordAndKeys() {
-      slotsEl.innerHTML = answer.split("").map((ch) => {
-        const show = guessed.has(ch) || misses >= 6;
-        return `<div class="w-10 h-12 sm:w-11 sm:h-13 rounded-2xl border-2 flex items-center justify-center font-black text-xl ${
-          show
-            ? misses >= 6 && !guessed.has(ch)
-              ? "border-rose-300 bg-rose-50 text-rose-600"
-              : "border-indigo-400 bg-indigo-50 text-indigo-900"
-            : "border-slate-300 bg-slate-50 hm-blank"
-        }">${show ? ch : ""}</div>`;
-      }).join("");
-
-      kbEl.innerHTML = "ABCDEFGHIJKLMNOPQRSTUVWXYZ".split("").map((ch) => {
-        const tried = guessed.has(ch);
-        const inWord = answer.includes(ch);
-        const cls = !tried
-          ? "surface-card border-slate-300 border-b-4 bg-white hover:border-indigo-400"
-          : inWord
-          ? "border-emerald-400 bg-emerald-100 text-emerald-800 opacity-75"
-          : "border-slate-200 bg-slate-100 text-slate-400 opacity-45";
-        return `<button type="button" data-ch="${ch}" ${tried ? "disabled" : ""} class="w-9 h-10 sm:w-10 sm:h-11 rounded-xl border-2 font-extrabold text-sm transition ${cls}">${ch}</button>`;
-      }).join("");
-    }
-
-    function loadRound() {
-      if (rIdx >= rounds.length) {
-        finishGame({
-          gameId: "hangman",
-          victory: rescued >= Math.ceil(rounds.length * 0.6),
-          score,
-          metricLabel: "Rescued",
-          metricValue: `${rescued}/${rounds.length}`,
-          xpEarned: Math.max(15, rescued * 6),
-          subtitle: `You rescued ${rescued} of ${rounds.length} Cebuano lantern words!`,
-        });
-        return;
-      }
-      locked = false;
-      misses = 0;
-      guessed = new Set();
-      const entry = rounds[rIdx];
-      answer = normLetters(entry.word);
-      const m = pickMeaning(entry, rIdx);
-
-      document.getElementById("hmRound").textContent = `${rIdx + 1} / ${rounds.length}`;
-      document.getElementById("hmScore").textContent = String(score);
-      document.getElementById("hmClueMeta").textContent = `${m.lang} Meaning · ${entry.posTags[0]?.label || "Word"}`;
-      document.getElementById("hmClue").textContent = m.text;
-      document.getElementById("hmAltClue").textContent =
-        m.lang === "English" && !entry.tlIsEnglishFallback && entry.tlClean ? `Tagalog: ${compactMeaning(entry.tlClean)}` : "";
-      renderLantern();
-      renderWordAndKeys();
-    }
-
-    function guess(ch, btnEl) {
-      if (locked || guessed.has(ch)) return;
-      guessed.add(ch);
-      if (answer.includes(ch)) {
-        fx().pop(Math.min(7, guessed.size));
-        const allRevealed = answer.split("").every((c) => guessed.has(c));
-        renderWordAndKeys();
-        if (allRevealed) {
-          locked = true;
-          rescued++;
-          const pts = 20 + (6 - misses) * 3;
-          score += pts;
-          fx().correct(2);
-          fx().burst(slotsEl, "#6366f1", 22);
-          fx().floatingText(slotsEl, `+${pts} · ${rounds[rIdx].word}`, "#6366f1");
-          addTimeout(() => { rIdx++; loadRound(); }, 700);
-        }
-      } else {
-        misses++;
-        fx().wrong();
-        fx().shake(cardEl);
-        renderLantern();
-        renderWordAndKeys();
-        if (misses >= 6) {
-          locked = true;
-          fx().screenFlash("danger");
-          fx().floatingText(slotsEl, `Answer: ${rounds[rIdx].word}`, "#f43f5e");
-          addTimeout(() => { rIdx++; loadRound(); }, 1150);
-        }
-      }
-    }
-
-    kbEl.addEventListener("click", (e) => {
-      const btn = e.target.closest("button[data-ch]");
-      if (btn) guess(btn.dataset.ch, btn);
-    });
-
-    keydownHandler = (e) => {
-      if (!locked && !e.ctrlKey && !e.metaKey && !e.altKey && /^[a-zA-Z]$/.test(e.key)) {
-        guess(e.key.toUpperCase());
-      }
-    };
-    window.addEventListener("keydown", keydownHandler);
-    loadRound();
-  }
-
-  // =========================================================================
-  // GAME 9: SENTENCE BUILDER (Contextual Word-Chip Recall)
+  // GAME 8: SENTENCE BUILDER (Contextual Word-Chip Recall)
   // =========================================================================
   function startSentenceBuilder(poolInfo) {
     const meta = GAME_CATALOG.find((g) => g.id === "sentence_builder");
@@ -3027,153 +2784,6 @@
   }
 
   // =========================================================================
-  // GAME 10: TYPE RUSH 60s (Active Recall Typing Sprint)
-  // =========================================================================
-  function startTypeRush(poolInfo) {
-    const meta = GAME_CATALOG.find((g) => g.id === "type_rush");
-    const pool = poolInfo.playableWords;
-    const isCheckpoint = Boolean(poolInfo.isCheckpoint);
-    const totalSeconds = isCheckpoint ? 25 : 60;
-
-    const statsHtml = `
-      <div class="text-center"><div class="text-[10px] font-extrabold uppercase word-sub">Time</div><div id="trTime" class="font-mono-num text-lg font-black text-rose-500">${totalSeconds}s</div></div>
-      <div class="text-center"><div class="text-[10px] font-extrabold uppercase word-sub">Score</div><div id="trScore" class="font-mono-num text-lg font-black text-emerald-600">0</div></div>
-      <div class="text-center"><div class="text-[10px] font-extrabold uppercase word-sub">Streak</div><div id="trStreak" class="font-mono-num text-lg font-black text-amber-500">0×</div></div>
-    `;
-
-    const bodyHtml = `
-      <div id="trCard" class="surface-card bg-white rounded-3xl border-2 border-slate-200 p-5 sm:p-7 space-y-4">
-        <div class="h-2.5 bg-slate-200 rounded-full overflow-hidden">
-          <div id="trBar" class="h-full bg-lime-500 rounded-full transition-all duration-300" style="width:100%"></div>
-        </div>
-        <div class="space-y-1">
-          <div id="trMeta" class="text-xs font-extrabold uppercase tracking-wider text-lime-700">Type the Cebuano Word</div>
-          <div id="trPrompt" class="word-headword text-2xl sm:text-3xl font-black"></div>
-          <div id="trPattern" class="font-mono-num text-sm font-bold tracking-widest word-sub pt-1"></div>
-        </div>
-        <div class="flex flex-col sm:flex-row gap-2">
-          <input id="trInput" type="text" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="Type Cebuano word & press Enter..."
-            class="input-field flex-1 px-4 py-3.5 rounded-2xl border-2 border-slate-300 focus:border-[#58cc02] focus:outline-none text-base font-bold" />
-          <button type="button" id="trSubmitBtn" class="duo-btn px-6 py-3.5 rounded-2xl bg-[#58cc02] hover:bg-[#4ec000] text-white font-extrabold text-sm uppercase border-b-4 border-[#46a302]">
-            Submit
-          </button>
-        </div>
-        <div class="flex items-center justify-between gap-2">
-          <div id="trFeedback" class="text-xs font-extrabold min-h-[18px]"></div>
-          <div class="flex items-center gap-2">
-            <button type="button" id="trHintBtn" class="px-3 py-2 rounded-xl bg-amber-100 hover:bg-amber-200 text-amber-800 text-xs font-extrabold">Hint</button>
-            <button type="button" id="trSkipBtn" class="px-3 py-2 rounded-xl border border-slate-200 text-xs font-bold word-sub hover:border-rose-300">Skip</button>
-          </div>
-        </div>
-      </div>
-    `;
-
-    mountGameShell(meta, statsHtml, bodyHtml, poolInfo);
-
-    let timeLeft = totalSeconds, score = 0, streak = 0, bestStreak = 0, typedCount = 0, qNum = 0, hintLevel = 0, ended = false;
-    let curEntry = null;
-
-    const inputEl = document.getElementById("trInput");
-    const fbEl = document.getElementById("trFeedback");
-    const cardEl = document.getElementById("trCard");
-
-    function renderPattern() {
-      if (!curEntry) return;
-      const chars = Array.from(curEntry.word);
-      const mask = chars.map((ch, i) => (ch === " " || ch === "-" ? ch : i < hintLevel ? ch : "_")).join(" ");
-      document.getElementById("trPattern").textContent = `${mask} (${chars.length})`;
-    }
-
-    function nextWord() {
-      if (ended) return;
-      curEntry = pool[Math.floor(Math.random() * pool.length)];
-      const m = pickMeaning(curEntry, qNum++);
-      hintLevel = 0;
-      document.getElementById("trMeta").textContent = `${m.lang} → Cebuano · ${curEntry.posTags[0]?.label || "Word"}`;
-      document.getElementById("trPrompt").textContent = m.text;
-      renderPattern();
-      inputEl.value = "";
-      inputEl.focus();
-    }
-
-    function checkTyped() {
-      if (ended || !curEntry) return;
-      const val = inputEl.value.trim();
-      if (!val) return;
-      const evalRes = host && host.evaluateTypedAnswer
-        ? host.evaluateTypedAnswer(val, curEntry.word)
-        : { isCorrect: normLetters(val) === normLetters(curEntry.word), isNearMiss: false };
-
-      if (evalRes.isCorrect) {
-        streak++;
-        typedCount++;
-        if (streak > bestStreak) bestStreak = streak;
-        const pts = Math.max(8, 15 + streak * 2 - hintLevel * 3);
-        score += pts;
-        fx().correct(streak);
-        fx().burst(inputEl, "#84cc16", 18);
-        fx().floatingText(inputEl, `+${pts}`, "#65a30d");
-        fbEl.className = "text-xs font-extrabold min-h-[18px] text-emerald-600";
-        fbEl.textContent = evalRes.isNearMiss ? `Close! "${curEntry.word}"` : `✓ ${curEntry.word}`;
-        document.getElementById("trScore").textContent = String(score);
-        document.getElementById("trStreak").textContent = `${streak}×`;
-        nextWord();
-      } else {
-        streak = 0;
-        fx().wrong();
-        fx().shake(inputEl);
-        fbEl.className = "text-xs font-extrabold min-h-[18px] text-rose-600";
-        fbEl.textContent = "Not quite — try again or tap Hint!";
-        document.getElementById("trStreak").textContent = "0×";
-      }
-    }
-
-    document.getElementById("trSubmitBtn").addEventListener("click", checkTyped);
-    inputEl.addEventListener("keydown", (e) => {
-      if (e.key === "Enter") { e.preventDefault(); checkTyped(); }
-    });
-    document.getElementById("trHintBtn").addEventListener("click", () => {
-      if (!curEntry) return;
-      hintLevel = Math.min(Math.max(1, curEntry.word.length - 1), hintLevel + 1);
-      fx().pop(2);
-      renderPattern();
-      inputEl.focus();
-    });
-    document.getElementById("trSkipBtn").addEventListener("click", () => {
-      if (!curEntry) return;
-      streak = 0;
-      fx().wrong();
-      fbEl.className = "text-xs font-extrabold min-h-[18px] text-amber-600";
-      fbEl.textContent = `Skipped — Answer: ${curEntry.word}`;
-      document.getElementById("trStreak").textContent = "0×";
-      nextWord();
-    });
-
-    intervalId = setInterval(() => {
-      timeLeft--;
-      const tEl = document.getElementById("trTime");
-      const bEl = document.getElementById("trBar");
-      if (tEl) tEl.textContent = `${timeLeft}s`;
-      if (bEl) bEl.style.width = `${Math.max(0, (timeLeft / totalSeconds) * 100)}%`;
-      if (timeLeft <= 10 && timeLeft > 0) fx().tick(timeLeft <= 5);
-      if (timeLeft <= 0) {
-        ended = true;
-        finishGame({
-          gameId: "type_rush",
-          victory: isCheckpoint ? typedCount >= 4 : typedCount >= 8,
-          score,
-          metricLabel: "Words Typed",
-          metricValue: typedCount,
-          xpEarned: Math.min(80, 12 + typedCount * 3),
-          subtitle: `You typed ${typedCount} Cebuano words from memory in ${totalSeconds} seconds!`,
-        });
-      }
-    }, 1000);
-
-    nextWord();
-  }
-
-  // =========================================================================
   // GAME DISPATCHER & INIT
   // =========================================================================
   function dispatchGame(gameId, poolInfo, origin) {
@@ -3192,9 +2802,7 @@
       case "scramble": startScramble(poolInfo); break;
       case "speed_blitz": startSpeedBlitz(poolInfo); break;
       case "true_false": startTrueFalse(poolInfo); break;
-      case "hangman": startHangman(poolInfo); break;
       case "sentence_builder": startSentenceBuilder(poolInfo); break;
-      case "type_rush": startTypeRush(poolInfo); break;
       default:
         deactivateGameTheme();
         if (!checkpointContext) renderHub();

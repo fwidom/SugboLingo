@@ -499,7 +499,7 @@
 
   // =========================================================================
   // PROCEDURAL 10-TRACK GAME BACKGROUND MUSIC SEQUENCER (100% OFFLINE)
-  // Each of the 10 mini-games has its own unique tempo, key, scale, timbres,
+  // Each of the 8 mini-games has its own unique tempo, key, scale, timbres,
   // melody motif, bassline, chords, and percussion groove.
   // =========================================================================
   // Always follow the app-wide sound toggle so music is never stuck muted with no separate music toggle
@@ -632,24 +632,6 @@
       chords: [[64, 67, 71], null, null, [64, 67, 71], null, null, [62, 66, 69], null, [64, 67, 71], null, null, [64, 67, 71], null, [66, 69, 73], null, null],
       perc: ["K", "H", "S", "H", "K", "H", "S", "K", "K", "H", "S", "H", "K", "R", "S", "H"],
     },
-    hangman: {
-      id: "hangman",
-      title: "Lantern Night Serenade",
-      mood: "Nocturnal Parol Harp",
-      bpm: 92,
-      stepsPerBeat: 2,
-      filterHz: 1350,
-      leadWave: "sine",
-      bassWave: "sine",
-      chordWave: "triangle",
-      leadGain: 0.065,
-      bassGain: 0.072,
-      chordGain: 0.036,
-      lead: [81, 76, 72, 76, 79, 76, 71, 76, 77, 72, 69, 72, 76, 71, 68, 71],
-      bass: [45, null, null, null, 43, null, null, null, 41, null, null, null, 40, null, 47, null],
-      chords: [[57, 60, 64], null, null, null, [55, 59, 62], null, null, null, [53, 57, 60], null, null, null, [52, 56, 59], null, null, null],
-      perc: ["R", "", "", "H", "", "", "R", "", "R", "", "", "H", "", "", "R", ""],
-    },
     sentence_builder: {
       id: "sentence_builder",
       title: "Island Guitar Breeze",
@@ -667,24 +649,6 @@
       bass: [48, null, 55, null, 43, null, 50, null, 45, null, 52, null, 41, null, 48, 43],
       chords: [[60, 64, 67], null, [60, 64], null, [59, 62, 67], null, [59, 62], null, [57, 60, 64], null, [57, 60], null, [53, 57, 60], null, [55, 59, 62], null],
       perc: ["K", "H", "R", "H", "K", "H", "R", "H", "K", "H", "R", "H", "K", "H", "R", "H"],
-    },
-    type_rush: {
-      id: "type_rush",
-      title: "Synthwave Keystroke Drive",
-      mood: "Pulsing Cyber Rhythm",
-      bpm: 140,
-      stepsPerBeat: 2,
-      filterHz: 1950,
-      leadWave: "sawtooth",
-      bassWave: "sawtooth",
-      chordWave: "triangle",
-      leadGain: 0.042,
-      bassGain: 0.046,
-      chordGain: 0.03,
-      lead: [74, null, 77, 74, 81, null, 79, 77, 70, null, 74, 77, 76, 74, 72, 74],
-      bass: [38, 38, 50, 38, 38, 38, 50, 38, 46, 46, 58, 46, 48, 48, 55, 52],
-      chords: [[62, 65, 69], null, null, null, [62, 65, 69], null, null, null, [58, 62, 65], null, null, null, [60, 64, 67], null, null, null],
-      perc: ["K", "H", "S", "H", "K", "H", "S", "H", "K", "H", "S", "H", "K", "K", "S", "H"],
     },
     archipelago_voyage: {
       id: "archipelago_voyage",
