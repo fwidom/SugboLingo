@@ -3080,6 +3080,7 @@
         <div id="sntBank" class="flex flex-wrap gap-2"></div>
 
         <div class="flex flex-wrap items-center gap-2 pt-1">
+          <button type="button" id="sntNextBtn" class="hidden duo-btn px-5 py-3 rounded-2xl bg-[#58cc02] hover:bg-[#4ec000] text-white font-extrabold text-xs uppercase border-b-4 border-[#46a302]">Next →</button>
           <button type="button" id="sntHintBtn" class="game-hint-btn px-4 py-3 rounded-2xl bg-amber-100 hover:bg-amber-200 text-amber-800 font-extrabold text-xs">Next Word Hint</button>
           <button type="button" id="sntClearBtn" class="game-outline-btn px-4 py-3 rounded-2xl border-2 border-slate-200 font-bold text-xs">Clear</button>
         </div>
@@ -3107,6 +3108,9 @@
     const bankEl = document.getElementById("sntBank");
     const cardEl = document.getElementById("sntCard");
     const statusEl = document.getElementById("sntStatus");
+    const nextBtn = document.getElementById("sntNextBtn");
+    const hintBtn = document.getElementById("sntHintBtn");
+    const clearBtn = document.getElementById("sntClearBtn");
 
     function clearStatus() {
       ansEl.classList.remove("snt-drop-correct", "snt-drop-wrong");
@@ -3114,6 +3118,9 @@
         statusEl.className = "hidden text-xs font-extrabold";
         statusEl.textContent = "";
       }
+      if (nextBtn) nextBtn.classList.add("hidden");
+      if (hintBtn) hintBtn.classList.remove("hidden");
+      if (clearBtn) clearBtn.classList.remove("hidden");
     }
 
     function loadRound() {
@@ -3173,10 +3180,15 @@
           statusEl.className = "text-xs font-extrabold text-emerald-600";
           statusEl.textContent = "✓ Correct!";
         }
+        if (nextBtn) {
+          nextBtn.textContent = rIdx + 1 >= rounds.length ? "Finish →" : "Next →";
+          nextBtn.classList.remove("hidden");
+        }
+        if (hintBtn) hintBtn.classList.add("hidden");
+        if (clearBtn) clearBtn.classList.add("hidden");
         fx().correct(2);
         fx().burst(ansEl, "#22c55e", 22);
         fx().floatingText(ansEl, "+25 · Maayo!", "#22c55e");
-        addTimeout(() => { rIdx++; loadRound(); }, 3000);
       } else {
         ansEl.classList.remove("snt-drop-correct");
         ansEl.classList.add("snt-drop-wrong");
@@ -3189,6 +3201,25 @@
         fx().floatingText(cardEl, "Check word order!", "#f43f5e");
       }
     }
+
+    function proceedNext() {
+      if (!locked) return;
+      fx().click();
+      rIdx++;
+      loadRound();
+    }
+
+    if (nextBtn) {
+      nextBtn.addEventListener("click", proceedNext);
+    }
+
+    keydownHandler = (e) => {
+      if (locked && e.key === "Enter") {
+        e.preventDefault();
+        proceedNext();
+      }
+    };
+    window.addEventListener("keydown", keydownHandler);
 
     bankEl.addEventListener("click", (e) => {
       if (locked) return;
