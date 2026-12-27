@@ -2036,6 +2036,7 @@
     mountGameShell(meta, statsHtml, bodyHtml, poolInfo);
 
     const foundRanks = new Set();
+    const foundCellsByRank = new Map();
     let startCell = null;
     let hintedKey = null;
     let hintsUsed = 0;
@@ -2046,7 +2047,10 @@
     function renderAll() {
       const foundCells = new Set();
       ws.placements.forEach((p) => {
-        if (foundRanks.has(p.rank)) p.cells.forEach(({ r, c }) => foundCells.add(`${r},${c}`));
+        if (foundRanks.has(p.rank)) {
+          const markedCells = foundCellsByRank.get(p.rank) || p.cells;
+          markedCells.forEach(({ r, c }) => foundCells.add(`${r},${c}`));
+        }
       });
 
       let html = "";
@@ -2123,8 +2127,12 @@
 
       const len = Math.max(Math.abs(r - startCell.r), Math.abs(c - startCell.c)) + 1;
       let picked = "";
+      const pickedCells = [];
       for (let i = 0; i < len; i++) {
-        picked += ws.grid[startCell.r + dr * i][startCell.c + dc * i];
+        const cr = startCell.r + dr * i;
+        const cc = startCell.c + dc * i;
+        pickedCells.push({ r: cr, c: cc });
+        picked += ws.grid[cr][cc];
       }
       const reversed = picked.split("").reverse().join("");
       const match = ws.placements.find(
@@ -2133,6 +2141,7 @@
 
       if (match) {
         foundRanks.add(match.rank);
+        foundCellsByRank.set(match.rank, pickedCells);
         startCell = null;
         hintedKey = null;
         fx().splash();
