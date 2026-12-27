@@ -842,7 +842,7 @@
     stageEl.classList.remove("hidden");
 
     const subtitleText = isCheckpoint
-      ? `Lesson ${checkpointContext.lessonNum} · Checkpoint #${checkpointContext.checkpointNumber}`
+      ? (checkpointContext.subtitleLabel || `Lesson ${checkpointContext.lessonNum} · Checkpoint #${checkpointContext.checkpointNumber}`)
       : `${poolInfo.usedStarterFallback ? "Starter Preview Pool" : `Your ${poolInfo.studiedCount} Studied Words`}`;
 
     stageEl.innerHTML = `
@@ -912,6 +912,9 @@
     document.body.dataset.gameState = "gameover";
 
     const isCheckpoint = Boolean(checkpointContext);
+    const isReviewFinale = Boolean(checkpointContext && checkpointContext.isReviewFinale);
+    const continueBtnText = (checkpointContext && checkpointContext.continueLabel)
+      || (isReviewFinale ? "Finish Review →" : "Continue Lesson →");
     const prevBest = gameScores.bests[gameId] || 0;
     const isNewBest = score > prevBest;
     if (isNewBest) gameScores.bests[gameId] = score;
@@ -935,9 +938,11 @@
     if (playfield) playfield.classList.add("hidden");
     if (!resultEl) return;
 
-    const headingText = isCheckpoint
-      ? (victory ? "Checkpoint Cleared!" : "Checkpoint Complete!")
-      : (victory ? "Maayo Kaayo! Victory!" : "Round Complete!");
+    const headingText = isReviewFinale
+      ? (victory ? "Review Challenge Cleared!" : "Review Challenge Complete!")
+      : isCheckpoint
+        ? (victory ? "Checkpoint Cleared!" : "Checkpoint Complete!")
+        : (victory ? "Maayo Kaayo! Victory!" : "Round Complete!");
 
     resultEl.classList.remove("hidden");
     resultEl.innerHTML = `
@@ -968,7 +973,7 @@
           isCheckpoint
             ? `
               <button type="button" id="checkpointContinueBtn" class="duo-btn w-full sm:w-auto px-6 py-3 rounded-2xl bg-[#58cc02] hover:bg-[#4ec000] text-white font-extrabold text-sm uppercase border-b-4 border-[#46a302]">
-                Continue Lesson &rarr;
+                ${esc(continueBtnText)}
               </button>
               <button type="button" id="gamePlayAgainBtn" class="surface-card w-full sm:w-auto px-5 py-3 rounded-2xl border-2 border-slate-200 font-extrabold text-sm hover:border-emerald-400">
                 Replay Mini-Game
@@ -2817,8 +2822,8 @@
     dispatchGame(gameId, poolInfo, origin);
   }
 
-  function launchCheckpointGame({ gameId, containerEl, lessonWords, checkpointNumber = 1, lessonNum = 1, onComplete, origin }) {
-    checkpointContext = { gameId, containerEl, lessonWords, checkpointNumber, lessonNum, onComplete };
+  function launchCheckpointGame({ gameId, containerEl, lessonWords, checkpointNumber = 1, lessonNum = 1, onComplete, origin, isReviewFinale = false, subtitleLabel = "", continueLabel = "" }) {
+    checkpointContext = { gameId, containerEl, lessonWords, checkpointNumber, lessonNum, onComplete, isReviewFinale, subtitleLabel, continueLabel };
     const poolInfo = buildCheckpointPoolInfo(lessonWords, lessonNum, checkpointNumber);
     dispatchGame(gameId, poolInfo, origin);
   }

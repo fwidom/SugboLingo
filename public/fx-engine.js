@@ -749,6 +749,24 @@
     tone(ac, "triangle", 2349.32, 2340, 0.14, 0.26, 0.035);
   }
 
+  function pirateSink() {
+    const ac = ensureAudio();
+    if (!ac) return;
+    // Naval cannon thump + descending timber/water submerge + triumphant island defense chime
+    tone(ac, "sine", 130, 38, 0, 0.34, 0.2);
+    noiseBurst(ac, 0.02, 0.26, 0.085, 520);
+    // Bubbly water submerge glugs
+    tone(ac, "sine", 340, 170, 0.22, 0.14, 0.07);
+    tone(ac, "sine", 280, 130, 0.36, 0.16, 0.065);
+    tone(ac, "sine", 420, 210, 0.5, 0.14, 0.055);
+    noiseBurst(ac, 0.24, 0.42, 0.05, 920);
+    // Victory chord as pirate sinks
+    tone(ac, "triangle", 523.25, 523.25, 0.56, 0.36, 0.085);
+    tone(ac, "triangle", 659.25, 659.25, 0.64, 0.38, 0.085);
+    tone(ac, "triangle", 783.99, 783.99, 0.72, 0.45, 0.095);
+    tone(ac, "sine", 1046.5, 1046.5, 0.8, 0.52, 0.08);
+  }
+
   function sailWhoosh() {
     const ac = ensureAudio();
     if (!ac) return;
@@ -1317,6 +1335,7 @@
     gameOver,
     seagull,
     boatBell,
+    pirateSink,
     sailWhoosh,
     conquerChime,
     lockedThud,

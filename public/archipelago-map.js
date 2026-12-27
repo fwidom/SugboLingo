@@ -13,31 +13,91 @@
   // Fallback framing viewBox (replaced dynamically per-island & per-viewport to maximize space)
   const FALLBACK_VIEWBOX = { x: 150, y: 20, w: 500, h: 490 };
 
-  // Strategic open-water positions INSIDE each island's bounding box (verified zero land/islet overlap):
-  // - onDemand: always floating in open sea for on-demand word review
-  // - due: appears in a second open-sea pocket whenever words are due for review
+  // Strategic open-water positions around each island (verified zero land/islet overlap):
+  // - onDemand: always floating in open sea for on-demand word review of that island's words
+  // - pirates: up to 6 coastal siege positions with bow directed at the island & nearest shore aim point
   const REVIEW_SHIPS_BY_ISLAND = {
     bohol: {
       onDemand: { x: 248, y: 158, dir: 1 },
-      due: { x: 576, y: 422, dir: -1 },
+      pirates: [
+        { x: 580, y: 391, dir: -1, aimX: 578, aimY: 348 },
+        { x: 340, y: 127, dir: 1, aimX: 352, aimY: 167 },
+        { x: 564, y: 103, dir: -1, aimX: 513, aimY: 139 },
+        { x: 276, y: 447, dir: 1, aimX: 289, aimY: 407 },
+        { x: 412, y: 447, dir: 1, aimX: 417, aimY: 407 },
+        { x: 172, y: 223, dir: 1, aimX: 234, aimY: 266 },
+      ],
     },
     leyte: {
       onDemand: { x: 312, y: 368, dir: 1 },
-      due: { x: 486, y: 76, dir: -1 },
+      pirates: [
+        { x: 529, y: 349, dir: -1, aimX: 493, aimY: 359 },
+        { x: 265, y: 181, dir: 1, aimX: 294, aimY: 158 },
+        { x: 505, y: 213, dir: -1, aimX: 458, aimY: 218 },
+        { x: 353, y: 461, dir: 1, aimX: 392, aimY: 435 },
+        { x: 537, y: 437, dir: -1, aimX: 508, aimY: 411 },
+        { x: 417, y: 85, dir: 1, aimX: 421, aimY: 128 },
+      ],
     },
     negros: {
       onDemand: { x: 288, y: 196, dir: 1 },
-      due: { x: 514, y: 312, dir: -1 },
+      pirates: [
+        { x: 490, y: 334, dir: -1, aimX: 444, aimY: 343 },
+        { x: 330, y: 110, dir: 1, aimX: 363, aimY: 142 },
+        { x: 538, y: 198, dir: -1, aimX: 506, aimY: 159 },
+        { x: 258, y: 414, dir: 1, aimX: 296, aimY: 394 },
+        { x: 338, y: 478, dir: 1, aimX: 378, aimY: 460 },
+        { x: 522, y: 422, dir: -1, aimX: 479, aimY: 432 },
+      ],
     },
     cebu: {
       onDemand: { x: 268, y: 196, dir: 1 },
-      due: { x: 422, y: 448, dir: -1 },
+      pirates: [
+        { x: 443, y: 343, dir: -1, aimX: 407, aimY: 283 },
+        { x: 283, y: 95, dir: 1, aimX: 392, aimY: 105 },
+        { x: 459, y: 191, dir: -1, aimX: 422, aimY: 196 },
+        { x: 243, y: 319, dir: 1, aimX: 272, aimY: 351 },
+        { x: 355, y: 423, dir: -1, aimX: 320, aimY: 395 },
+        { x: 467, y: 79, dir: -1, aimX: 425, aimY: 76 },
+      ],
     },
     mindanao: {
       onDemand: { x: 294, y: 406, dir: 1 },
-      due: { x: 344, y: 108, dir: -1 },
+      pirates: [
+        { x: 626, y: 450, dir: -1, aimX: 590, aimY: 425 },
+        { x: 290, y: 162, dir: 1, aimX: 322, aimY: 188 },
+        { x: 626, y: 106, dir: -1, aimX: 592, aimY: 132 },
+        { x: 202, y: 458, dir: -1, aimX: 200, aimY: 365 },
+        { x: 402, y: 482, dir: 1, aimX: 418, aimY: 442 },
+        { x: 410, y: 106, dir: 1, aimX: 457, aimY: 162 },
+      ],
     },
   };
+
+  const PIRATE_FLEET_STORAGE_KEY = "sugbolingo_pirate_fleet_v1";
+  let lastSeenPirateFleet = loadLastSeenPirateFleet();
+  let pirateSinkCleanupTimer = null;
+
+  function loadLastSeenPirateFleet() {
+    try {
+      const raw = sessionStorage.getItem(PIRATE_FLEET_STORAGE_KEY);
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (parsed && typeof parsed === "object") return parsed;
+      }
+    } catch (e) {}
+    return {};
+  }
+
+  function saveLastSeenPirateFleet() {
+    try {
+      sessionStorage.setItem(PIRATE_FLEET_STORAGE_KEY, JSON.stringify(lastSeenPirateFleet));
+    } catch (e) {}
+  }
+
+  function getPirateCountForDue(dueCount) {
+    return dueCount > 0 ? Math.ceil(dueCount / 20) : 0;
+  }
 
   let cb = null;
   let activeIslandIndex = 0;
@@ -121,7 +181,8 @@
     const docks = REVIEW_SHIPS_BY_ISLAND[island.id];
     const s = getShipScaleForIsland(island);
     if (docks) {
-      [docks.onDemand, docks.due].forEach((pt) => {
+      const pts = [docks.onDemand].concat((docks.pirates || []).slice(0, 2));
+      pts.forEach((pt) => {
         if (!pt) return;
         minX = Math.min(minX, pt.x - 36 * s);
         maxX = Math.max(maxX, pt.x + 36 * s);
@@ -439,6 +500,14 @@
     shipsLayer.style.display = hide ? "none" : "";
     shipsLayer.style.opacity = hide ? "0" : "1";
     shipsLayer.style.pointerEvents = hide ? "none" : "auto";
+    const sinkLayer = document.getElementById("archipelagoSinkingShipsLayer");
+    if (sinkLayer) {
+      sinkLayer.style.display = hide ? "none" : "";
+    }
+    if (!hide) {
+      const isl = getActiveIsland();
+      if (isl) syncPirateFleetAndAnimateSinking(isl);
+    }
   }
 
   // ===========================================================================
@@ -488,9 +557,86 @@
   }
 
   // ===========================================================================
-  // REVIEW & DUE-WORDS PIRATE SHIP SVG RENDERER (LIQUID-GLASS NAUTICAL STYLE)
+  // REVIEW & THREATENING PIRATE SHIP SVG RENDERERS + SINKING ANIMATION
   // ===========================================================================
-  function renderCulturalShipSvg(island, ship, dockPos, dueCount) {
+  function renderPirateVesselBodySvg(flip, includeSmoke) {
+    const smokeHtml = includeSmoke
+      ? `
+        <g pointer-events="none">
+          <circle cx="18" cy="9" r="3.4" fill="rgba(248, 113, 113, 0.55)" class="arch-pirate-smoke"/>
+          <circle cx="23" cy="6" r="2.6" fill="rgba(51, 65, 85, 0.62)" class="arch-pirate-smoke" style="animation-delay: 0.9s"/>
+          <circle cx="-11" cy="10" r="2.8" fill="rgba(51, 65, 85, 0.52)" class="arch-pirate-smoke" style="animation-delay: 1.6s"/>
+        </g>
+      `
+      : "";
+
+    const pirateArt = `
+      <g transform="scale(${flip}, 1)">
+        ${smokeHtml}
+        <!-- Sharp iron bowsprit & spiked ram aimed at the island -->
+        <line x1="25" y1="6" x2="43" y2="-5" stroke="#475569" stroke-width="2.3" stroke-linecap="round"/>
+        <polygon points="33,10 44,7 34,15" fill="#991b1b" stroke="#fca5a5" stroke-width="0.9" stroke-linejoin="round"/>
+        <line x1="0" y1="-35" x2="39" y2="-3" stroke="rgba(248, 113, 113, 0.55)" stroke-width="1"/>
+        <line x1="0" y1="-35" x2="-29" y2="5" stroke="rgba(148, 163, 184, 0.48)" stroke-width="1"/>
+
+        <!-- Dark mast & yardarms -->
+        <line x1="0" y1="12" x2="0" y2="-40" stroke="#0f172a" stroke-width="3.2" stroke-linecap="round"/>
+        <line x1="-23" y1="-29" x2="23" y2="-29" stroke="#334155" stroke-width="2.3" stroke-linecap="round"/>
+        <line x1="-16" y1="-37" x2="16" y2="-37" stroke="#334155" stroke-width="1.7" stroke-linecap="round"/>
+
+        <!-- Tattered black pirate topsail -->
+        <path d="M-14,-36 Q0,-38 14,-36 L16,-29 Q0,-31 -16,-29 Z" fill="#1e293b" stroke="#ef4444" stroke-width="1.2"/>
+
+        <!-- Battle-worn black pirate mainsail with ragged lower edge -->
+        <path d="M-22,-28 Q-26,-12 -21,4 L-12,1 L-5,5 L2,1 L10,5 L20,3 Q26,-12 22,-28 Q0,-31 -22,-28 Z"
+              fill="#090d16" stroke="#ef4444" stroke-width="1.8" stroke-linejoin="round"/>
+        <path d="M-20,-25 Q0,-28 20,-25" stroke="rgba(248, 113, 113, 0.65)" stroke-width="1.2" fill="none"/>
+
+        <!-- Bold blood-red swallowtail Jolly Roger masthead pennant -->
+        <path d="M0,-41 L20,-37.5 L14,-34 L20,-30.5 L0,-32 Z" fill="#dc2626" stroke="#fecaca" stroke-width="0.8" stroke-linejoin="round"/>
+
+        <!-- Armored dark warship hull with raised stern & prow -->
+        <path d="M-35,4 L-27,7 L23,7 L36,1 Q29,18 14,20.5 L-19,20.5 Q-32,18 -35,4 Z"
+              fill="#0f172a" stroke="#ef4444" stroke-width="1.35" stroke-linejoin="round"/>
+        <!-- Crimson war-paint sheer stripe -->
+        <path d="M-31,9.5 Q0,12.5 32,8" stroke="#dc2626" stroke-width="2.5" fill="none" stroke-linecap="round"/>
+        <!-- Glowing fiery cannon portholes -->
+        <circle cx="-13" cy="14.5" r="2.3" fill="#f97316" stroke="#fef08a" stroke-width="0.85"/>
+        <circle cx="0" cy="15.2" r="2.3" fill="#f97316" stroke="#fef08a" stroke-width="0.85"/>
+        <circle cx="13" cy="14.5" r="2.3" fill="#f97316" stroke="#fef08a" stroke-width="0.85"/>
+      </g>
+    `;
+
+    // Menacing Skull & Crossbones emblem with glowing red eyes (unflipped)
+    const skullEmblem = `
+      <g transform="translate(0, -13)" pointer-events="none">
+        <!-- Crossbones -->
+        <line x1="-10.5" y1="6" x2="10.5" y2="-4" stroke="#f8fafc" stroke-width="2.4" stroke-linecap="round"/>
+        <line x1="-10.5" y1="-4" x2="10.5" y2="6" stroke="#f8fafc" stroke-width="2.4" stroke-linecap="round"/>
+        <circle cx="-11" cy="6.2" r="1.5" fill="#f8fafc"/>
+        <circle cx="11" cy="-4.2" r="1.5" fill="#f8fafc"/>
+        <circle cx="-11" cy="-4.2" r="1.5" fill="#f8fafc"/>
+        <circle cx="11" cy="6.2" r="1.5" fill="#f8fafc"/>
+        <!-- Skull cranium & jaw -->
+        <path d="M-6.8,-2.5 A6.8,6.4 0 1 1 6.8,-2.5 C6.8,0.6 5,2.2 4.3,3.5 L4.3,5.8 L-4.3,5.8 L-4.3,3.5 C-5,2.2 -6.8,0.6 -6.8,-2.5 Z"
+              fill="#ffffff" stroke="#0f172a" stroke-width="0.9"/>
+        <!-- Glowing crimson eye sockets -->
+        <circle cx="-2.5" cy="-1.6" r="1.9" fill="#dc2626"/>
+        <circle cx="2.5" cy="-1.6" r="1.9" fill="#dc2626"/>
+        <circle cx="-2.5" cy="-1.6" r="0.7" fill="#fef08a"/>
+        <circle cx="2.5" cy="-1.6" r="0.7" fill="#fef08a"/>
+        <polygon points="0,0.5 -1.1,2.3 1.1,2.3" fill="#0f172a"/>
+        <!-- Teeth notches -->
+        <line x1="-1.6" y1="3.8" x2="-1.6" y2="5.8" stroke="#0f172a" stroke-width="0.85"/>
+        <line x1="0" y1="3.8" x2="0" y2="5.8" stroke="#0f172a" stroke-width="0.85"/>
+        <line x1="1.6" y1="3.8" x2="1.6" y2="5.8" stroke="#0f172a" stroke-width="0.85"/>
+      </g>
+    `;
+
+    return pirateArt + skullEmblem;
+  }
+
+  function renderCulturalShipSvg(island, ship, dockPos, totalIslandDueCount) {
     const culture = island.shipCulture;
     const accent = (island.oceanTheme && island.oceanTheme.accent) || "#38bdf8";
     const x = dockPos.x;
@@ -499,101 +645,66 @@
     const delay = ship.delay || "0s";
     const isDueShip = Boolean(ship.isDueShip);
     const shipScale = getShipScaleForIsland(island);
-    const dueLabel = dueCount > 99 ? "99+" : String(dueCount);
 
     if (isDueShip) {
-      // Menacing Pirate Corsair Vessel — appears only when words are due for review
-      const pirateArt = `
-        <g transform="scale(${flip}, 1)">
-          <!-- Sharp bowsprit & rigging lines -->
-          <line x1="25" y1="7" x2="40" y2="-3" stroke="#334155" stroke-width="2" stroke-linecap="round"/>
-          <line x1="0" y1="-34" x2="36" y2="-1" stroke="rgba(248, 113, 113, 0.45)" stroke-width="1"/>
-          <line x1="0" y1="-34" x2="-28" y2="5" stroke="rgba(148, 163, 184, 0.45)" stroke-width="1"/>
+      const shipDue = Number.isFinite(ship.shipDueCount) ? ship.shipDueCount : totalIslandDueCount;
+      const shipDueLabel = shipDue > 99 ? "99+" : String(shipDue);
+      const slotIdx = Number.isFinite(ship.slotIdx) ? ship.slotIdx : 0;
 
-          <!-- Dark mast & yardarms -->
-          <line x1="0" y1="12" x2="0" y2="-38" stroke="#1e293b" stroke-width="3" stroke-linecap="round"/>
-          <line x1="-22" y1="-29" x2="22" y2="-29" stroke="#334155" stroke-width="2.2" stroke-linecap="round"/>
-          <line x1="-15" y1="-36" x2="15" y2="-36" stroke="#334155" stroke-width="1.6" stroke-linecap="round"/>
-
-          <!-- Tattered black pirate topsail -->
-          <path d="M-13,-35 Q0,-37 13,-35 L15,-29 Q0,-31 -15,-29 Z" fill="#1e293b" stroke="#ef4444" stroke-width="1.1"/>
-
-          <!-- Battle-worn black pirate mainsail with notched lower edge -->
-          <path d="M-21,-28 Q-25,-12 -20,4 L-12,1 L-5,5 L2,1 L10,5 L19,3 Q25,-12 21,-28 Q0,-31 -21,-28 Z"
-                fill="#0f172a" stroke="#ef4444" stroke-width="1.6" stroke-linejoin="round"/>
-          <path d="M-19,-25 Q0,-28 19,-25" stroke="rgba(248, 113, 113, 0.55)" stroke-width="1.2" fill="none"/>
-
-          <!-- Bold crimson & black swallowtail Jolly Roger masthead flag -->
-          <path d="M0,-39 L18,-36 L13,-33 L18,-30 L0,-31 Z" fill="#dc2626" stroke="#fecaca" stroke-width="0.7" stroke-linejoin="round"/>
-
-          <!-- Armored dark warship hull with raised stern & prow -->
-          <path d="M-34,4 L-26,7 L22,7 L35,2 Q28,18 14,20 L-18,20 Q-31,18 -34,4 Z"
-                fill="#111827" stroke="#475569" stroke-width="1.4" stroke-linejoin="round"/>
-          <!-- Crimson gunwale trim stripe -->
-          <path d="M-30,9 Q0,12 31,8" stroke="#dc2626" stroke-width="2.2" fill="none" stroke-linecap="round"/>
-          <!-- Glowing brass cannon portholes -->
-          <circle cx="-13" cy="14.5" r="2" fill="#fbbf24" stroke="#7f1d1d" stroke-width="0.9"/>
-          <circle cx="0" cy="15" r="2" fill="#fbbf24" stroke="#7f1d1d" stroke-width="0.9"/>
-          <circle cx="13" cy="14.5" r="2" fill="#fbbf24" stroke="#7f1d1d" stroke-width="0.9"/>
-        </g>
-      `;
-
-      // Crisp centered Skull & Crossbones emblem (unflipped so it always reads cleanly)
-      const skullEmblem = `
-        <g transform="translate(0, -13)" pointer-events="none">
-          <!-- Crossbones -->
-          <line x1="-10" y1="6" x2="10" y2="-4" stroke="#f8fafc" stroke-width="2.3" stroke-linecap="round"/>
-          <line x1="-10" y1="-4" x2="10" y2="6" stroke="#f8fafc" stroke-width="2.3" stroke-linecap="round"/>
-          <circle cx="-10.5" cy="6.2" r="1.4" fill="#f8fafc"/>
-          <circle cx="10.5" cy="-4.2" r="1.4" fill="#f8fafc"/>
-          <circle cx="-10.5" cy="-4.2" r="1.4" fill="#f8fafc"/>
-          <circle cx="10.5" cy="6.2" r="1.4" fill="#f8fafc"/>
-          <!-- Skull cranium & jaw -->
-          <path d="M-6.5,-2.5 A6.5,6.2 0 1 1 6.5,-2.5 C6.5,0.6 4.8,2.2 4.2,3.4 L4.2,5.6 L-4.2,5.6 L-4.2,3.4 C-4.8,2.2 -6.5,0.6 -6.5,-2.5 Z"
-                fill="#ffffff" stroke="#0f172a" stroke-width="0.9"/>
-          <!-- Eye sockets & nose -->
-          <circle cx="-2.4" cy="-1.6" r="1.7" fill="#0f172a"/>
-          <circle cx="2.4" cy="-1.6" r="1.7" fill="#0f172a"/>
-          <polygon points="0,0.4 -1,2.2 1,2.2" fill="#0f172a"/>
-          <!-- Teeth notches -->
-          <line x1="-1.6" y1="3.8" x2="-1.6" y2="5.6" stroke="#0f172a" stroke-width="0.8"/>
-          <line x1="0" y1="3.8" x2="0" y2="5.6" stroke="#0f172a" stroke-width="0.8"/>
-          <line x1="1.6" y1="3.8" x2="1.6" y2="5.6" stroke="#0f172a" stroke-width="0.8"/>
-        </g>
-      `;
+      // Crimson siege trajectory arc from pirate bow to nearest island shoreline
+      let siegeArcHtml = "";
+      if (Number.isFinite(dockPos.aimX) && Number.isFinite(dockPos.aimY)) {
+        const bowX = x + flip * 24 * shipScale;
+        const bowY = y - 2 * shipScale;
+        const ax = dockPos.aimX;
+        const ay = dockPos.aimY;
+        const midX = (bowX + ax) / 2;
+        const midY = Math.min(bowY, ay) - 18;
+        siegeArcHtml = `
+          <g class="arch-pirate-siege" pointer-events="none">
+            <path d="M ${bowX.toFixed(1)},${bowY.toFixed(1)} Q ${midX.toFixed(1)},${midY.toFixed(1)} ${ax.toFixed(1)},${ay.toFixed(1)}"
+                  fill="none" stroke="rgba(239, 68, 68, 0.72)" stroke-width="1.8" stroke-dasharray="5 5" stroke-linecap="round"
+                  class="arch-pirate-aim"/>
+            <g transform="translate(${ax.toFixed(1)}, ${ay.toFixed(1)})">
+              <circle r="7.5" fill="rgba(220, 38, 38, 0.22)" stroke="rgba(248, 113, 113, 0.9)" stroke-width="1.3" class="arch-pirate-impact"/>
+              <circle r="2.6" fill="#ef4444" stroke="#fef2f2" stroke-width="0.9"/>
+            </g>
+          </g>
+        `;
+      }
 
       return `
-        <g class="arch-ship-btn cursor-pointer" data-ship-tab="review" data-ship-kind="due" role="button" tabindex="0" aria-label="Defeat pirate ship: Review ${dueCount} due words" transform="translate(${x}, ${y}) scale(${shipScale})">
-          <g class="arch-ship-bob" style="animation-delay: ${delay}">
-            <!-- Subtle pulsing crimson target reticle indicating threat to eliminate -->
-            <circle cx="0" cy="-6" r="44" fill="rgba(220, 38, 38, 0.14)" stroke="rgba(248, 113, 113, 0.78)" stroke-width="1.6" stroke-dasharray="6 5" class="arch-frontier-ring" pointer-events="none"/>
-            <g stroke="rgba(254, 202, 202, 0.72)" stroke-width="1.4" stroke-linecap="round" pointer-events="none">
-              <line x1="0" y1="-52" x2="0" y2="-46"/>
-              <line x1="-46" y1="-6" x2="-40" y2="-6"/>
-              <line x1="40" y1="-6" x2="46" y2="-6"/>
+        ${siegeArcHtml}
+        <g class="arch-ship-btn cursor-pointer" data-ship-tab="review" data-ship-kind="due" data-ship-island="${island.id}" data-pirate-slot="${slotIdx}" role="button" tabindex="0" aria-label="Defeat pirate ship threatening ${escapeHtml(island.name)}: Review ${totalIslandDueCount} due words" transform="translate(${x}, ${y}) scale(${shipScale})">
+          <g class="arch-pirate-prowl" style="animation-delay: ${delay}">
+            <!-- Pulsing crimson threat aura & target reticle -->
+            <circle cx="0" cy="-6" r="46" fill="rgba(220, 38, 38, 0.20)" stroke="rgba(248, 113, 113, 0.88)" stroke-width="1.9" stroke-dasharray="7 5" class="arch-pirate-aura" pointer-events="none"/>
+            <g stroke="rgba(254, 202, 202, 0.85)" stroke-width="1.5" stroke-linecap="round" pointer-events="none">
+              <line x1="0" y1="-55" x2="0" y2="-48"/>
+              <line x1="-49" y1="-6" x2="-42" y2="-6"/>
+              <line x1="42" y1="-6" x2="49" y2="-6"/>
             </g>
-            <!-- Dark turbulent water wake -->
-            <ellipse cx="0" cy="22" rx="34" ry="6.5" fill="rgba(15, 23, 42, 0.28)" class="arch-wake-pulse"/>
-            <path d="M-26,23 Q-10,26 0,23.5 Q12,21 26,23.5" stroke="rgba(252, 165, 165, 0.45)" stroke-width="1.4" fill="none" stroke-linecap="round"/>
-            <circle cx="0" cy="-6" r="48" fill="transparent"/>
-            ${pirateArt}
-            ${skullEmblem}
-            <!-- Crimson Due Counter Badge -->
-            <g transform="translate(25, -34)">
-              <circle r="12.5" fill="#dc2626" stroke="#fef2f2" stroke-width="1.8"/>
-              <text text-anchor="middle" y="3.8" fill="#ffffff" font-size="9.8" font-weight="900" font-family="Plus Jakarta Sans, sans-serif">${dueLabel}</text>
+            <!-- Dark turbulent crimson-tinted wake -->
+            <ellipse cx="0" cy="22" rx="35" ry="6.8" fill="rgba(127, 29, 29, 0.36)" class="arch-wake-pulse"/>
+            <path d="M-27,23 Q-10,26.5 0,23.5 Q12,21 27,23.5" stroke="rgba(252, 165, 165, 0.6)" stroke-width="1.5" fill="none" stroke-linecap="round"/>
+            <circle cx="0" cy="-6" r="50" fill="transparent"/>
+            ${renderPirateVesselBodySvg(flip, true)}
+            <!-- Crimson Due Word Counter Badge -->
+            <g transform="translate(26, -35)">
+              <circle r="13" fill="#dc2626" stroke="#fef2f2" stroke-width="2"/>
+              <text text-anchor="middle" y="3.8" fill="#ffffff" font-size="10" font-weight="900" font-family="Plus Jakarta Sans, sans-serif">${shipDueLabel}</text>
             </g>
-            <!-- Crimson Liquid-Glass Threat Pill -->
+            <!-- Urgent Threat Call-to-Action Pill -->
             <g transform="translate(0, 36)">
-              <rect x="-40" y="-10.5" width="80" height="21" rx="10.5" fill="rgba(127, 29, 29, 0.90)" stroke="rgba(252, 165, 165, 0.85)" stroke-width="1.2"/>
-              <text text-anchor="middle" y="3.3" fill="#fef2f2" font-size="10.2" font-weight="800" letter-spacing="0.02em" font-family="Plus Jakarta Sans, sans-serif">${dueLabel} Due</text>
+              <rect x="-46" y="-11" width="92" height="22" rx="11" fill="rgba(153, 27, 27, 0.94)" stroke="#fca5a5" stroke-width="1.35"/>
+              <text text-anchor="middle" y="3.4" fill="#fef2f2" font-size="9.8" font-weight="900" letter-spacing="0.03em" font-family="Plus Jakarta Sans, sans-serif">⚔ DEFEND!</text>
             </g>
           </g>
         </g>
       `;
     }
 
-    // Sleek On-Demand Review Vessel — harmonizes with SugboLingo's liquid-glass ocean UI
+    // Sleek On-Demand Review Vessel — reviews words strictly from this island
     const modernBoatArt = `
       <g transform="scale(${flip}, 1)">
         <!-- Slender silver mast & rigging -->
@@ -614,7 +725,7 @@
     `;
 
     return `
-      <g class="arch-ship-btn cursor-pointer" data-ship-tab="review" data-ship-kind="ondemand" role="button" tabindex="0" aria-label="On-demand word review (${escapeHtml(culture.name)})" transform="translate(${x}, ${y}) scale(${shipScale})">
+      <g class="arch-ship-btn cursor-pointer" data-ship-tab="review" data-ship-kind="ondemand" data-ship-island="${island.id}" role="button" tabindex="0" aria-label="Review ${escapeHtml(island.name)} words on demand (${escapeHtml(culture.name)})" transform="translate(${x}, ${y}) scale(${shipScale})">
         <g class="arch-ship-bob" style="animation-delay: ${delay}">
           <!-- Delicate ocean sheen ripple under hull -->
           <ellipse cx="0" cy="22" rx="30" ry="5.5" fill="rgba(186, 230, 253, 0.22)" class="arch-wake-pulse"/>
@@ -634,6 +745,113 @@
         </g>
       </g>
     `;
+  }
+
+  function renderSinkingPirateShipSvg(island, dockPos, slotIdx) {
+    const x = dockPos.x;
+    const y = dockPos.y;
+    const flip = dockPos.dir < 0 ? -1 : 1;
+    const shipScale = getShipScaleForIsland(island);
+    const waterClipId = `pirateSinkClip_${island.id}_${slotIdx}`;
+
+    return `
+      <g class="arch-ship-sinking" data-sunk-ship="${slotIdx}" pointer-events="none" transform="translate(${x}, ${y}) scale(${shipScale})">
+        <defs>
+          <clipPath id="${waterClipId}">
+            <rect x="-65" y="-65" width="130" height="87"/>
+          </clipPath>
+        </defs>
+        <!-- Expanding sea splash rings at waterline -->
+        <ellipse cx="0" cy="21" rx="34" ry="8" fill="none" stroke="rgba(224, 242, 254, 0.92)" stroke-width="2.4" class="arch-sink-splash"/>
+        <ellipse cx="0" cy="21" rx="22" ry="5.5" fill="none" stroke="rgba(125, 211, 252, 0.85)" stroke-width="1.8" class="arch-sink-splash" style="animation-delay: 0.45s"/>
+        <!-- Ship submerging cleanly beneath the ocean waterline -->
+        <g clip-path="url(#${waterClipId})">
+          <g class="arch-sink-hull">
+            ${renderPirateVesselBodySvg(flip, false)}
+          </g>
+        </g>
+        <!-- Impact burst flash -->
+        <g class="arch-sink-flash">
+          <circle cx="0" cy="4" r="24" fill="rgba(251, 191, 36, 0.72)"/>
+          <polygon points="0,-24 6,-7 23,-9 10,3 19,19 2,11 -12,21 -8,4 -23,-6 -6,-7" fill="#fef08a" stroke="#ef4444" stroke-width="1.4" stroke-linejoin="round"/>
+        </g>
+        <!-- Rising sea bubbles from sunken wreck -->
+        <circle cx="-12" cy="18" r="3.4" fill="rgba(224, 242, 254, 0.85)" class="arch-sink-bubble" style="animation-delay: 0.55s"/>
+        <circle cx="6" cy="16" r="4.2" fill="rgba(186, 230, 253, 0.85)" class="arch-sink-bubble" style="animation-delay: 0.78s"/>
+        <circle cx="16" cy="19" r="2.8" fill="rgba(224, 242, 254, 0.82)" class="arch-sink-bubble" style="animation-delay: 1.02s"/>
+        <circle cx="-4" cy="17" r="3.1" fill="rgba(186, 230, 253, 0.82)" class="arch-sink-bubble" style="animation-delay: 1.24s"/>
+        <!-- Celebratory floating accomplishment badge -->
+        <g class="arch-sink-banner" transform="translate(0, -18)">
+          <rect x="-54" y="-12" width="108" height="24" rx="12" fill="rgba(6, 78, 59, 0.94)" stroke="#fde047" stroke-width="1.6"/>
+          <text text-anchor="middle" y="3.8" fill="#fef9c3" font-size="10.2" font-weight="900" letter-spacing="0.02em" font-family="Plus Jakarta Sans, sans-serif">☠ PIRATE SUNK!</text>
+        </g>
+      </g>
+    `;
+  }
+
+  function syncPirateFleetAndAnimateSinking(island) {
+    if (!island) return;
+    const isOverviewVisible =
+      document.body.classList.contains("on-learn-map") && zoomedUnitId === null;
+    if (!isOverviewVisible) return;
+
+    const docks = REVIEW_SHIPS_BY_ISLAND[island.id] || { pirates: [] };
+    const pirateSlots = docks.pirates || [];
+    const islandDueCount = cb && cb.getDueCount ? cb.getDueCount(island.id) : 0;
+    const currentLogical = getPirateCountForDue(islandDueCount);
+    const currentVisual = Math.min(pirateSlots.length, currentLogical);
+
+    const prev = lastSeenPirateFleet[island.id];
+    const hasAnySrs = Boolean(cb && cb.getState && Object.keys((cb.getState().srs) || {}).length > 0);
+    if (hasAnySrs && prev && Number.isFinite(prev.logicalCount) && currentLogical < prev.logicalCount) {
+      const sinkLayer = document.getElementById("archipelagoSinkingShipsLayer");
+      if (sinkLayer && pirateSlots.length) {
+        const sunkIndices = [];
+        if (currentVisual < prev.visualCount) {
+          for (let i = currentVisual; i < prev.visualCount && i < pirateSlots.length; i++) {
+            sunkIndices.push(i);
+          }
+        } else {
+          sunkIndices.push(pirateSlots.length - 1);
+        }
+        sinkLayer.innerHTML = sunkIndices
+          .map((idx) => renderSinkingPirateShipSvg(island, pirateSlots[idx], idx))
+          .join("");
+        sinkLayer.style.display = "";
+
+        if (window.SugboFX) {
+          if (typeof window.SugboFX.pirateSink === "function") {
+            window.SugboFX.pirateSink();
+          } else if (typeof window.SugboFX.splash === "function") {
+            window.SugboFX.splash();
+          }
+          if (typeof window.SugboFX.confetti === "function") {
+            window.SugboFX.confetti(48);
+          }
+        }
+        const defeatedNum = prev.logicalCount - currentLogical;
+        if (cb && typeof cb.showToast === "function") {
+          cb.showToast(
+            defeatedNum === 1
+              ? `Pirate ship sunk off ${island.name}!`
+              : `${defeatedNum} pirate ships sunk off ${island.name}!`
+          );
+        }
+
+        if (pirateSinkCleanupTimer) clearTimeout(pirateSinkCleanupTimer);
+        pirateSinkCleanupTimer = setTimeout(() => {
+          const el = document.getElementById("archipelagoSinkingShipsLayer");
+          if (el) el.innerHTML = "";
+          pirateSinkCleanupTimer = null;
+        }, 2650);
+      }
+    }
+
+    lastSeenPirateFleet[island.id] = {
+      logicalCount: currentLogical,
+      visualCount: currentVisual,
+    };
+    saveLastSeenPirateFleet();
   }
 
   // ===========================================================================
@@ -836,10 +1054,10 @@
   function buildIslandSvgHtml(island) {
     const theme = island.oceanTheme;
     const clipId = `islandClip_${island.id}`;
-    const dueCount = cb.getDueCount ? cb.getDueCount() : 0;
+    const dueCount = cb.getDueCount ? cb.getDueCount(island.id) : 0;
     const reviewDocks = REVIEW_SHIPS_BY_ISLAND[island.id] || {
       onDemand: { x: 185, y: 260, dir: 1 },
-      due: { x: 615, y: 360, dir: -1 },
+      pirates: [{ x: 615, y: 360, dir: -1, aimX: 560, aimY: 340 }],
     };
     const isDenseIsland = island.id === "cebu" || island.id === "mindanao";
 
@@ -1006,8 +1224,8 @@
       .join("");
 
     // 5. Floating Review Ships around the island:
-    //    - Ship 1 ALWAYS floats around the island for on-demand word review
-    //    - Ship 2 appears on the opposite flank whenever words are due for review
+    //    - Ship 1 ALWAYS floats around the island for on-demand word review of that island's words
+    //    - Threatening Pirate Ships: 1 pirate ship for every 20 words due on THIS island (ceil(due / 20))
     const reviewShipsList = [
       {
         tab: "review",
@@ -1018,14 +1236,23 @@
         dockPos: reviewDocks.onDemand,
       },
     ];
-    if (dueCount > 0) {
+    const pirateSlots = reviewDocks.pirates || [];
+    const logicalPirateCount = getPirateCountForDue(dueCount);
+    const visualPirateCount = Math.min(pirateSlots.length, logicalPirateCount);
+    for (let pIdx = 0; pIdx < visualPirateCount; pIdx++) {
+      const shipDueCount =
+        pIdx < visualPirateCount - 1
+          ? 20
+          : Math.max(1, dueCount - 20 * (visualPirateCount - 1));
       reviewShipsList.push({
         tab: "review",
-        label: `${dueCount} Due`,
+        label: "Defend!",
         icon: "repeat",
-        delay: "1.4s",
+        delay: `${(0.7 * (pIdx + 1)).toFixed(1)}s`,
         isDueShip: true,
-        dockPos: reviewDocks.due,
+        slotIdx: pIdx,
+        shipDueCount,
+        dockPos: pirateSlots[pIdx],
       });
     }
     const shipsHtml = reviewShipsList
@@ -1212,10 +1439,12 @@
           <g id="archipelagoActivePathwayLayer"></g>
         </g>
 
-        <!-- FLOATING REVIEW SHIPS AROUND THE ISLAND (On-demand ship always visible + Due words ship when dueCount > 0) -->
+        <!-- FLOATING REVIEW SHIPS AROUND THE ISLAND (On-demand island boat + 1 pirate ship per 20 island due words) -->
         <g id="archipelagoShipsLayer" style="transition: opacity 0.25s ease">
           ${shipsHtml}
         </g>
+        <!-- SINKING PIRATE SHIPS CELEBRATION LAYER -->
+        <g id="archipelagoSinkingShipsLayer" pointer-events="none"></g>
 
         <!-- Animated Drifting Clouds -->
         <g pointer-events="none" opacity="0.38">
@@ -1922,8 +2151,14 @@
         if (pointerState.dragging) return;
         e.stopPropagation();
         const tab = el.dataset.shipTab;
+        const kind = el.dataset.shipKind || "ondemand";
+        const shipIslandId = el.dataset.shipIsland || island.id;
         if (window.SugboFX) window.SugboFX.boatBell();
-        if (tab && cb && cb.openTab) cb.openTab(tab);
+        if (cb && typeof cb.startIslandReview === "function") {
+          cb.startIslandReview(shipIslandId, kind);
+        } else if (tab && cb && cb.openTab) {
+          cb.openTab(tab);
+        }
       };
       el.addEventListener("click", handler);
       el.addEventListener("keydown", (e) => {

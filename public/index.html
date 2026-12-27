@@ -1061,7 +1061,110 @@
       filter: drop-shadow(0 0 8px rgba(186, 230, 253, 0.72));
     }
     .arch-ship-btn[data-ship-kind="due"]:hover .arch-ship-bob {
-      filter: drop-shadow(0 0 10px rgba(248, 113, 113, 0.85));
+      filter: drop-shadow(0 0 12px rgba(248, 113, 113, 0.95));
+    }
+    @keyframes archPirateProwl {
+      0%, 100% { transform: translateY(0px) rotate(-1.6deg); }
+      45% { transform: translateY(-2.4px) rotate(1.9deg); }
+      75% { transform: translateY(-0.8px) rotate(-0.6deg); }
+    }
+    .arch-pirate-prowl {
+      animation: archPirateProwl 3.4s ease-in-out infinite;
+      transform-box: fill-box;
+      transform-origin: center bottom;
+    }
+    @keyframes archPirateAura {
+      0%, 100% { opacity: 0.34; transform: scale(0.95); }
+      50% { opacity: 0.72; transform: scale(1.07); }
+    }
+    .arch-pirate-aura {
+      animation: archPirateAura 2.2s ease-in-out infinite;
+      transform-box: fill-box;
+      transform-origin: center center;
+    }
+    @keyframes archPirateAimFlow {
+      0% { stroke-dashoffset: 24; }
+      100% { stroke-dashoffset: 0; }
+    }
+    .arch-pirate-aim {
+      animation: archPirateAimFlow 1.3s linear infinite;
+    }
+    @keyframes archPirateSmoke {
+      0% { opacity: 0; transform: translate(0px, 0px) scale(0.5); }
+      28% { opacity: 0.65; }
+      100% { opacity: 0; transform: translate(8px, -16px) scale(1.55); }
+    }
+    .arch-pirate-smoke {
+      animation: archPirateSmoke 2.8s ease-out infinite;
+      transform-box: fill-box;
+      transform-origin: center center;
+    }
+    @keyframes archPirateImpact {
+      0%, 100% { opacity: 0.28; transform: scale(0.75); }
+      50% { opacity: 0.92; transform: scale(1.22); }
+    }
+    .arch-pirate-impact {
+      animation: archPirateImpact 1.6s ease-in-out infinite;
+      transform-box: fill-box;
+      transform-origin: center center;
+    }
+    /* Sinking Pirate Ship Accomplishment Animation */
+    @keyframes archPirateSinkHull {
+      0% { transform: translate(0px, 0px) rotate(0deg); opacity: 1; }
+      10% { transform: translate(-3px, -3px) rotate(-6deg); opacity: 1; }
+      22% { transform: translate(2px, 3px) rotate(12deg); opacity: 1; }
+      55% { transform: translate(4px, 24px) rotate(28deg); opacity: 0.96; }
+      85% { transform: translate(6px, 52px) rotate(38deg); opacity: 0.55; }
+      100% { transform: translate(8px, 66px) rotate(44deg); opacity: 0; }
+    }
+    .arch-sink-hull {
+      animation: archPirateSinkHull 2.25s cubic-bezier(0.32, 0.04, 0.55, 0.96) forwards;
+      transform-box: fill-box;
+      transform-origin: center bottom;
+    }
+    @keyframes archPirateSinkFlash {
+      0% { opacity: 0; transform: scale(0.25); }
+      18% { opacity: 0.98; transform: scale(1.28); }
+      45% { opacity: 0.45; transform: scale(1.65); }
+      100% { opacity: 0; transform: scale(2.0); }
+    }
+    .arch-sink-flash {
+      animation: archPirateSinkFlash 0.95s ease-out forwards;
+      transform-box: fill-box;
+      transform-origin: center center;
+    }
+    @keyframes archPirateSplashRing {
+      0% { opacity: 0; transform: scale(0.35); }
+      22% { opacity: 0.9; }
+      100% { opacity: 0; transform: scale(2.15); }
+    }
+    .arch-sink-splash {
+      animation: archPirateSplashRing 1.7s ease-out 0.25s forwards;
+      opacity: 0;
+      transform-box: fill-box;
+      transform-origin: center center;
+    }
+    @keyframes archPirateBubble {
+      0% { opacity: 0; transform: translateY(10px) scale(0.5); }
+      25% { opacity: 0.85; }
+      100% { opacity: 0; transform: translateY(-22px) scale(1.15); }
+    }
+    .arch-sink-bubble {
+      animation: archPirateBubble 1.35s ease-out forwards;
+      opacity: 0;
+      transform-box: fill-box;
+      transform-origin: center center;
+    }
+    @keyframes archPirateBannerRise {
+      0% { opacity: 0; transform: translateY(10px) scale(0.84); }
+      18% { opacity: 1; transform: translateY(-6px) scale(1.04); }
+      78% { opacity: 1; transform: translateY(-18px) scale(1); }
+      100% { opacity: 0; transform: translateY(-28px) scale(0.95); }
+    }
+    .arch-sink-banner {
+      animation: archPirateBannerRise 2.45s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+      transform-box: fill-box;
+      transform-origin: center center;
     }
     @keyframes archWakePulse {
       0%, 100% { opacity: 0.16; transform: scaleX(0.98); }
@@ -1453,6 +1556,11 @@
     }
 
     #archipelagoSvg.arch-camera-moving .arch-ship-bob,
+    #archipelagoSvg.arch-camera-moving .arch-pirate-prowl,
+    #archipelagoSvg.arch-camera-moving .arch-pirate-aura,
+    #archipelagoSvg.arch-camera-moving .arch-pirate-aim,
+    #archipelagoSvg.arch-camera-moving .arch-pirate-smoke,
+    #archipelagoSvg.arch-camera-moving .arch-pirate-impact,
     #archipelagoSvg.arch-camera-moving .arch-wake-pulse,
     #archipelagoSvg.arch-camera-moving .arch-wave-1,
     #archipelagoSvg.arch-camera-moving .arch-wave-2,
@@ -1468,7 +1576,9 @@
 
     @media (prefers-reduced-motion: reduce) {
       .fx-float-label, .fx-shake-pop, .fx-pulse-pop,
-      .arch-ship-bob, .arch-wake-pulse, .arch-wave-1, .arch-wave-2,
+      .arch-ship-bob, .arch-pirate-prowl, .arch-pirate-aura, .arch-pirate-aim,
+      .arch-pirate-smoke, .arch-pirate-impact,
+      .arch-wake-pulse, .arch-wave-1, .arch-wave-2,
       .arch-cloud-1, .arch-cloud-2, .arch-gull-1, .arch-gull-2,
       .arch-frontier-ring, .arch-reef-breathe, .arch-landmark-float,
       .arch-smoke, .arch-start-bounce, .arch-slide-from-right, .arch-slide-from-left {
@@ -2225,10 +2335,10 @@
   <div id="toast" class="hidden fixed bottom-20 right-4 left-4 sm:left-auto z-50 bg-slate-900 text-white text-xs font-bold px-4 py-3 rounded-2xl shadow-xl fade-in text-center sm:text-left"></div>
 
   <!-- APP-WIDE SOUND/VISUAL FX ENGINE, ARCHIPELAGO MAP & 8-GAME RECALL ARCADE -->
-  <script src="/fx-engine.js?v=25"></script>
+  <script src="/fx-engine.js?v=26"></script>
   <script src="/archipelago-data.js?v=30"></script>
-  <script src="/archipelago-map.js?v=36"></script>
-  <script src="/games-engine.js?v=19"></script>
+  <script src="/archipelago-map.js?v=37"></script>
+  <script src="/games-engine.js?v=20"></script>
   <script>
     // =========================================================================
     // EMBEDDED GZIPPED BASE64 DATABASE (5,000 REAL CEBUANO WORDS, 500 LESSONS)
@@ -2898,17 +3008,70 @@
       return `${(days / 365).toFixed(1)}y`;
     }
 
-    function getDueWords() {
+    function getIslandById(islandId) {
+      if (!islandId) return null;
+      const islands = (window.SUGBO_ARCHIPELAGO_DATA && window.SUGBO_ARCHIPELAGO_DATA.ISLANDS) || [];
+      return islands.find(isl => isl.id === islandId) || null;
+    }
+
+    function getIslandRankBounds(islandId) {
+      const isl = getIslandById(islandId);
+      if (!isl) return null;
+      const minRank = (isl.unitStart - 1) * 10 * WORDS_PER_LESSON + 1;
+      const maxRank = isl.unitEnd * 10 * WORDS_PER_LESSON;
+      return { minRank, maxRank, island: isl };
+    }
+
+    function isRankInIsland(rank, islandId) {
+      if (!islandId) return true;
+      const bounds = getIslandRankBounds(islandId);
+      if (!bounds) return true;
+      return rank >= bounds.minRank && rank <= bounds.maxRank;
+    }
+
+    function getPirateShipCountForDue(dueCount) {
+      return dueCount > 0 ? Math.ceil(dueCount / 20) : 0;
+    }
+
+    function getDueWords(islandId = null) {
       const now = Date.now();
       const due = [];
       for (const [rankStr, data] of Object.entries(state.srs)) {
+        const rank = Number(rankStr);
+        if (!isRankInIsland(rank, islandId)) continue;
         if (data.nextReview <= now) {
-          const idx = Number(rankStr) - 1;
+          const idx = rank - 1;
           if (VOCAB[idx]) due.push(VOCAB[idx]);
         }
       }
       due.sort((a, b) => (state.srs[a[0]].nextReview - state.srs[b[0]].nextReview));
       return due;
+    }
+
+    function getLearnedWordsForIsland(islandId = null) {
+      const seen = new Set();
+      const out = [];
+      for (const rankStr of Object.keys(state.srs)) {
+        const rank = Number(rankStr);
+        if (!isRankInIsland(rank, islandId) || seen.has(rank)) continue;
+        const item = VOCAB[rank - 1];
+        if (item) {
+          seen.add(rank);
+          out.push(item);
+        }
+      }
+      for (const lessonStr of Object.keys(state.completedLessons || {})) {
+        const lessonNum = Number(lessonStr);
+        if (!Number.isFinite(lessonNum)) continue;
+        const words = getLessonWords(lessonNum);
+        for (const w of words) {
+          const rank = w[0];
+          if (!isRankInIsland(rank, islandId) || seen.has(rank)) continue;
+          seen.add(rank);
+          out.push(w);
+        }
+      }
+      return out;
     }
 
     function updateStreak() {
@@ -3797,7 +3960,7 @@
 
       const startBtn = document.getElementById("startSrsBtn");
       startBtn.disabled = due.length === 0;
-      startBtn.textContent = due.length > 0 ? `Start Due Review (${Math.min(15, due.length)} Cards)` : "All Caught Up!";
+      startBtn.textContent = due.length > 0 ? `Start Due Review (${Math.min(5, due.length)} Words)` : "All Caught Up!";
 
       const listEl = document.getElementById("srsScheduleList");
       const entries = Object.entries(state.srs)
@@ -4204,26 +4367,39 @@
       openSessionView();
     }
 
-    function startSrsSession(includeAllLearned = false) {
-      let pool = getDueWords();
-      if (includeAllLearned && pool.length === 0) {
-        pool = Object.keys(state.srs)
-          .map(r => VOCAB[Number(r) - 1])
-          .filter(Boolean)
+    function startSrsSession(includeAllLearned = false, islandId = null) {
+      const REVIEW_SESSION_WORDS = 5;
+      const island = getIslandById(islandId);
+      const duePool = getDueWords(islandId);
+      let pool = duePool.slice();
+      if (includeAllLearned && pool.length < REVIEW_SESSION_WORDS) {
+        const seen = new Set(pool.map(w => w[0]));
+        const extra = getLearnedWordsForIsland(islandId)
+          .filter(w => !seen.has(w[0]))
           .sort(() => Math.random() - 0.5);
+        pool = pool.concat(extra);
       }
       if (!pool.length) {
-        showToast("Complete a lesson first to unlock SRS review!");
+        if (island) {
+          showToast(
+            includeAllLearned
+              ? `Complete a lesson on ${island.name} first to review its words!`
+              : `No words are due for review on ${island.name}!`
+          );
+        } else {
+          showToast("Complete a lesson first to unlock SRS review!");
+        }
         return;
       }
-      const batch = pool.slice(0, 15);
+      const batch = pool.slice(0, REVIEW_SESSION_WORDS);
+      const stageTag = island ? `${island.name} Review` : "SRS Review";
       const steps = batch.map((w, i) => {
         const mode = pickExerciseMode(w);
         const defaultTyping = (mode === "en_to_ceb" || mode === "tl_to_ceb" || mode === "fill_blank") && (state.typingMode || i % 2 === 1);
         return {
           id: `srs_${w[0]}_${i}`,
           stage: 4,
-          stageLabel: "SRS Review",
+          stageLabel: stageTag,
           mode,
           format: defaultTyping ? "typing" : "choice",
           item: w,
@@ -4234,6 +4410,10 @@
       session = {
         type: "srs",
         lessonNum: null,
+        islandId: island ? island.id : null,
+        islandName: island ? island.name : null,
+        isPirateRaid: Boolean(island && duePool.length > 0),
+        initialPirateCount: island ? getPirateShipCountForDue(duePool.length) : 0,
         lessonWords: batch,
         queue: steps,
         retryQueue: [],
@@ -4253,6 +4433,7 @@
         matchState: null,
         checkpointTracker: null,
         activeCheckpoint: null,
+        reviewFinaleDone: false,
       };
       openSessionView();
     }
@@ -4387,6 +4568,11 @@
           session.inMistakeReview = true;
           session.queue = session.retryQueue.splice(0);
           showToast("Mistake Review — let's lock in the ones you missed!");
+        } else if (session.type === "srs" && !session.reviewFinaleDone && window.SugboGames) {
+          if (triggerReviewFinaleGame()) return;
+          session.reviewFinaleDone = true;
+          finishSession();
+          return;
         } else {
           finishSession();
           return;
@@ -4975,6 +5161,8 @@
             meta ? meta.title : "Recall Mini-Game";
           document.getElementById("checkpointGameDesc").textContent =
             meta ? meta.desc : "Complete this mini-game with your lesson words to continue!";
+          const startBtnLabel = document.querySelector("#startCheckpointGameBtn span");
+          if (startBtnLabel) startBtnLabel.textContent = "Start Checkpoint Game";
           cardEl.classList.remove("hidden");
         }
 
@@ -4991,6 +5179,78 @@
       return false;
     }
 
+    function triggerReviewFinaleGame() {
+      if (!session || session.type !== "srs" || session.reviewFinaleDone || !window.SugboGames) {
+        return false;
+      }
+      const words = session.lessonWords || [];
+      const eligible = typeof window.SugboGames.getEligibleCheckpointGames === "function"
+        ? window.SugboGames.getEligibleCheckpointGames(words)
+        : ["falling_words", "crossword", "word_search", "memory_flip", "scramble", "speed_blitz", "true_false"];
+      if (!eligible || !eligible.length) return false;
+
+      const gameId = eligible[Math.floor(Math.random() * eligible.length)];
+      const meta = typeof window.SugboGames.getGameMeta === "function"
+        ? window.SugboGames.getGameMeta(gameId)
+        : null;
+
+      session.activeCheckpoint = {
+        gameId,
+        checkpointNumber: 1,
+        stage: "intro",
+        isReviewFinale: true,
+      };
+      document.body.dataset.checkpointGame = gameId;
+
+      if (window.SugboFX && typeof window.SugboFX.stopMusic === "function") {
+        window.SugboFX.stopMusic();
+      }
+
+      document.getElementById("sessionProgressBar").style.width = "100%";
+      document.getElementById("sessionCounter").textContent = `${session.totalInitial} / ${session.totalInitial}`;
+      document.getElementById("sessionPromptCard").classList.add("hidden");
+      document.getElementById("revealPanel").classList.add("hidden");
+      document.getElementById("lessonCheckpointMeta").classList.add("hidden");
+      const stageEl = document.getElementById("lessonCheckpointStage");
+      if (stageEl) {
+        stageEl.classList.add("hidden");
+        stageEl.innerHTML = "";
+      }
+
+      const cardEl = document.getElementById("lessonCheckpointCard");
+      if (cardEl) {
+        const iconWrap = document.getElementById("checkpointGameIconWrap");
+        if (iconWrap) {
+          if (typeof window.SugboGames.renderGameLogoSvg === "function") {
+            iconWrap.className = "w-16 h-16 mx-auto rounded-2xl overflow-hidden shadow-md flex items-center justify-center";
+            iconWrap.innerHTML = window.SugboGames.renderGameLogoSvg(gameId);
+          } else {
+            iconWrap.className = "w-16 h-16 mx-auto rounded-3xl bg-emerald-50 text-emerald-600 flex items-center justify-center game-icon-box";
+            iconWrap.innerHTML = `<i data-lucide="${meta ? meta.icon : "gamepad-2"}" class="w-8 h-8"></i>`;
+          }
+        }
+        const wordCount = words.length;
+        const islandPrefix = session.islandName ? `${session.islandName} Review` : "Review Finale";
+        document.getElementById("checkpointEyebrow").textContent =
+          `${islandPrefix} · ${wordCount} Word${wordCount === 1 ? "" : "s"} Reviewed · Final Mini-Game`;
+        document.getElementById("checkpointGameTitle").textContent =
+          meta ? meta.title : "Review Mini-Game";
+        document.getElementById("checkpointGameDesc").textContent =
+          meta ? meta.desc : "Complete this final mini-game with your reviewed words to finish!";
+        const startBtnLabel = document.querySelector("#startCheckpointGameBtn span");
+        if (startBtnLabel) startBtnLabel.textContent = "Play Review Mini-Game";
+        cardEl.classList.remove("hidden");
+      }
+
+      if (window.SugboFX) {
+        window.SugboFX.comboMilestone(5);
+        window.SugboFX.burst(document.getElementById("lessonCheckpointCard"), "#58cc02", 24);
+      }
+      if (window.lucide) lucide.createIcons();
+      window.scrollTo(0, 0);
+      return true;
+    }
+
     function startActiveCheckpointGame(origin) {
       if (!session || !session.activeCheckpoint || !window.SugboGames) return;
       const cp = session.activeCheckpoint;
@@ -5002,14 +5262,22 @@
       const stageEl = document.getElementById("lessonCheckpointStage");
       stageEl.classList.remove("hidden");
 
+      const isReviewFinale = Boolean(cp.isReviewFinale);
+      const subtitleLabel = isReviewFinale
+        ? `${session.islandName ? `${session.islandName} Review` : "SRS Review"} · Final Mini-Game`
+        : "";
+
       window.SugboGames.launchCheckpointGame({
         gameId: cp.gameId,
         containerEl: stageEl,
         lessonWords: session.lessonWords,
         checkpointNumber: cp.checkpointNumber,
-        lessonNum: session.lessonNum,
+        lessonNum: session.lessonNum || 1,
         onComplete: resumeLessonAfterCheckpoint,
         origin,
+        isReviewFinale,
+        subtitleLabel,
+        continueLabel: isReviewFinale ? "Finish Review →" : "Continue Lesson →",
       });
     }
 
@@ -5018,6 +5286,10 @@
       if (!session) return;
       if (summary && Number.isFinite(summary.xpEarned)) {
         session.xpEarned += summary.xpEarned;
+      }
+      const wasReviewFinale = Boolean(session.activeCheckpoint && session.activeCheckpoint.isReviewFinale);
+      if (wasReviewFinale) {
+        session.reviewFinaleDone = true;
       }
       session.activeCheckpoint = null;
       delete document.body.dataset.checkpointGame;
@@ -5122,16 +5394,30 @@
       const comp = document.getElementById("sessionCompleteCard");
       comp.classList.remove("hidden");
       const cpCount = session.checkpointTracker ? session.checkpointTracker.completedCheckpoints : 0;
+      const islandDueAfter = session.type === "srs" && session.islandId ? getDueWords(session.islandId).length : 0;
+      const newPirateCount = session.type === "srs" && session.islandId ? getPirateShipCountForDue(islandDueAfter) : 0;
+      const piratesDefeated = session.type === "srs" && session.islandId
+        ? Math.max(0, (session.initialPirateCount || 0) - newPirateCount)
+        : 0;
+
       document.getElementById("completeTitle").textContent = newlyConqueredUnit
         ? `${newlyConqueredUnit.subregionName} Conquered!`
         : session.type === "lesson"
           ? `Lesson ${session.lessonNum} Complete!`
-          : "SRS Review Complete!";
+          : piratesDefeated > 0
+            ? (piratesDefeated === 1 ? "Pirate Ship Defeated!" : `${piratesDefeated} Pirate Ships Defeated!`)
+            : session.islandName
+              ? `${session.islandName} Review Complete!`
+              : "SRS Review Complete!";
       document.getElementById("completeSub").textContent = newlyConqueredUnit
         ? `Maayo kaayo! You conquered Unit ${newlyConqueredUnit.id} on ${newlyConqueredUnit.islandName}${newlyConqueredUnit.id < 50 ? ` and unlocked Unit ${newlyConqueredUnit.id + 1}!` : " — the entire archipelago is yours!"}`
         : session.type === "lesson"
           ? `Maayo kaayo! Completed ${session.totalInitial} exercises across all 4 stages${cpCount > 0 ? ` and ${cpCount} unique checkpoint mini-game${cpCount === 1 ? "" : "s"}` : ""}.`
-          : `Great recall! Reviewed ${session.totalInitial} scheduled cards.`;
+          : piratesDefeated > 0
+            ? `Maayo kaayo! You reviewed ${session.totalInitial} ${session.islandName} words and cleared the final mini-game. Return to ${session.islandName} to watch the pirate ship sink!`
+            : session.islandName
+              ? `Great recall! Reviewed ${session.totalInitial} ${session.islandName} words and completed the final mini-game.${islandDueAfter > 0 ? ` ${islandDueAfter} word${islandDueAfter === 1 ? "" : "s"} still due on ${session.islandName}.` : ""}`
+              : `Great recall! Reviewed ${session.totalInitial} words and completed the final mini-game.`;
       document.getElementById("completeXp").textContent = `+${session.xpEarned} XP`;
       document.getElementById("completeAcc").textContent = `${acc}%`;
       document.getElementById("completeCombo").textContent = `${session.bestCombo}×`;
@@ -6199,7 +6485,8 @@
             getState: () => state,
             getLessonWords,
             getNextLessonNumber,
-            getDueCount: () => getDueWords().length,
+            getDueCount: (islandId) => getDueWords(islandId || null).length,
+            startIslandReview: (islandId, kind) => startSrsSession(kind === "ondemand", islandId || null),
             isLessonUnlocked,
             isUnitUnlocked,
             isUnitCompleted,
