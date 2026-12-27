@@ -5434,7 +5434,7 @@
       document.getElementById("fcTl").innerHTML = renderTagalogMeaningHtml(parsed);
       document.getElementById("fcSentences").innerHTML = renderSentencesHtml(parsed);
 
-      const showSrsButtons = session.type === "srs" || Boolean(cur.isFinalWordCheck);
+      const showSrsButtons = session.type === "srs";
       document.getElementById("srsRatingWrap").classList.toggle("hidden", !showSrsButtons);
       document.getElementById("continueStepWrap").classList.toggle("hidden", showSrsButtons);
 
@@ -5751,8 +5751,24 @@
       if (window.SugboFX && typeof window.SugboFX.stopMusic === "function") window.SugboFX.stopMusic();
       delete document.body.dataset.checkpointGame;
       updateStreak();
-      // Ensure every word practiced in the lesson is recorded in SM-2 even if exited/skipped rating
-      if (session.lessonWords) {
+      // After completing a lesson, automatically classify all 10 lesson words as due for review
+      // so a pirate ship appears immediately and spaced-repetition rating happens during review sessions.
+      if (session.type === "lesson" && session.lessonWords) {
+        const dueNowTs = Date.now();
+        session.lessonWords.forEach(w => {
+          const rank = w[0];
+          const prev = state.srs[rank];
+          state.srs[rank] = {
+            reps: prev ? prev.reps : 0,
+            interval: prev ? prev.interval : 0,
+            ef: prev ? prev.ef : 2.5,
+            lapses: prev ? (prev.lapses || 0) : 0,
+            nextReview: dueNowTs,
+            lastMode: prev && prev.lastMode ? prev.lastMode : "lesson",
+          };
+          session.wordRatedRanks.add(rank);
+        });
+      } else if (session.lessonWords) {
         session.lessonWords.forEach(w => {
           const rank = w[0];
           if (!session.wordRatedRanks.has(rank)) {
