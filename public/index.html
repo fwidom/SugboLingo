@@ -323,6 +323,10 @@
       border-color: #fb7185 !important;
       color: #ffe4e6 !important;
     }
+    body.dark-mode #exerciseBadge {
+      background-color: rgba(148, 163, 184, 0.14) !important;
+      color: #cbd5e1 !important;
+    }
 
     /* Categorized Cards Nested Dropdowns (Island -> Unit -> Lesson) */
     .dict-dd > summary {
@@ -2244,8 +2248,8 @@
       <div id="gamesStageWrap" class="hidden min-w-0"></div>
     </section>
 
-    <!-- VIEW 5: ACTIVE TRAINING SESSION (DUOLINGO MULTI-STAGE EXERCISE SCREEN) -->
-    <section id="view-session" class="hidden max-w-2xl w-full mx-auto space-y-3.5 sm:space-y-4 fade-in min-w-0">
+    <!-- VIEW 5: ACTIVE TRAINING SESSION (FOCUSED EXERCISE SCREEN) -->
+    <section id="view-session" class="hidden max-w-2xl w-full mx-auto space-y-3 sm:space-y-3.5 fade-in min-w-0">
       <!-- Top Session Bar -->
       <div class="flex items-center gap-2 sm:gap-3">
         <button id="exitSessionBtn" aria-label="Exit Lesson" class="p-1.5 sm:p-2 rounded-xl hover:bg-slate-200/70 word-sub shrink-0 min-w-[36px] min-h-[36px] flex items-center justify-center" title="Exit Lesson">
@@ -2263,47 +2267,28 @@
         </button>
       </div>
 
-      <!-- Stage Progress Stepper (4 Duolingo Lesson Stages) -->
-      <div id="sessionStageBar" class="hidden grid grid-cols-4 gap-1.5 sm:gap-2"></div>
-
-      <!-- 10-Word Mini-Game Checkpoint Progress Readout -->
-      <div id="lessonCheckpointMeta" class="hidden flex items-center justify-between gap-2 px-1 text-[11px] font-bold word-sub">
-        <span class="flex items-center gap-1.5 min-w-0">
-          <i data-lucide="gamepad-2" class="w-3.5 h-3.5 text-emerald-600 shrink-0"></i>
-          <span id="lessonCheckpointProgressText" class="truncate">Next mini-game checkpoint: 0 / 10 words</span>
-        </span>
-        <span id="lessonCheckpointCountText" class="font-mono-num shrink-0 opacity-80">Unique games</span>
-      </div>
-
       <!-- Prompt Card -->
-      <div id="sessionPromptCard" class="surface-card bg-white rounded-3xl border-2 border-slate-200 p-4 sm:p-7 shadow-sm space-y-4 sm:space-y-5 min-w-0">
-        <div class="flex items-center justify-between gap-2 flex-wrap">
-          <div class="flex items-center gap-2 flex-wrap min-w-0">
-            <span id="exerciseBadge" class="text-[11px] font-extrabold uppercase tracking-wider text-emerald-700">
-              Cebuano &rarr; English
-            </span>
-            <span id="exerciseFormatLabel" class="text-[11px] font-semibold word-sub">
-              &bull; Multiple Choice
-            </span>
-          </div>
-          <span id="wordRankBadge" class="font-mono-num text-xs font-semibold word-sub">Word #1</span>
+      <div id="sessionPromptCard" class="surface-card bg-white rounded-3xl border-2 border-slate-200 p-4 sm:p-6 shadow-sm space-y-4 min-w-0">
+        <div class="flex items-center justify-between gap-2">
+          <span id="exerciseBadge" class="inline-flex items-center px-2.5 py-1 rounded-full text-[11px] font-extrabold uppercase tracking-wider bg-emerald-50 text-emerald-700">
+            Cebuano &rarr; English
+          </span>
+          <span id="exerciseRetryTag" class="hidden text-[11px] font-extrabold uppercase tracking-wider text-amber-600">Retry</span>
         </div>
 
-        <div class="min-w-0 space-y-2.5">
-          <p id="exerciseInstruction" class="text-xs font-bold uppercase tracking-wider word-sub">Select the English meaning</p>
-          <div id="exercisePrompt" class="word-headword text-xl sm:text-3xl font-extrabold leading-snug break-words">sa</div>
-          <div id="exerciseMetaFields" class="hidden flex flex-wrap gap-2 pt-0.5"></div>
+        <div class="min-w-0 space-y-2">
+          <div id="exercisePrompt" class="word-headword text-2xl sm:text-3xl font-extrabold leading-snug break-words">sa</div>
           <div id="exerciseSubPrompt" class="hidden sentence-card text-xs sm:text-sm word-body break-words leading-relaxed"></div>
         </div>
 
         <!-- Multiple Choice Container -->
-        <div id="choicesContainer" class="grid grid-cols-1 gap-2.5 pt-1"></div>
+        <div id="choicesContainer" class="grid grid-cols-1 gap-2.5 pt-0.5"></div>
 
-        <!-- Tap-to-Match Pairs Container (Stage 2 Duolingo Checkpoint) -->
-        <div id="matchPairsContainer" class="hidden space-y-3 pt-1">
+        <!-- Tap-to-Match Pairs Container -->
+        <div id="matchPairsContainer" class="hidden space-y-2.5">
           <div class="flex items-center justify-between text-[11px] font-bold uppercase tracking-wider word-sub px-0.5">
             <span>Cebuano</span>
-            <span id="matchProgressLabel" class="font-mono-num">0 / 5 matched</span>
+            <span id="matchProgressLabel" class="font-mono-num">0 / 5</span>
             <span id="matchRightColLabel">Meaning</span>
           </div>
           <div class="grid grid-cols-2 gap-2.5 sm:gap-3">
@@ -2313,16 +2298,16 @@
         </div>
 
         <!-- Typing Input Container -->
-        <div id="typingContainer" class="hidden space-y-3 pt-1">
+        <div id="typingContainer" class="hidden space-y-3 pt-0.5">
           <div id="typingHintBox" class="hidden entry-field-compact flex items-center justify-between gap-2">
-            <span class="entry-field-label">Letter Hint</span>
+            <span class="entry-field-label">Hint</span>
             <span id="typingHintText" class="font-mono-num text-sm font-bold tracking-widest word-headword"></span>
           </div>
-          <input id="typingInput" type="text" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="Type the Cebuano word..."
+          <input id="typingInput" type="text" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="Type in Cebuano..."
             class="input-field w-full px-4 py-3.5 rounded-2xl border-2 border-slate-300 focus:border-[#58cc02] focus:outline-none text-base font-bold" />
           <div class="flex flex-wrap sm:flex-nowrap gap-2">
             <button id="checkTypingBtn" type="button" class="duo-btn flex-1 py-3 rounded-2xl bg-[#58cc02] hover:bg-[#4ec000] text-white font-extrabold text-sm uppercase border-b-4 border-[#46a302] min-h-[46px]">
-              Check Answer
+              Check
             </button>
             <button id="typingHintBtn" type="button" class="surface-card px-3.5 py-3 rounded-2xl border-2 border-slate-200 text-xs font-bold text-amber-600 hover:border-amber-400 min-h-[46px] flex items-center justify-center gap-1">
               <i data-lucide="lightbulb" class="w-3.5 h-3.5"></i>
@@ -2335,46 +2320,41 @@
         </div>
       </div>
 
-      <!-- Full Flashcard Reveal & Continue / SM-2 Rating Panel -->
-      <div id="revealPanel" class="hidden rounded-3xl border-2 p-4 sm:p-6 space-y-4 fade-in">
+      <!-- Compact Flashcard Reveal & Continue / SM-2 Rating Panel -->
+      <div id="revealPanel" class="hidden rounded-3xl border-2 p-4 sm:p-5 space-y-3 fade-in">
         <div class="flex items-center justify-between gap-2">
           <div class="min-w-0">
             <div class="flex items-center gap-2 min-w-0">
-              <i id="revealStatusIcon" data-lucide="check-circle-2" class="w-5 h-5 sm:w-6 sm:h-6 shrink-0"></i>
-              <span id="revealStatusText" class="font-extrabold text-base sm:text-lg truncate">Sakto! Correct</span>
+              <i id="revealStatusIcon" data-lucide="check-circle-2" class="w-5 h-5 shrink-0"></i>
+              <span id="revealStatusText" class="font-extrabold text-base truncate">Sakto!</span>
             </div>
-            <p id="revealNote" class="hidden text-xs font-semibold opacity-90 mt-0.5 pl-7 sm:pl-8"></p>
+            <p id="revealNote" class="hidden text-xs font-semibold opacity-90 mt-0.5 pl-7"></p>
           </div>
           <span id="revealXpBadge" class="font-mono-num text-xs font-extrabold px-2.5 py-1 rounded-lg bg-white/80 text-emerald-700 shrink-0">+10 XP</span>
         </div>
 
-        <!-- Complete Word Flashcard -->
-        <div id="revealFlashcardWrap" class="reveal-card-inner bg-white/95 rounded-2xl p-4 sm:p-5 border border-slate-200/80 space-y-3.5">
+        <!-- Compact Word Flashcard -->
+        <div id="revealFlashcardWrap" class="reveal-card-inner bg-white/95 rounded-2xl p-3.5 sm:p-4 border border-slate-200/80 space-y-2.5">
           <div class="flex items-baseline justify-between gap-2 flex-wrap">
-            <span id="fcWord" class="word-headword text-2xl font-extrabold">sa</span>
-            <span id="fcStats" class="font-mono-num text-[11px] font-semibold word-sub">Rank #1</span>
+            <span id="fcWord" class="word-headword text-xl sm:text-2xl font-extrabold">sa</span>
+            <span id="fcMetaInline" class="text-xs font-semibold word-sub"></span>
           </div>
 
-          <div id="fcMetaFields" class="grid grid-cols-2 sm:grid-cols-3 gap-2"></div>
-
-          <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-sm">
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 text-sm">
             <div class="sense-box-en">
-              <div class="sense-label text-[10px] font-extrabold uppercase tracking-wider">English Meaning</div>
-              <div id="fcEn" class="word-body font-medium mt-1.5 break-words leading-relaxed"></div>
+              <div class="sense-label text-[10px] font-extrabold uppercase tracking-wider">English</div>
+              <div id="fcEn" class="word-body font-medium mt-1 break-words leading-snug"></div>
             </div>
             <div class="sense-box-tl">
-              <div class="sense-label text-[10px] font-extrabold uppercase tracking-wider">Tagalog Equivalent</div>
-              <div id="fcTl" class="word-body font-medium mt-1.5 break-words leading-relaxed"></div>
+              <div class="sense-label text-[10px] font-extrabold uppercase tracking-wider">Tagalog</div>
+              <div id="fcTl" class="word-body font-medium mt-1 break-words leading-snug"></div>
             </div>
           </div>
 
-          <div class="space-y-2 pt-0.5">
-            <div class="text-[10px] font-extrabold uppercase tracking-wider word-sub">Example Sentences</div>
-            <div id="fcSentences" class="space-y-2"></div>
-          </div>
+          <div id="fcSentences" class="space-y-1.5"></div>
         </div>
 
-        <!-- Duolingo Fast Continue Button (Intermediate Lesson Steps & Match Pairs) -->
+        <!-- Continue Button -->
         <div id="continueStepWrap" class="hidden">
           <button id="continueStepBtn" type="button" class="duo-btn w-full py-3.5 rounded-2xl bg-[#58cc02] hover:bg-[#4ec000] text-white font-extrabold text-sm uppercase tracking-wide border-b-4 border-[#46a302] flex items-center justify-center gap-2 min-h-[48px]">
             <span>Continue</span>
@@ -2382,9 +2362,9 @@
           </button>
         </div>
 
-        <!-- SM-2 Spaced Repetition Rating Buttons (Final Word Recall & SRS Reviews) -->
+        <!-- SM-2 Spaced Repetition Rating Buttons (SRS Reviews only) -->
         <div id="srsRatingWrap">
-          <div class="text-[11px] font-extrabold uppercase tracking-wider opacity-80 mb-2">Rate recall for Spaced Repetition (Enter = Good):</div>
+          <div class="text-[11px] font-extrabold uppercase tracking-wider opacity-80 mb-2">Rate recall</div>
           <div class="grid grid-cols-4 gap-1.5 sm:gap-2">
             <button data-quality="1" class="srs-rate-btn duo-btn py-2.5 px-1 rounded-xl bg-rose-500 hover:bg-rose-600 text-white font-extrabold text-xs border-b-4 border-rose-700 min-h-[48px]">
               Again<div class="text-[10px] font-semibold opacity-90" id="intLabel1">Now</div>
@@ -2402,28 +2382,24 @@
         </div>
       </div>
 
-      <!-- 10-Word Encounter Checkpoint Mini-Game Gate Card -->
-      <div id="lessonCheckpointCard" class="hidden surface-card bg-white rounded-3xl border-2 border-emerald-300 p-5 sm:p-7 text-center space-y-4 fade-in shadow-sm">
+      <!-- Mini-Game Checkpoint Gate Card -->
+      <div id="lessonCheckpointCard" class="hidden surface-card bg-white rounded-3xl border-2 border-emerald-300 p-6 sm:p-7 text-center space-y-4 fade-in shadow-sm">
         <div class="w-16 h-16 mx-auto rounded-3xl bg-emerald-50 text-emerald-600 flex items-center justify-center game-icon-box" id="checkpointGameIconWrap">
           <i data-lucide="gamepad-2" class="w-8 h-8"></i>
         </div>
-        <div class="space-y-1.5">
+        <div class="space-y-1">
           <div id="checkpointEyebrow" class="text-[11px] font-extrabold uppercase tracking-wider text-emerald-600">
-            Checkpoint #1 &middot; All 10 Lesson Words Encountered
+            Checkpoint
           </div>
           <h2 id="checkpointGameTitle" class="word-headword text-2xl sm:text-3xl font-black tracking-tight">
-            Mini-Game Checkpoint
+            Mini-Game
           </h2>
-          <p id="checkpointGameDesc" class="word-sub text-sm max-w-md mx-auto leading-relaxed">
-            Play this quick recall game using your lesson words to unlock the next part of the lesson!
-          </p>
         </div>
         <div class="pt-1">
-          <button id="startCheckpointGameBtn" type="button" class="duo-btn w-full sm:w-auto px-7 py-3.5 rounded-2xl bg-[#58cc02] hover:bg-[#4ec000] text-white font-extrabold text-sm uppercase tracking-wide border-b-4 border-[#46a302] inline-flex items-center justify-center gap-2 min-h-[48px]">
-            <span>Start Checkpoint Game</span>
+          <button id="startCheckpointGameBtn" type="button" class="duo-btn w-full sm:w-auto px-8 py-3.5 rounded-2xl bg-[#58cc02] hover:bg-[#4ec000] text-white font-extrabold text-sm uppercase tracking-wide border-b-4 border-[#46a302] inline-flex items-center justify-center gap-2 min-h-[48px]">
+            <span>Play</span>
             <i data-lucide="play" class="w-4 h-4"></i>
           </button>
-          <p class="text-[11px] word-sub mt-2.5">Complete this mini-game to continue your lesson &mdash; games never repeat in the same session.</p>
         </div>
       </div>
 
@@ -2436,11 +2412,11 @@
           <i data-lucide="trophy" class="w-9 h-9 sm:w-11 sm:h-11"></i>
         </div>
         <h2 id="completeTitle" class="word-headword text-xl sm:text-2xl font-black">Lesson Complete!</h2>
-        <p id="completeSub" class="text-sm word-sub">Maayo kaayo! All stages completed and saved to your Spaced Repetition schedule.</p>
-        <div class="grid grid-cols-3 gap-2 sm:gap-3 max-w-md mx-auto py-2">
+        <p id="completeSub" class="hidden text-sm word-sub"></p>
+        <div class="grid grid-cols-3 gap-2 sm:gap-3 max-w-md mx-auto py-1">
           <div class="entry-field text-center py-3">
             <div id="completeXp" class="font-mono-num text-lg sm:text-2xl font-black text-amber-600">+320 XP</div>
-            <div class="entry-field-label mt-0.5">Earned</div>
+            <div class="entry-field-label mt-0.5">XP</div>
           </div>
           <div class="entry-field text-center py-3">
             <div id="completeAcc" class="font-mono-num text-lg sm:text-2xl font-black text-emerald-600">100%</div>
@@ -2448,10 +2424,10 @@
           </div>
           <div class="entry-field text-center py-3">
             <div id="completeCombo" class="font-mono-num text-lg sm:text-2xl font-black text-sky-600">10&times;</div>
-            <div class="entry-field-label mt-0.5">Best Streak</div>
+            <div class="entry-field-label mt-0.5">Streak</div>
           </div>
         </div>
-        <div class="flex flex-wrap justify-center gap-2.5 pt-2">
+        <div class="flex flex-wrap justify-center gap-2.5 pt-1">
           <button id="nextLessonAfterBtn" class="duo-btn w-full sm:w-auto px-6 py-3.5 rounded-2xl bg-[#58cc02] hover:bg-[#4ec000] text-white font-extrabold text-sm uppercase border-b-4 border-[#46a302]">
             Next Lesson &rarr;
           </button>
@@ -4097,11 +4073,13 @@
       return "";
     }
 
-    function renderSentencesHtml(parsed) {
+    function renderSentencesHtml(parsed, opts = {}) {
+      const { limit = Infinity, hideEmpty = false } = opts;
       if (!parsed.sentences || !parsed.sentences.length) {
-        return `<div class="sentence-card text-xs word-sub italic">No example sentences available for this entry.</div>`;
+        return hideEmpty ? "" : `<div class="sentence-card text-xs word-sub italic">No example sentences available for this entry.</div>`;
       }
-      return parsed.sentences.map(s => {
+      const list = Number.isFinite(limit) ? parsed.sentences.slice(0, limit) : parsed.sentences;
+      return list.map(s => {
         const transRows = [];
         if (s.en) {
           transRows.push(`
@@ -4840,25 +4818,7 @@
     }
 
     function updateLessonCheckpointMeta() {
-      const metaEl = document.getElementById("lessonCheckpointMeta");
-      const progressEl = document.getElementById("lessonCheckpointProgressText");
-      const countEl = document.getElementById("lessonCheckpointCountText");
-      if (!metaEl) return;
-      if (!session || session.type !== "lesson" || !session.checkpointTracker || session.activeCheckpoint) {
-        metaEl.classList.add("hidden");
-        return;
-      }
-      const tracker = session.checkpointTracker;
-      const encountered = tracker.encounteredInCycle.size;
-      const total = tracker.lessonRankSet.size;
-      metaEl.classList.remove("hidden");
-      if (progressEl) {
-        progressEl.textContent = `Next mini-game checkpoint: ${encountered} / ${total} lesson words encountered`;
-      }
-      if (countEl) {
-        const done = tracker.completedCheckpoints;
-        countEl.textContent = done > 0 ? `${done} played` : "Unique games";
-      }
+      // Decluttered: checkpoint progress readout removed from in-lesson view
     }
 
     function openSessionView() {
@@ -4876,7 +4836,6 @@
       document.getElementById("revealPanel").classList.add("hidden");
       updateSessionOverrideButton();
       updateComboBadge();
-      updateLessonCheckpointMeta();
       switchTab("session");
       if (session && session.type === "lesson" && window.SugboFX && typeof window.SugboFX.startMusic === "function") {
         window.SugboFX.startMusic("lesson_focus");
@@ -4901,34 +4860,8 @@
       }
     }
 
-    function renderStageBar(currentStage) {
-      const bar = document.getElementById("sessionStageBar");
-      if (!bar || !session) return;
-      if (session.type !== "lesson") {
-        bar.classList.add("hidden");
-        return;
-      }
-      bar.classList.remove("hidden");
-      const stages = [
-        { num: 1, label: "1 Recognize" },
-        { num: 2, label: "2 Match" },
-        { num: 3, label: "3 Sentences" },
-        { num: 4, label: currentStage === 5 ? "Mistake Review" : "4 Recall" },
-      ];
-      bar.innerHTML = stages.map(st => {
-        let cls = "stage-chip";
-        let icon = "";
-        if (currentStage === 5 && st.num === 4) {
-          cls += " stage-retry";
-          icon = "↻ ";
-        } else if (st.num < currentStage) {
-          cls += " stage-done";
-          icon = "✓ ";
-        } else if (st.num === currentStage) {
-          cls += " stage-active";
-        }
-        return `<div class="${cls} rounded-xl px-2 py-1.5 text-[10px] sm:text-[11px] font-extrabold text-center truncate transition">${icon}${st.label}</div>`;
-      }).join("");
+    function renderStageBar() {
+      // Decluttered: 4-stage stepper removed from in-lesson view
     }
 
     function resolveStepFormat(cur) {
@@ -4958,7 +4891,7 @@
         if (session.retryQueue && session.retryQueue.length > 0) {
           session.inMistakeReview = true;
           session.queue = session.retryQueue.splice(0);
-          showToast("Mistake Review — let's lock in the ones you missed!");
+          showToast("Reviewing missed words");
         } else if (session.type === "srs" && !session.reviewFinaleDone && window.SugboGames) {
           if (triggerReviewFinaleGame()) return;
           session.reviewFinaleDone = true;
@@ -4978,17 +4911,13 @@
       const pct = Math.min(100, Math.round((session.completedCount / Math.max(1, session.totalInitial)) * 100));
       document.getElementById("sessionProgressBar").style.width = `${pct}%`;
       document.getElementById("sessionCounter").textContent = `${session.completedCount} / ${session.totalInitial}`;
-      renderStageBar(cur.isMistakeRetry ? 5 : cur.stage);
 
       const promptCard = document.getElementById("sessionPromptCard");
       promptCard.classList.remove("hidden");
 
       const badge = document.getElementById("exerciseBadge");
-      const formatLabel = document.getElementById("exerciseFormatLabel");
-      const rankBadge = document.getElementById("wordRankBadge");
-      const instr = document.getElementById("exerciseInstruction");
+      const retryTag = document.getElementById("exerciseRetryTag");
       const promptEl = document.getElementById("exercisePrompt");
-      const metaFieldsEl = document.getElementById("exerciseMetaFields");
       const subPrompt = document.getElementById("exerciseSubPrompt");
       const choicesEl = document.getElementById("choicesContainer");
       const matchEl = document.getElementById("matchPairsContainer");
@@ -4999,28 +4928,27 @@
       revealEl.classList.add("hidden");
       subPrompt.classList.add("hidden");
       subPrompt.innerHTML = "";
-      metaFieldsEl.classList.add("hidden");
-      metaFieldsEl.innerHTML = "";
+      promptEl.classList.remove("hidden");
       choicesEl.innerHTML = "";
       choicesEl.classList.add("hidden");
       matchEl.classList.add("hidden");
       typingEl.classList.add("hidden");
       hintBox.classList.add("hidden");
+      if (retryTag) retryTag.classList.toggle("hidden", !cur.isMistakeRetry);
       document.getElementById("typingInput").value = "";
       document.getElementById("typingInput").disabled = false;
       document.getElementById("checkTypingBtn").disabled = false;
       document.getElementById("typingHintBtn").disabled = false;
       document.getElementById("dontKnowBtn").disabled = false;
 
-      // STAGE 2: TAP-TO-MATCH PAIRS BOARD
+      const pillBase = "inline-flex items-center px-2.5 py-1 rounded-full text-[11px] font-extrabold uppercase tracking-wider";
+
+      // TAP-TO-MATCH PAIRS BOARD
       if (cur.mode === "match_pairs") {
         const rightLang = cur.pairs && cur.pairs[0] ? cur.pairs[0].lang : "Meaning";
-        badge.textContent = `Match Pairs • Cebuano ↔ ${rightLang}`;
-        badge.className = "text-[11px] font-extrabold uppercase tracking-wider text-sky-600";
-        formatLabel.textContent = "• Tap to Match";
-        rankBadge.textContent = `${cur.pairs.length} pairs`;
-        instr.textContent = "Tap a Cebuano word, then tap its matching translation";
-        promptEl.textContent = "Connect the pairs";
+        badge.textContent = `Cebuano ↔ ${rightLang}`;
+        badge.className = `${pillBase} bg-sky-50 text-sky-700`;
+        promptEl.classList.add("hidden");
         renderMatchPairsBoard(cur);
         matchEl.classList.remove("hidden");
         refreshLucideIcons(document.getElementById("view-session"));
@@ -5033,40 +4961,27 @@
       const activeFormat = resolveStepFormat(cur);
       cur.resolvedFormat = activeFormat;
 
-      rankBadge.textContent = `Word #${rank.toLocaleString()}`;
       let correctText = "";
       let choiceGridCols = "grid-cols-1";
 
       if (cur.mode === "ceb_to_en") {
         badge.textContent = "Cebuano → English";
-        badge.className = "text-[11px] font-extrabold uppercase tracking-wider text-emerald-600";
-        formatLabel.textContent = cur.isMistakeRetry ? "• Retry • Multiple Choice" : "• Multiple Choice";
-        instr.textContent = "Select the English meaning";
+        badge.className = `${pillBase} bg-emerald-50 text-emerald-700`;
         promptEl.textContent = parsed.word;
-        metaFieldsEl.innerHTML = renderEntryMetaFieldsHtml(parsed, { includeFrequency: false, includeRoot: true, includeOrigin: true, compact: true });
-        metaFieldsEl.classList.remove("hidden");
         correctText = parsed.enClean;
         const dists = getDistractors(item, 3, 4);
         cur.choices = shuffle([item, ...dists]).map(x => ({ label: parseWordEntry(x).enClean, isCorrect: x[0] === rank }));
       } else if (cur.mode === "ceb_to_tl") {
         badge.textContent = "Cebuano → Tagalog";
-        badge.className = "text-[11px] font-extrabold uppercase tracking-wider text-sky-600";
-        formatLabel.textContent = cur.isMistakeRetry ? "• Retry • Multiple Choice" : "• Multiple Choice";
-        instr.textContent = "Select the Tagalog equivalent";
+        badge.className = `${pillBase} bg-sky-50 text-sky-700`;
         promptEl.textContent = parsed.word;
-        metaFieldsEl.innerHTML = renderEntryMetaFieldsHtml(parsed, { includeFrequency: false, includeRoot: true, includeOrigin: true, compact: true });
-        metaFieldsEl.classList.remove("hidden");
         correctText = parsed.tlClean || tlDef;
         const dists = getDistractors(item, 3, 5, true);
         cur.choices = shuffle([item, ...dists]).map(x => ({ label: parseWordEntry(x).tlClean || x[5], isCorrect: x[0] === rank }));
       } else if (cur.mode === "en_to_ceb" || cur.mode === "to_ceb") {
         badge.textContent = "English → Cebuano";
-        badge.className = "text-[11px] font-extrabold uppercase tracking-wider text-violet-600";
-        formatLabel.textContent = activeFormat === "typing" ? "• Typing Quiz" : "• Multiple Choice";
-        instr.textContent = activeFormat === "typing" ? "Type the Cebuano word for this English meaning" : "Choose the Cebuano word for this English meaning";
+        badge.className = `${pillBase} bg-violet-50 text-violet-700`;
         promptEl.textContent = parsed.enClean;
-        metaFieldsEl.innerHTML = renderEntryMetaFieldsHtml(parsed, { includeFrequency: false, includeRoot: false, includeOrigin: false, compact: true });
-        metaFieldsEl.classList.remove("hidden");
         correctText = parsed.word;
         if (activeFormat !== "typing") {
           choiceGridCols = "grid-cols-1 sm:grid-cols-2";
@@ -5075,12 +4990,8 @@
         }
       } else if (cur.mode === "tl_to_ceb") {
         badge.textContent = "Tagalog → Cebuano";
-        badge.className = "text-[11px] font-extrabold uppercase tracking-wider text-teal-600";
-        formatLabel.textContent = activeFormat === "typing" ? "• Typing Quiz" : "• Multiple Choice";
-        instr.textContent = activeFormat === "typing" ? "Type the Cebuano word for this Tagalog term" : "Choose the Cebuano word for this Tagalog term";
+        badge.className = `${pillBase} bg-teal-50 text-teal-700`;
         promptEl.textContent = parsed.tlClean || parsed.enClean;
-        metaFieldsEl.innerHTML = renderEntryMetaFieldsHtml(parsed, { includeFrequency: false, includeRoot: false, includeOrigin: false, compact: true });
-        metaFieldsEl.classList.remove("hidden");
         correctText = parsed.word;
         if (activeFormat !== "typing") {
           choiceGridCols = "grid-cols-1 sm:grid-cols-2";
@@ -5089,9 +5000,7 @@
         }
       } else if (cur.mode === "fill_blank") {
         badge.textContent = "Fill in the Blank";
-        badge.className = "text-[11px] font-extrabold uppercase tracking-wider text-amber-600";
-        formatLabel.textContent = activeFormat === "typing" ? "• Sample Sentence Typing" : "• Sample Sentence Choice";
-        instr.textContent = activeFormat === "typing" ? "Type the missing Cebuano word" : "Tap the missing Cebuano word";
+        badge.className = `${pillBase} bg-amber-50 text-amber-700`;
         const allRawSents = [s1, s2, s3];
         const primarySent = allRawSents[cur.sentenceIndex || 0] || s1 || s2 || s3;
         let fb = blankSentenceDiacriticSafe(word, primarySent);
@@ -5104,8 +5013,6 @@
         }
         cur.blankInfo = fb;
         promptEl.innerHTML = renderPromptWithLiveBlank(fb.blanked);
-        metaFieldsEl.innerHTML = renderEntryMetaFieldsHtml(parsed, { includeFrequency: false, includeRoot: false, includeOrigin: false, compact: true });
-        metaFieldsEl.classList.remove("hidden");
         const clueHtml = renderSentenceClueHtml(fb);
         if (clueHtml) {
           subPrompt.innerHTML = clueHtml;
@@ -5118,17 +5025,12 @@
           cur.choices = shuffle([item, ...dists]).map(x => ({ label: x[1], isCorrect: x[0] === rank }));
         }
       } else {
-        // sentence_context fallback for inflected-only sample sentences
         badge.textContent = "Sentence Context";
-        badge.className = "text-[11px] font-extrabold uppercase tracking-wider text-amber-600";
-        formatLabel.textContent = "• Multiple Choice";
-        instr.textContent = "Which Cebuano vocabulary word matches this example sentence?";
+        badge.className = `${pillBase} bg-amber-50 text-amber-700`;
         const allRawSents = [s1, s2, s3];
         const rawSent = allRawSents[cur.sentenceIndex || 0] || s1 || s2 || s3;
         const parsedSent = parseSampleSentence(rawSent);
         promptEl.textContent = parsedSent ? parsedSent.ceb : parsed.enClean;
-        metaFieldsEl.innerHTML = renderEntryMetaFieldsHtml(parsed, { includeFrequency: false, includeRoot: false, includeOrigin: false, compact: true });
-        metaFieldsEl.classList.remove("hidden");
         const clueHtml = renderSentenceClueHtml(parsedSent);
         if (clueHtml) {
           subPrompt.innerHTML = clueHtml;
@@ -5144,15 +5046,13 @@
 
       if (activeFormat === "typing") {
         typingEl.classList.remove("hidden");
-        document.getElementById("typingInput").placeholder = cur.mode === "fill_blank"
-          ? "Type the missing Cebuano word..."
-          : "Type the Cebuano word...";
+        document.getElementById("typingInput").placeholder = "Type in Cebuano...";
         setTimeout(() => {
           const inp = document.getElementById("typingInput");
           if (inp && !inp.disabled) inp.focus();
         }, 40);
       } else {
-        choicesEl.className = `grid ${choiceGridCols} gap-2.5 pt-1`;
+        choicesEl.className = `grid ${choiceGridCols} gap-2.5 pt-0.5`;
         choicesEl.classList.remove("hidden");
         choicesEl.innerHTML = cur.choices.map((c, idx) => `
           <button data-choice="${idx}" class="choice-card surface-card w-full text-left px-3.5 py-3 rounded-2xl border-2 border-slate-200 border-b-4 hover:border-sky-400 bg-white font-semibold text-sm flex items-center gap-3 min-w-0 min-h-[48px]">
@@ -5170,7 +5070,7 @@
       const rightOrder = shuffle(cur.pairs);
       const rightLang = cur.pairs[0] ? cur.pairs[0].lang : "Meaning";
       document.getElementById("matchRightColLabel").textContent = rightLang;
-      document.getElementById("matchProgressLabel").textContent = `0 / ${cur.pairs.length} matched`;
+      document.getElementById("matchProgressLabel").textContent = `0 / ${cur.pairs.length}`;
 
       session.matchState = {
         total: cur.pairs.length,
@@ -5242,7 +5142,7 @@
             window.SugboFX.burst(rBtn, "#58cc02", 16);
             window.SugboFX.floatingText(rBtn, "Match!", "#16a34a");
           }
-          document.getElementById("matchProgressLabel").textContent = `${ms.matchedRanks.size} / ${ms.total} matched`;
+          document.getElementById("matchProgressLabel").textContent = `${ms.matchedRanks.size} / ${ms.total}`;
 
           if (ms.matchedRanks.size >= ms.total) {
             completeMatchPairsStep(ms.mistakes === 0);
@@ -5400,10 +5300,10 @@
       if (isCorrect) {
         panel.classList.add("reveal-correct", "bg-emerald-50", "border-emerald-300", "text-emerald-900");
         const praise = session.combo >= 5
-          ? `Sakto! ${session.combo} in a row!`
+          ? `Sakto! ${session.combo}×`
           : isNearMiss
-            ? "Sakto! Tiny typo accepted"
-            : "Sakto! Correct";
+            ? "Sakto! Close spelling"
+            : "Sakto!";
         document.getElementById("revealStatusText").textContent = praise;
         xpBadge.textContent = `+${earnedXp} XP`;
         xpBadge.className = "font-mono-num text-xs font-extrabold px-2.5 py-1 rounded-lg bg-white/85 text-emerald-700 shrink-0";
@@ -5417,22 +5317,26 @@
       } else {
         panel.classList.add("reveal-wrong", "bg-rose-50", "border-rose-300", "text-rose-900");
         document.getElementById("revealStatusText").textContent = `Answer: ${cur.correctText || word}`;
-        xpBadge.textContent = "Will retry";
+        xpBadge.textContent = "Retry";
         xpBadge.className = "font-mono-num text-xs font-extrabold px-2.5 py-1 rounded-lg bg-white/85 text-rose-700 shrink-0";
         document.getElementById("revealStatusIcon").setAttribute("data-lucide", "x-circle");
-        noteEl.textContent = "Queued for your Mistake Review at the end of this lesson.";
-        noteEl.classList.remove("hidden");
+        noteEl.classList.add("hidden");
       }
 
       document.getElementById("revealFlashcardWrap").classList.remove("hidden");
       document.getElementById("fcWord").textContent = parsed.word;
-      document.getElementById("fcStats").textContent = `Word #${parsed.rank.toLocaleString()} • ${parsed.frequencyTier}`;
-      const fcMeta = document.getElementById("fcMetaFields");
-      fcMeta.className = `grid ${getMetaGridColsClass(parsed, { includeRoot: true, includeOrigin: true })} gap-2`;
-      fcMeta.innerHTML = renderEntryMetaFieldsHtml(parsed, { includeRoot: true, includeOrigin: true, compact: false });
+      const fcMetaInline = document.getElementById("fcMetaInline");
+      if (fcMetaInline) {
+        const metaParts = [];
+        if (parsed.posTags && parsed.posTags.length) {
+          metaParts.push(parsed.posTags.map(t => (t && t.label) ? t.label : String(t)).join(" / "));
+        }
+        if (parsed.rootWord) metaParts.push(`root: ${parsed.rootWord}`);
+        fcMetaInline.textContent = metaParts.join(" · ");
+      }
       document.getElementById("fcEn").innerHTML = renderEnglishSensesHtml(parsed);
       document.getElementById("fcTl").innerHTML = renderTagalogMeaningHtml(parsed);
-      document.getElementById("fcSentences").innerHTML = renderSentencesHtml(parsed);
+      document.getElementById("fcSentences").innerHTML = renderSentencesHtml(parsed, { limit: 1, hideEmpty: true });
 
       const showSrsButtons = session.type === "srs";
       document.getElementById("srsRatingWrap").classList.toggle("hidden", !showSrsButtons);
@@ -5526,7 +5430,6 @@
 
         document.getElementById("sessionPromptCard").classList.add("hidden");
         document.getElementById("revealPanel").classList.add("hidden");
-        document.getElementById("lessonCheckpointMeta").classList.add("hidden");
         const stageEl = document.getElementById("lessonCheckpointStage");
         if (stageEl) {
           stageEl.classList.add("hidden");
@@ -5535,7 +5438,6 @@
 
         const cardEl = document.getElementById("lessonCheckpointCard");
         if (cardEl) {
-          const wordCount = tracker.lessonRankSet.size;
           const iconWrap = document.getElementById("checkpointGameIconWrap");
           if (iconWrap) {
             if (window.SugboGames && typeof window.SugboGames.renderGameLogoSvg === "function") {
@@ -5546,14 +5448,11 @@
               iconWrap.innerHTML = `<i data-lucide="${meta ? meta.icon : "gamepad-2"}" class="w-8 h-8"></i>`;
             }
           }
-          document.getElementById("checkpointEyebrow").textContent =
-            `Checkpoint #${tracker.completedCheckpoints} · All ${wordCount} Lesson Words Encountered`;
+          document.getElementById("checkpointEyebrow").textContent = "Checkpoint";
           document.getElementById("checkpointGameTitle").textContent =
-            meta ? meta.title : "Recall Mini-Game";
-          document.getElementById("checkpointGameDesc").textContent =
-            meta ? meta.desc : "Complete this mini-game with your lesson words to continue!";
+            meta ? meta.title : "Mini-Game";
           const startBtnLabel = document.querySelector("#startCheckpointGameBtn span");
-          if (startBtnLabel) startBtnLabel.textContent = "Start Checkpoint Game";
+          if (startBtnLabel) startBtnLabel.textContent = "Play";
           cardEl.classList.remove("hidden");
         }
 
@@ -5566,7 +5465,6 @@
         return true;
       }
 
-      updateLessonCheckpointMeta();
       return false;
     }
 
@@ -5601,7 +5499,6 @@
       document.getElementById("sessionCounter").textContent = `${session.totalInitial} / ${session.totalInitial}`;
       document.getElementById("sessionPromptCard").classList.add("hidden");
       document.getElementById("revealPanel").classList.add("hidden");
-      document.getElementById("lessonCheckpointMeta").classList.add("hidden");
       const stageEl = document.getElementById("lessonCheckpointStage");
       if (stageEl) {
         stageEl.classList.add("hidden");
@@ -5620,16 +5517,11 @@
             iconWrap.innerHTML = `<i data-lucide="${meta ? meta.icon : "gamepad-2"}" class="w-8 h-8"></i>`;
           }
         }
-        const wordCount = words.length;
-        const islandPrefix = session.islandName ? `${session.islandName} Review` : "Review Finale";
-        document.getElementById("checkpointEyebrow").textContent =
-          `${islandPrefix} · ${wordCount} Word${wordCount === 1 ? "" : "s"} Reviewed · Final Mini-Game`;
+        document.getElementById("checkpointEyebrow").textContent = "Final Mini-Game";
         document.getElementById("checkpointGameTitle").textContent =
           meta ? meta.title : "Review Mini-Game";
-        document.getElementById("checkpointGameDesc").textContent =
-          meta ? meta.desc : "Complete this final mini-game with your reviewed words to finish!";
         const startBtnLabel = document.querySelector("#startCheckpointGameBtn span");
-        if (startBtnLabel) startBtnLabel.textContent = "Play Review Mini-Game";
+        if (startBtnLabel) startBtnLabel.textContent = "Play";
         cardEl.classList.remove("hidden");
       }
 
@@ -5804,8 +5696,6 @@
       document.getElementById("sessionCounter").textContent = `${session.totalInitial} / ${session.totalInitial}`;
       document.getElementById("sessionPromptCard").classList.add("hidden");
       document.getElementById("revealPanel").classList.add("hidden");
-      document.getElementById("sessionStageBar").classList.add("hidden");
-      document.getElementById("lessonCheckpointMeta").classList.add("hidden");
       document.getElementById("lessonCheckpointCard").classList.add("hidden");
       const cpStage = document.getElementById("lessonCheckpointStage");
       if (cpStage) {
@@ -5815,7 +5705,6 @@
 
       const comp = document.getElementById("sessionCompleteCard");
       comp.classList.remove("hidden");
-      const cpCount = session.checkpointTracker ? session.checkpointTracker.completedCheckpoints : 0;
       const islandDueAfter = session.type === "srs" && session.islandId ? getDueWords(session.islandId).length : 0;
       const newPirateCount = session.type === "srs" && session.islandId ? getPirateShipCountForDue(islandDueAfter) : 0;
       const piratesDefeated = session.type === "srs" && session.islandId
@@ -5830,16 +5719,17 @@
             ? (piratesDefeated === 1 ? "Pirate Ship Defeated!" : `${piratesDefeated} Pirate Ships Defeated!`)
             : session.islandName
               ? `${session.islandName} Review Complete!`
-              : "SRS Review Complete!";
-      document.getElementById("completeSub").textContent = newlyConqueredUnit
-        ? `Maayo kaayo! You conquered Unit ${newlyConqueredUnit.id} on ${newlyConqueredUnit.islandName}${newlyConqueredUnit.id < 50 ? ` and unlocked Unit ${newlyConqueredUnit.id + 1}!` : " — the entire archipelago is yours!"}`
-        : session.type === "lesson"
-          ? `Maayo kaayo! Completed ${session.totalInitial} exercises across all 4 stages${cpCount > 0 ? ` and ${cpCount} unique checkpoint mini-game${cpCount === 1 ? "" : "s"}` : ""}.`
+              : "Review Complete!";
+      const subEl = document.getElementById("completeSub");
+      if (subEl) {
+        const subMsg = newlyConqueredUnit
+          ? `Unit ${newlyConqueredUnit.id} conquered${newlyConqueredUnit.id < 50 ? ` · Unit ${newlyConqueredUnit.id + 1} unlocked` : ""}`
           : piratesDefeated > 0
-            ? `Maayo kaayo! You reviewed ${session.totalInitial} ${session.islandName} words and cleared the final mini-game. Return to ${session.islandName} to watch the pirate ship sink!`
-            : session.islandName
-              ? `Great recall! Reviewed ${session.totalInitial} ${session.islandName} words and completed the final mini-game.${islandDueAfter > 0 ? ` ${islandDueAfter} word${islandDueAfter === 1 ? "" : "s"} still due on ${session.islandName}.` : ""}`
-              : `Great recall! Reviewed ${session.totalInitial} words and completed the final mini-game.`;
+            ? `Return to ${session.islandName} to watch the pirate ship sink!`
+            : "";
+        subEl.textContent = subMsg;
+        subEl.classList.toggle("hidden", !subMsg);
+      }
       document.getElementById("completeXp").textContent = `+${session.xpEarned} XP`;
       document.getElementById("completeAcc").textContent = `${acc}%`;
       document.getElementById("completeCombo").textContent = `${session.bestCombo}×`;
