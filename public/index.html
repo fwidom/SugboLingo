@@ -387,22 +387,22 @@
       border-color: rgba(56, 189, 248, 0.32);
     }
 
-    /* Strictly uniform card & button sizes in games; min-height auto-expand in lesson choices */
+    /* Uniform minimum card & button sizes with auto-expand so all descriptive pills remain visible */
     .match-tile {
-      height: 74px;
-      overflow: hidden;
+      min-height: 74px;
+      height: auto;
     }
     .choice-card.is-meaning-choice {
       min-height: 74px;
       height: auto;
     }
     .mf-card {
-      height: 5.75rem;
-      overflow: hidden;
+      min-height: 5.75rem;
+      height: auto;
     }
     .game-choice-meaning {
-      height: 70px;
-      overflow: hidden;
+      min-height: 70px;
+      height: auto;
     }
     .game-choice-word {
       height: 54px;
@@ -410,16 +410,16 @@
     }
     @media (min-width: 640px) {
       .match-tile {
-        height: 78px;
+        min-height: 78px;
       }
       .choice-card.is-meaning-choice {
         min-height: 78px;
       }
       .mf-card {
-        height: 7rem;
+        min-height: 7rem;
       }
       .game-choice-meaning {
-        height: 74px;
+        min-height: 74px;
       }
     }
 
@@ -3102,13 +3102,10 @@
           </div>
         </div>
         <span id="sessionComboBadge" class="hidden font-mono-num px-2 py-1 rounded-lg bg-amber-100 text-amber-800 text-[11px] font-extrabold whitespace-nowrap shrink-0"></span>
-        <div class="font-mono-num text-xs font-bold word-sub whitespace-nowrap shrink-0" id="sessionCounter">0 / 65</div>
+        <div class="font-mono-num text-xs font-bold word-sub whitespace-nowrap shrink-0" id="sessionCounter">0 / 70</div>
         <button id="sessionGrammarBtn" type="button" class="hidden surface-card px-2.5 py-1.5 rounded-xl border border-indigo-300/90 text-[11px] font-extrabold text-indigo-700 hover:border-indigo-400 whitespace-nowrap shrink-0 min-h-[34px] inline-flex items-center gap-1" title="Open Grammar Notes for this Lesson">
           <i data-lucide="book-open" class="w-3.5 h-3.5 shrink-0"></i>
           <span class="hidden sm:inline">Notes</span>
-        </button>
-        <button id="typingToggleBtn" class="surface-card px-2.5 py-1.5 rounded-xl border border-slate-300 text-[11px] font-bold hover:border-emerald-400 whitespace-nowrap shrink-0 min-h-[34px]" title="Switch quiz input mode: Auto mix, All Typing, or All Choices">
-          Auto
         </button>
       </div>
 
@@ -3129,35 +3126,27 @@
           </div>
         </div>
 
-        <div class="boat-lobby-banner rounded-2xl bg-gradient-to-br from-sky-50 to-cyan-50/70 border border-sky-200/80 p-3.5 sm:p-4 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
-          <div class="min-w-0">
-            <div class="boat-banner-title text-xs font-extrabold uppercase tracking-wider text-sky-700">On-Demand Practice</div>
-            <p class="boat-banner-note text-xs font-semibold text-slate-600 mt-0.5 leading-snug">
-              Does not change pirate ship review timers.
-            </p>
-          </div>
-          <button id="boatLobbyStartBtn" type="button" class="duo-btn w-full sm:w-auto px-6 py-3 rounded-2xl bg-gradient-to-r from-sky-500 to-cyan-500 hover:from-sky-600 hover:to-cyan-600 text-white font-extrabold text-sm uppercase tracking-wide border-b-4 border-sky-700 inline-flex items-center justify-center gap-2 shrink-0 min-h-[46px] disabled:opacity-50 disabled:cursor-not-allowed">
-            <i data-lucide="play" class="w-4 h-4"></i>
-            <span>Review</span>
-          </button>
-        </div>
+        <button id="boatLobbyStartBtn" type="button" class="duo-btn w-full px-6 py-3 rounded-2xl bg-gradient-to-r from-sky-500 to-cyan-500 hover:from-sky-600 hover:to-cyan-600 text-white font-extrabold text-sm uppercase tracking-wide border-b-4 border-sky-700 inline-flex items-center justify-center gap-2 min-h-[46px] disabled:opacity-50 disabled:cursor-not-allowed">
+          <i data-lucide="play" class="w-4 h-4"></i>
+          <span>Review</span>
+        </button>
 
         <div class="space-y-2 min-w-0">
           <div class="flex items-center justify-between gap-2 px-1 text-[11px] font-extrabold uppercase tracking-wider word-sub">
             <span>Encountered Words</span>
-            <span>Pirate Ship Timer</span>
+            <span>For Review In</span>
           </div>
           <div id="boatLobbyWordList" class="space-y-2 max-h-[54vh] overflow-y-auto pr-0.5"></div>
         </div>
       </div>
 
-      <!-- Pre-Lesson Grammar Briefing Card (Bunye & Yap Distributed Discussion) -->
+      <!-- Pre-Lesson Grammar Briefing Card -->
       <div id="lessonGrammarIntroCard" class="hidden surface-card bg-white rounded-3xl border-2 border-indigo-200 p-4 sm:p-6 shadow-sm space-y-4 min-w-0 fade-in">
         <div class="flex items-start justify-between gap-2.5">
           <div class="min-w-0 space-y-1">
             <div class="flex items-center gap-1.5 flex-wrap">
-              <span id="introGrammarLessonBadge" class="grammar-pill inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-extrabold uppercase tracking-wider">Lesson 1</span>
-              <span id="introGrammarPartBadge" class="font-mono-num text-[11px] font-bold word-sub">Unit 1 &middot; Part 1/10</span>
+              <span id="introGrammarLessonBadge" class="grammar-pill inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-extrabold uppercase tracking-wider">Unit 1 Grammar Lesson</span>
+              <span id="introGrammarPartBadge" class="font-mono-num text-[11px] font-bold word-sub">Lesson 1-1</span>
             </div>
             <h2 id="introGrammarTopic" class="word-headword text-lg sm:text-xl font-black leading-snug"></h2>
           </div>
@@ -3176,10 +3165,7 @@
           <div id="introGrammarPatterns" class="space-y-1.5"></div>
         </div>
 
-        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-1 border-t border-slate-200/70">
-          <div class="text-[11px] font-semibold word-sub leading-snug">
-            <span class="font-extrabold text-indigo-600">65 items</span> &middot; 3 grammar checks after Games 1, 3 &amp; 5
-          </div>
+        <div class="flex justify-end pt-1 border-t border-slate-200/70">
           <button id="startLessonAfterGrammarBtn" type="button" class="duo-btn w-full sm:w-auto px-6 py-3 rounded-2xl bg-[#58cc02] hover:bg-[#4ec000] text-white font-extrabold text-sm uppercase tracking-wide border-b-4 border-[#46a302] inline-flex items-center justify-center gap-2 min-h-[46px] shrink-0">
             <span>Begin Lesson</span>
             <i data-lucide="arrow-right" class="w-4 h-4"></i>
@@ -3604,8 +3590,7 @@
       <div class="flex items-start justify-between gap-3 px-4 sm:px-6 pt-4 sm:pt-5 pb-3 border-b border-slate-200/80 shrink-0">
         <div class="min-w-0 space-y-1">
           <div class="flex items-center gap-1.5 flex-wrap">
-            <span id="ggTextbookBadge" class="grammar-pill inline-flex items-center px-2.5 py-0.5 rounded-full text-[10px] font-extrabold uppercase tracking-wider">Lesson 1</span>
-            <span id="ggPartLabel" class="text-[11px] font-bold word-sub truncate"></span>
+            <span id="ggTextbookBadge" class="grammar-pill inline-flex items-center px-2.5 py-0.5 rounded-full text-[10px] font-extrabold uppercase tracking-wider">Unit 1 Grammar Lessons</span>
           </div>
           <h3 id="ggUnitTitle" class="word-headword text-base sm:text-lg font-black leading-snug"></h3>
         </div>
@@ -3616,13 +3601,7 @@
 
       <div id="ggScrollBody" class="overflow-y-auto px-4 sm:px-6 py-4 space-y-4 flex-1 min-h-0">
         <!-- 10-Part Distributed Lesson Switcher -->
-        <div class="space-y-1.5">
-          <div class="flex items-center justify-between gap-2">
-            <span class="text-[10px] font-extrabold uppercase tracking-wider word-sub">Distributed Across 10 Lessons</span>
-            <span id="ggLessonRangeLabel" class="font-mono-num text-[11px] font-bold word-sub"></span>
-          </div>
-          <div id="ggLessonTabs" class="grid grid-cols-5 sm:grid-cols-10 gap-1.5"></div>
-        </div>
+        <div id="ggLessonTabs" class="grid grid-cols-5 sm:grid-cols-10 gap-1.5"></div>
 
         <!-- Selected Lesson Discussion -->
         <div id="ggLessonBody" class="grammar-note-box rounded-2xl p-4 space-y-3"></div>
@@ -3631,7 +3610,6 @@
         <details id="ggUnitReferenceDetails" class="surface-subtle rounded-2xl border border-slate-200/80 p-3.5 space-y-3" open>
           <summary class="cursor-pointer font-extrabold text-xs uppercase tracking-wider text-indigo-600 select-none flex items-center justify-between gap-2">
             <span>Unit Overview, Structural Content &amp; Model Dialogue</span>
-            <span class="text-[10px] font-bold word-sub">Bunye &amp; Yap Reference</span>
           </summary>
           <div id="ggUnitReferenceBody" class="pt-3 space-y-3"></div>
         </details>
@@ -3656,10 +3634,10 @@
 
   <!-- APP-WIDE SOUND/VISUAL FX ENGINE, GRAMMAR CURRICULUM, ARCHIPELAGO MAP & 8-GAME RECALL ARCADE -->
   <script src="/fx-engine.js?v=31"></script>
-  <script src="/grammar-data.js?v=1"></script>
+  <script src="/grammar-data.js?v=2"></script>
   <script src="/archipelago-data.js?v=30"></script>
-  <script src="/archipelago-map.js?v=42"></script>
-  <script src="/games-engine.js?v=28"></script>
+  <script src="/archipelago-map.js?v=43"></script>
+  <script src="/games-engine.js?v=29"></script>
   <script>
     // =========================================================================
     // EMBEDDED GZIPPED BASE64 DATABASE (5,000 REAL CEBUANO WORDS, 500 LESSONS)
@@ -4653,7 +4631,7 @@
               rank: parsed.rank,
               word: parsed.word,
               meaning: compactGloss(useTl ? parsed.tlClean : parsed.enClean),
-              notes: useTl ? (parsed.tlSafeNotes || []) : (parsed.enSafeNotes || []),
+              notes: useTl ? (parsed.tlNotes || []) : (parsed.enNotes || []),
               lang: useTl ? "Tagalog" : "English",
             };
           });
@@ -4893,22 +4871,9 @@
       return { main, notes };
     }
 
-    const QUIZ_LEAKY_NOTE_RE = /(?:e\.g\.|=|spelling of|variant of|clipping of|combining form|plural of|diminutive of|indirect case|short form of|with linker|linker\s*-|marker\s+[a-z']|contracted with|contraction with|linked form|linked to noun|derived noun|derived form|derived adjective|abstract noun|verbal noun|locative noun|stative adjective|characterizing adjective|attributive adjective|participial|resultative|causative|potential|directional form|demonstrative noun|occupational|agent noun|reciprocal|superlative|prefix|suffix|infix|unlapi|hulapi|loanword|\b-ng\b|\b-y\b|'y\b|'g\b|\bgi-|\bpa-|\bma-|\bna-|\bka-)/i;
-
-    function filterQuizSafeNotes(notes, cebuanoWord = "") {
+    function filterQuizSafeNotes(notes) {
       if (!Array.isArray(notes) || !notes.length) return [];
-      const normTarget = String(cebuanoWord || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().trim();
-      return notes.filter((note) => {
-        const n = String(note || "").trim();
-        if (!n || n.length > 34) return false;
-        if (QUIZ_LEAKY_NOTE_RE.test(n)) return false;
-        if (normTarget.length >= 2) {
-          const normNote = n.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
-          const re = new RegExp(`(^|[^a-z])${escapeRegex(normTarget)}($|[^a-z])`, "i");
-          if (re.test(normNote)) return false;
-        }
-        return true;
-      });
+      return notes.map((note) => String(note || "").trim()).filter(Boolean);
     }
 
     function renderNotesPillsHtml(notes, opts = {}) {
@@ -5896,7 +5861,7 @@
                 ${parsed.loanOrigin && parsed.loanLabel ? `<span class="inline-flex items-center gap-1 text-[11px] font-semibold word-sub"><span class="pos-dot loan-dot-${escapeHtml(parsed.loanOrigin)}"></span>${escapeHtml(parsed.loanLabel)}</span>` : ""}
               </div>
               <div class="text-xs word-sub truncate">${escapeHtml(parsed.enClean)}</div>
-              ${renderNotesPillsHtml(parsed.enNotes, { tone: "en", compact: true, maxPills: 2 })}
+              ${renderNotesPillsHtml(parsed.enNotes, { tone: "en", compact: true })}
             </div>
             <div class="text-xs text-right shrink-0">${dueLabel}</div>
           </div>
@@ -5999,17 +5964,11 @@
 
       const badge = document.getElementById("ggTextbookBadge");
       if (badge) {
-        badge.textContent = unitGr.isAdvanced
-          ? `Advanced · ${unitGr.textbookLesson}`
-          : `Bunye & Yap · ${unitGr.textbookLesson}`;
+        badge.textContent = `Unit ${unitGr.unitId} Grammar Lessons`;
         badge.className = `${unitGr.isAdvanced ? "grammar-pill-adv" : "grammar-pill"} inline-flex items-center px-2.5 py-0.5 rounded-full text-[10px] font-extrabold uppercase tracking-wider`;
       }
-      const partLabel = document.getElementById("ggPartLabel");
-      if (partLabel) partLabel.textContent = `Unit ${unitGr.unitId} · ${unitGr.part}`;
       const titleEl = document.getElementById("ggUnitTitle");
       if (titleEl) titleEl.textContent = unitGr.title;
-      const rangeEl = document.getElementById("ggLessonRangeLabel");
-      if (rangeEl) rangeEl.textContent = `Lessons ${formatLessonCode(unitGr.startLesson)}–${formatLessonCode(unitGr.endLesson)}`;
 
       const tabsEl = document.getElementById("ggLessonTabs");
       if (tabsEl) {
@@ -6036,10 +5995,7 @@
         const patternsHtml = renderGrammarPatternsListHtml(lessonGr.patterns);
         bodyEl.innerHTML = `
           <div class="space-y-1">
-            <div class="flex items-center justify-between gap-2 flex-wrap">
-              <span class="text-[10px] font-extrabold uppercase tracking-wider text-indigo-600">Lesson ${formatLessonCode(lessonGr.lessonNum)} · Part ${lessonGr.partNum} of 10</span>
-              <span class="text-[10px] font-bold word-sub">3 Grammar Checks (After Games 1, 3, 5)</span>
-            </div>
+            <span class="text-[10px] font-extrabold uppercase tracking-wider text-indigo-600 block">Lesson ${formatLessonCode(lessonGr.lessonNum)} · Part ${lessonGr.partNum} of 10</span>
             <h4 class="word-headword text-sm sm:text-base font-black leading-snug">${escapeHtml(lessonGr.topic)}</h4>
           </div>
           <p class="word-body text-xs sm:text-[13px] leading-relaxed">${escapeHtml(lessonGr.summary)}</p>
@@ -6094,14 +6050,12 @@
       const g = session.lessonGrammar;
       const badge = document.getElementById("introGrammarLessonBadge");
       if (badge) {
-        badge.textContent = g.isAdvanced
-          ? `Advanced · ${g.textbookLesson}`
-          : `Bunye & Yap · ${g.textbookLesson}`;
+        badge.textContent = `Unit ${g.unitId} Grammar Lesson`;
         badge.className = `${g.isAdvanced ? "grammar-pill-adv" : "grammar-pill"} inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-extrabold uppercase tracking-wider`;
       }
       const partBadge = document.getElementById("introGrammarPartBadge");
       if (partBadge) {
-        partBadge.textContent = `Unit ${g.unitId} · Lesson ${formatLessonCode(g.lessonNum)} (Part ${g.partNum}/10)`;
+        partBadge.textContent = `Lesson ${formatLessonCode(g.lessonNum)}`;
       }
       const topicEl = document.getElementById("introGrammarTopic");
       if (topicEl) topicEl.textContent = g.topic;
@@ -6145,7 +6099,7 @@
             <div class="flex items-start justify-between gap-2">
               <div class="min-w-0">
                 <div class="text-[10px] font-extrabold uppercase tracking-wider text-indigo-600">
-                  ${escapeHtml(lessonGr.textbookLesson)} &middot; Part ${lessonGr.partNum}/10 Grammar Note
+                  Lesson ${formatLessonCode(lessonGr.lessonNum)} Grammar Note
                 </div>
                 <div class="word-headword text-xs sm:text-sm font-black leading-snug mt-0.5">${escapeHtml(lessonGr.topic)}</div>
               </div>
@@ -6205,12 +6159,9 @@
         return `
           <details class="dict-dd dict-dd-unit" data-dict-level="unit" data-unit-id="${unitNode.unitId}"${isOpen ? " open" : ""}>
             <summary>
-              <div class="flex flex-1 items-center justify-between gap-2 min-w-0">
-                <div class="flex items-center gap-2 flex-wrap min-w-0">
-                  <span class="word-headword text-sm font-extrabold whitespace-nowrap">${escapeHtml(unitLabel)}</span>
-                  ${unitGr ? `<span class="text-[11px] font-semibold word-sub truncate">${escapeHtml(unitGr.textbookLesson)} &middot; ${escapeHtml(unitGr.shortTitle)}</span>` : ""}
-                </div>
-                ${unitGr ? `<button type="button" data-open-grammar-unit="${unitNode.unitId}" class="px-2 py-0.5 rounded-lg border border-indigo-300/80 bg-indigo-50/70 hover:bg-indigo-100 text-indigo-700 text-[10px] font-extrabold uppercase tracking-wide shrink-0">Grammar</button>` : ""}
+              <div class="flex flex-1 items-center gap-2 flex-wrap min-w-0">
+                <span class="word-headword text-sm font-extrabold whitespace-nowrap">${escapeHtml(unitLabel)}</span>
+                ${unitGr ? `<span class="text-[11px] font-semibold word-sub truncate">${escapeHtml(unitGr.shortTitle)}</span>` : ""}
               </div>
             </summary>
             <div class="dict-dd-unit-body space-y-2 p-2.5 sm:p-3" data-populated="${isOpen ? "true" : "false"}">${isOpen ? renderDictUnitLessonsHtml(unitNode, openLessonsSet, currentLessonNum) : ""}</div>
@@ -6443,21 +6394,28 @@
         ? window.SugboGrammar.getLessonGrammarQuestions(lessonNum)
         : [];
       const grammarByCheckpoint = {};
+      const openingGrammarSteps = [];
       rawGrammarQs.forEach((g, idx) => {
-        const cpNum = Number(g.afterGame) || (idx === 0 ? 1 : idx === 1 ? 3 : 5);
-        grammarByCheckpoint[cpNum] = {
-          injected: false,
-          step: {
-            id: `gr_${lessonNum}_${g.slot || idx + 1}`,
-            stage: 6,
-            stageLabel: "Grammar Check",
-            mode: "grammar",
-            format: "choice",
-            item: null,
-            grammar: g,
-          },
+        const cpNum = Number.isFinite(Number(g.afterGame)) ? Number(g.afterGame) : idx;
+        const grammarStep = {
+          id: `gr_${lessonNum}_${g.slot || idx + 1}`,
+          stage: 6,
+          stageLabel: "Grammar Check",
+          mode: "grammar",
+          format: "choice",
+          item: null,
+          grammar: g,
         };
+        if (cpNum === 0) {
+          openingGrammarSteps.push(grammarStep);
+        } else {
+          grammarByCheckpoint[cpNum] = {
+            injected: false,
+            step: grammarStep,
+          };
+        }
       });
+      const initialQueue = [...openingGrammarSteps, ...steps];
       const eligibleGames = window.SugboGames && window.SugboGames.getEligibleCheckpointGames
         ? window.SugboGames.getEligibleCheckpointGames(words)
         : [
@@ -6471,7 +6429,9 @@
         lessonGrammar,
         showGrammarIntro: Boolean(lessonGrammar),
         grammarByCheckpoint,
-        queue: steps,
+        grammarCount: rawGrammarQs.length,
+        lessonFinaleDone: false,
+        queue: initialQueue,
         retryQueue: [],
         inMistakeReview: false,
         totalInitial: steps.length + rawGrammarQs.length,
@@ -6527,7 +6487,7 @@
       const stageTag = island ? `${island.name} Review` : "SRS Review";
       const steps = batch.map((w, i) => {
         const mode = pickExerciseMode(w);
-        const defaultTyping = (mode === "en_to_ceb" || mode === "tl_to_ceb" || mode === "fill_blank") && (state.typingMode || i % 2 === 1);
+        const defaultTyping = (mode === "en_to_ceb" || mode === "tl_to_ceb" || mode === "fill_blank") && (i % 2 === 1);
         return {
           id: `srs_${w[0]}_${i}`,
           stage: 4,
@@ -6574,15 +6534,6 @@
       openSessionView();
     }
 
-    function updateSessionOverrideButton() {
-      const btn = document.getElementById("typingToggleBtn");
-      if (!btn) return;
-      btn.textContent = sessionInputOverride === "typing"
-        ? "All Type"
-        : sessionInputOverride === "choice"
-          ? "All Choice"
-          : "Auto Mix";
-    }
 
     function updateLessonCheckpointMeta() {
       // Decluttered: checkpoint progress readout removed from in-lesson view
@@ -6614,7 +6565,7 @@
       if (grIntroEl) grIntroEl.classList.add("hidden");
       const grTopBtn = document.getElementById("sessionGrammarBtn");
       if (grTopBtn) grTopBtn.classList.toggle("hidden", !(session && session.lessonGrammar));
-      updateSessionOverrideButton();
+      sessionInputOverride = "auto";
       updateComboBadge();
       switchTab("session");
       if (session && session.isPirateRaid) {
@@ -6716,20 +6667,45 @@
 
     function renderCurrentCard() {
       if (!session) return;
-      if (session.queue.length === 0 && session.grammarByCheckpoint) {
-        [1, 3, 5].forEach((cpNum) => {
-          const entry = session.grammarByCheckpoint[cpNum];
-          if (entry && !entry.injected) {
-            entry.injected = true;
-            session.queue.push(entry.step);
-          }
-        });
-      }
       if (session.queue.length === 0) {
         if (session.retryQueue && session.retryQueue.length > 0) {
           session.inMistakeReview = true;
           session.queue = session.retryQueue.splice(0);
           showToast("Reviewing missed items");
+        } else if (session.type === "lesson" && !session.lessonFinaleDone) {
+          // Ensure any un-injected mid-lesson grammar checks (1..6) run before the Final Mini-Game (#7)
+          if (session.grammarByCheckpoint) {
+            const midCps = Object.keys(session.grammarByCheckpoint)
+              .map(Number)
+              .filter((cp) => cp > 0 && cp < 7)
+              .sort((a, b) => a - b);
+            midCps.forEach((cpNum) => {
+              const entry = session.grammarByCheckpoint[cpNum];
+              if (entry && !entry.injected) {
+                entry.injected = true;
+                session.queue.push(entry.step);
+              }
+            });
+          }
+          if (session.queue.length === 0) {
+            if (triggerLessonFinaleGame()) return;
+            session.lessonFinaleDone = true;
+            if (session.grammarByCheckpoint && session.grammarByCheckpoint[7] && !session.grammarByCheckpoint[7].injected) {
+              session.grammarByCheckpoint[7].injected = true;
+              session.queue.push(session.grammarByCheckpoint[7].step);
+            } else {
+              finishSession();
+              return;
+            }
+          }
+        } else if (session.type === "lesson" && session.lessonFinaleDone) {
+          if (session.grammarByCheckpoint && session.grammarByCheckpoint[7] && !session.grammarByCheckpoint[7].injected) {
+            session.grammarByCheckpoint[7].injected = true;
+            session.queue.push(session.grammarByCheckpoint[7].step);
+          } else {
+            finishSession();
+            return;
+          }
         } else if (session.type === "srs" && !session.reviewFinaleDone && window.SugboGames) {
           if (triggerReviewFinaleGame()) return;
           session.reviewFinaleDone = true;
@@ -6792,16 +6768,11 @@
       if (cur.mode === "grammar" && cur.grammar) {
         const g = cur.grammar;
         cur.resolvedFormat = "choice";
-        badge.textContent = `Grammar · After Game ${g.afterGame} (${g.slot}/3)`;
+        const totalGrCount = (session && session.grammarCount) || 8;
+        badge.textContent = `Grammar Check (${g.slot}/${totalGrCount})`;
         badge.className = `${pillBase} ${g.isAdvanced ? "grammar-pill-adv" : "grammar-pill"}`;
         promptEl.className = "word-headword text-lg sm:text-xl font-extrabold leading-snug break-words";
         promptEl.textContent = g.prompt;
-
-        const ctxParts = [g.textbookLesson, g.drillType, g.context].filter(Boolean);
-        if (ctxParts.length) {
-          subPrompt.innerHTML = `<span class="font-extrabold text-indigo-600">${escapeHtml(g.textbookLesson)}</span> &middot; <span class="font-bold">${escapeHtml(g.drillType || "Grammar Check")}</span>${g.context ? `<div class="mt-1 word-sub">${escapeHtml(g.context)}</div>` : ""}`;
-          subPrompt.classList.remove("hidden");
-        }
 
         cur.choices = (g.choices || []).map((label, idx) => ({
           label,
@@ -6868,7 +6839,7 @@
       } else if (cur.mode === "en_to_ceb" || cur.mode === "to_ceb") {
         badge.textContent = "English → Cebuano";
         badge.className = `${pillBase} bg-violet-50 text-violet-700`;
-        promptEl.innerHTML = renderMeaningWithPillsHtml(parsed.enClean, parsed.enSafeNotes, { tone: "en" });
+        promptEl.innerHTML = renderMeaningWithPillsHtml(parsed.enClean, parsed.enNotes, { tone: "en" });
         correctText = parsed.word;
         if (activeFormat !== "typing") {
           choiceGridCols = "grid-cols-1 sm:grid-cols-2";
@@ -6878,7 +6849,7 @@
       } else if (cur.mode === "tl_to_ceb") {
         badge.textContent = "Tagalog → Cebuano";
         badge.className = `${pillBase} bg-teal-50 text-teal-700`;
-        const promptNotes = parsed.tlIsEnglishFallback ? parsed.enSafeNotes : parsed.tlSafeNotes;
+        const promptNotes = parsed.tlIsEnglishFallback ? parsed.enNotes : parsed.tlNotes;
         const promptTone = parsed.tlIsEnglishFallback ? "en" : "tl";
         promptEl.innerHTML = renderMeaningWithPillsHtml(parsed.tlClean || parsed.enClean, promptNotes, { tone: promptTone });
         correctText = parsed.word;
@@ -6985,7 +6956,7 @@
       };
 
       document.getElementById("matchLeftCol").innerHTML = leftOrder.map(p => `
-        <button type="button" data-side="left" data-rank="${p.rank}" class="match-tile surface-card w-full h-[72px] sm:h-[76px] px-2.5 py-2 rounded-2xl border-2 border-slate-200 border-b-4 hover:border-sky-400 bg-white font-extrabold text-sm sm:text-base text-center flex flex-col items-center justify-center overflow-hidden break-words">
+        <button type="button" data-side="left" data-rank="${p.rank}" class="match-tile surface-card w-full min-h-[74px] sm:min-h-[78px] px-2.5 py-2 rounded-2xl border-2 border-slate-200 border-b-4 hover:border-sky-400 bg-white font-extrabold text-sm sm:text-base text-center flex flex-col items-center justify-center break-words">
           <span class="line-clamp-2 leading-tight">${escapeHtml(p.word)}</span>
         </button>
       `).join("");
@@ -6994,10 +6965,10 @@
         const hasNotes = Array.isArray(p.notes) && p.notes.length > 0;
         const tone = p.lang === "Tagalog" ? "tl" : "en";
         const contentHtml = hasNotes
-          ? `<span class="block w-full leading-tight line-clamp-2 break-words">${escapeHtml(p.meaning)}</span>${renderNotesPillsHtml(p.notes, { tone, compact: true, maxPills: 1, centered: true })}`
+          ? `<span class="block w-full leading-tight line-clamp-2 break-words">${escapeHtml(p.meaning)}</span>${renderNotesPillsHtml(p.notes, { tone, compact: true, centered: true })}`
           : `<span class="block w-full leading-snug line-clamp-3 break-words">${escapeHtml(p.meaning)}</span>`;
         return `
-          <button type="button" data-side="right" data-rank="${p.rank}" class="match-tile surface-card w-full h-[72px] sm:h-[76px] px-2.5 py-2 rounded-2xl border-2 border-slate-200 border-b-4 hover:border-sky-400 bg-white font-semibold text-xs sm:text-sm text-center flex flex-col items-center justify-center overflow-hidden">
+          <button type="button" data-side="right" data-rank="${p.rank}" class="match-tile surface-card w-full min-h-[74px] sm:min-h-[78px] px-2.5 py-2 rounded-2xl border-2 border-slate-200 border-b-4 hover:border-sky-400 bg-white font-semibold text-xs sm:text-sm text-center flex flex-col items-center justify-center">
             ${contentHtml}
           </button>
         `;
@@ -7215,7 +7186,7 @@
           const ansEl = document.getElementById("grCorrectAnswer");
           const expEl = document.getElementById("grExplanation");
           if (refEl) {
-            refEl.textContent = `${g.isAdvanced ? "Advanced" : "Bunye & Yap"} · ${g.textbookLesson} · Unit ${g.unitId} (Part ${g.partNum}/10)`;
+            refEl.textContent = `Unit ${g.unitId} Grammar · Lesson ${formatLessonCode(g.lessonNum)}`;
           }
           if (titleEl) titleEl.textContent = g.ruleTitle || g.topic;
           if (ansEl) ansEl.textContent = cur.correctText || (g.choices && g.choices[g.answer]) || "";
@@ -7434,10 +7405,14 @@
       if (!session || session.type !== "lesson" || !session.checkpointTracker || !completedStep) {
         return false;
       }
-      if (completedStep.mode === "grammar") {
+      if (completedStep.mode === "grammar" || session.inMistakeReview) {
         return false;
       }
       const tracker = session.checkpointTracker;
+      // Mid-lesson checkpoints cover Cycles 1–6; Final Mini-Game (#7) runs via triggerLessonFinaleGame() right before the final grammar check
+      if (tracker.completedCheckpoints >= 6) {
+        return false;
+      }
       const encounteredRanks = [];
       if (completedStep.mode === "match_pairs" && Array.isArray(completedStep.pairs)) {
         completedStep.pairs.forEach(p => {
@@ -7512,6 +7487,71 @@
       }
 
       return false;
+    }
+
+    function triggerLessonFinaleGame() {
+      if (!session || session.type !== "lesson" || session.lessonFinaleDone || !window.SugboGames) {
+        return false;
+      }
+      const tracker = session.checkpointTracker;
+      if (!tracker) return false;
+      tracker.encounteredInCycle.clear();
+      tracker.completedCheckpoints = Math.max(7, tracker.completedCheckpoints + 1);
+      const gameId = pickNextCheckpointGameId(tracker);
+      const meta = typeof window.SugboGames.getGameMeta === "function"
+        ? window.SugboGames.getGameMeta(gameId)
+        : null;
+
+      session.activeCheckpoint = {
+        gameId,
+        checkpointNumber: 7,
+        stage: "intro",
+        isLessonFinale: true,
+      };
+      document.body.dataset.checkpointGame = gameId;
+
+      if (window.SugboFX && typeof window.SugboFX.stopMusic === "function") {
+        window.SugboFX.stopMusic();
+      }
+
+      const pct = Math.min(100, Math.round((session.completedCount / Math.max(1, session.totalInitial)) * 100));
+      document.getElementById("sessionProgressBar").style.width = `${pct}%`;
+      document.getElementById("sessionCounter").textContent = `${session.completedCount} / ${session.totalInitial}`;
+      document.getElementById("sessionPromptCard").classList.add("hidden");
+      document.getElementById("revealPanel").classList.add("hidden");
+      const stageEl = document.getElementById("lessonCheckpointStage");
+      if (stageEl) {
+        stageEl.classList.add("hidden");
+        stageEl.innerHTML = "";
+      }
+
+      const cardEl = document.getElementById("lessonCheckpointCard");
+      if (cardEl) {
+        const iconWrap = document.getElementById("checkpointGameIconWrap");
+        if (iconWrap) {
+          if (typeof window.SugboGames.renderGameLogoSvg === "function") {
+            iconWrap.className = "w-16 h-16 mx-auto rounded-2xl overflow-hidden shadow-md flex items-center justify-center";
+            iconWrap.innerHTML = window.SugboGames.renderGameLogoSvg(gameId);
+          } else {
+            iconWrap.className = "w-16 h-16 mx-auto rounded-3xl bg-emerald-50 text-emerald-600 flex items-center justify-center game-icon-box";
+            iconWrap.innerHTML = `<i data-lucide="${meta ? meta.icon : "gamepad-2"}" class="w-8 h-8"></i>`;
+          }
+        }
+        document.getElementById("checkpointEyebrow").textContent = "Final Mini-Game";
+        document.getElementById("checkpointGameTitle").textContent =
+          meta ? meta.title : "Final Mini-Game";
+        const startBtnLabel = document.querySelector("#startCheckpointGameBtn span");
+        if (startBtnLabel) startBtnLabel.textContent = "Play";
+        cardEl.classList.remove("hidden");
+      }
+
+      if (window.SugboFX) {
+        window.SugboFX.comboMilestone(5);
+        window.SugboFX.burst(document.getElementById("lessonCheckpointCard"), "#58cc02", 24);
+      }
+      refreshLucideIcons(document.getElementById("view-session"));
+      window.scrollTo(0, 0);
+      return true;
     }
 
     function triggerReviewFinaleGame() {
@@ -7602,9 +7642,12 @@
       stageEl.classList.remove("hidden");
 
       const isReviewFinale = Boolean(cp.isReviewFinale);
+      const isLessonFinale = Boolean(cp.isLessonFinale);
       const subtitleLabel = isReviewFinale
         ? `${session.islandName ? `${session.islandName} Review` : "SRS Review"} · Final Mini-Game`
-        : "";
+        : isLessonFinale
+          ? `Lesson ${formatLessonCode(session.lessonNum || 1)} · Final Mini-Game`
+          : "";
 
       window.SugboGames.launchCheckpointGame({
         gameId: cp.gameId,
@@ -7618,7 +7661,11 @@
         isReviewFinale,
         keepPirateTheme,
         subtitleLabel,
-        continueLabel: isReviewFinale ? "Finish Review →" : "Continue Lesson →",
+        continueLabel: isReviewFinale
+          ? "Finish Review →"
+          : isLessonFinale
+            ? "Final Grammar Check →"
+            : "Continue Lesson →",
       });
     }
 
@@ -7654,11 +7701,16 @@
         session.xpEarned += summary.xpEarned;
       }
       const wasReviewFinale = Boolean(session.activeCheckpoint && session.activeCheckpoint.isReviewFinale);
+      const wasLessonFinale = Boolean(session.activeCheckpoint && session.activeCheckpoint.isLessonFinale);
       const finishedCpNum = session.activeCheckpoint && !wasReviewFinale
         ? Number(session.activeCheckpoint.checkpointNumber || 0)
         : 0;
       if (wasReviewFinale) {
         session.reviewFinaleDone = true;
+      }
+      if (wasLessonFinale) {
+        session.lessonFinaleDone = true;
+        session.inMistakeReview = false;
       }
       if (
         session.type === "lesson" &&
@@ -8637,14 +8689,6 @@
       });
 
       document.getElementById("exitSessionBtn").addEventListener("click", () => switchTab("learn"));
-      document.getElementById("typingToggleBtn").addEventListener("click", () => {
-        const order = ["auto", "typing", "choice"];
-        sessionInputOverride = order[(order.indexOf(sessionInputOverride) + 1) % order.length];
-        state.typingMode = sessionInputOverride === "typing";
-        updateSessionOverrideButton();
-        saveState(true, false);
-        if (session && !session.answered && !session.activeCheckpoint) renderCurrentCard();
-      });
       document.getElementById("choicesContainer").addEventListener("click", (e) => {
         const btn = e.target.closest("button[data-choice]");
         if (!btn || !session || session.answered) return;

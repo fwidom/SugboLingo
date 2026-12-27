@@ -608,7 +608,7 @@ export const UNITS_40_43 = [
       l(2, "Double-Pronoun Syntax II: 1-Syllable Pronouns ('ko', 'ka', 'mo', 'ta') Jump Ahead!",
         "When ONE of the two pronouns is a short 1-syllable enclitic (ko, ka, mo, ta), rhythmic weight pulls the 1-syllable pronoun FIRST!",
         [
-          "1-syllable Topic BEFORE 2-syllable Actor: Dili ka niya tabangan ('He/she will not help you [sg.]'); Wala ko nila paliti ('They didn't buy for me'); Gitabangan ta sila? → Wait: 1-syllable ta (Actor 'we incl.' / 'I→you') precedes 2-syllable Topic sila: Tabangan ta sila ('Let's help them')!",
+          "1-syllable Topic BEFORE 2-syllable Actor: Dili ka niya tabangan ('He/she will not help you [sg.]'); Wala ko nila paliti ('They didn't buy for me'). Note: 1-syllable ta (Actor 'we incl.' / 'I→you') precedes 2-syllable Topic sila: Tabangan ta sila ('Let's help them')!",
           "Famous Idiom 'ta' = 'I [Actor] + you [Topic]': Palitan ta ka ug kape! ('I'll buy you coffee!' — colloquial Visayan gem where ta = ko + ikaw, often doubled as ta ka!).",
           "Always verify WHO is Actor by checking case: ka = Topic only; niya/nila/namo = Actor only!",
         ],

@@ -158,7 +158,7 @@
 
   function renderGameNotesPillsHtml(notes, opts = {}) {
     if (!Array.isArray(notes) || !notes.length) return "";
-    const { lang = "English", compact = false, maxPills = 1, centered = false } = opts;
+    const { lang = "English", compact = false, maxPills = Infinity, centered = false } = opts;
     const list = Number.isFinite(maxPills) ? notes.slice(0, maxPills) : notes;
     if (!list.length) return "";
     const langKey = String(lang || "").toLowerCase();
@@ -213,8 +213,8 @@
 
     const enText = compactMeaning(entry.enClean, opts.maxLen || 54);
     const tlText = canTl ? compactMeaning(entry.tlClean, opts.maxLen || 54) : enText;
-    const enNotes = Array.isArray(entry.enSafeNotes) ? entry.enSafeNotes : [];
-    const tlNotes = canTl && Array.isArray(entry.tlSafeNotes) ? entry.tlSafeNotes : [];
+    const enNotes = Array.isArray(entry.enNotes) ? entry.enNotes : (Array.isArray(entry.enSafeNotes) ? entry.enSafeNotes : []);
+    const tlNotes = canTl ? (Array.isArray(entry.tlNotes) ? entry.tlNotes : (Array.isArray(entry.tlSafeNotes) ? entry.tlSafeNotes : [])) : [];
 
     switch (mode) {
       case "ceb_tl":
@@ -256,8 +256,8 @@
       const useTl = answerLang === "Tagalog" && hasTl;
       const text = compactMeaning(useTl ? w.tlClean : w.enClean, maxLen);
       const notes = useTl
-        ? (Array.isArray(w.tlSafeNotes) ? w.tlSafeNotes : [])
-        : (Array.isArray(w.enSafeNotes) ? w.enSafeNotes : []);
+        ? (Array.isArray(w.tlNotes) ? w.tlNotes : (Array.isArray(w.tlSafeNotes) ? w.tlSafeNotes : []))
+        : (Array.isArray(w.enNotes) ? w.enNotes : (Array.isArray(w.enSafeNotes) ? w.enSafeNotes : []));
       const key = text.toLowerCase();
       if (text && !seen.has(key)) {
         seen.add(key);
@@ -1315,7 +1315,6 @@
         lockedLabel.innerHTML = renderGameMeaningHtml(target.item.promptText, target.item.promptNotes, {
           lang: target.item.fromLang,
           compact: true,
-          maxPills: 1,
           textClass: "block truncate",
         });
         const dists = pickChoiceDistractors(target.entry, pool, 3, target.item.toLang, 44);
@@ -1328,9 +1327,9 @@
         choicesEl.innerHTML = currentChoices.map((c, idx) => `
           <button type="button" data-idx="${idx}" class="duo-btn surface-card text-left px-3.5 ${btnHeightCls} rounded-2xl border-2 border-slate-200 border-b-4 hover:border-emerald-400 bg-white font-bold text-xs sm:text-sm flex items-center gap-2.5 min-w-0 transition-colors">
             <span class="w-6 h-6 rounded-lg border border-slate-300 text-[11px] font-black flex items-center justify-center shrink-0 opacity-70">${idx + 1}</span>
-            <span class="min-w-0 flex-1 overflow-hidden">
+            <span class="min-w-0 flex-1">
               ${hasMeaningChoices
-                ? renderGameMeaningHtml(c.text, c.notes, { lang: target.item.toLang, compact: true, maxPills: 1, textClass: "block leading-tight line-clamp-2 break-words" })
+                ? renderGameMeaningHtml(c.text, c.notes, { lang: target.item.toLang, compact: true, textClass: "block leading-tight line-clamp-2 break-words" })
                 : `<span class="block leading-snug truncate">${esc(c.text)}</span>`
               }
             </span>
@@ -1768,7 +1767,6 @@
         document.getElementById("cwActiveText").innerHTML = renderGameMeaningHtml(activePlacement.clue, activePlacement.clueNotes, {
           lang: activePlacement.lang,
           compact: true,
-          maxPills: 2,
         });
       }
 
@@ -1791,7 +1789,7 @@
                   <span class="text-[10px] font-extrabold opacity-60 tabular-nums">${p.answer.length}L</span>
                 </div>
                 <div><span class="font-black mr-1">${p.number}.</span>${esc(p.clue)}</div>
-                ${renderGameNotesPillsHtml(p.clueNotes, { lang: p.lang, compact: true, maxPills: 1 })}
+                ${renderGameNotesPillsHtml(p.clueNotes, { lang: p.lang, compact: true })}
               </button>
             `;
           })
@@ -2083,7 +2081,7 @@
               <span class="text-[10px] font-extrabold uppercase opacity-65 shrink-0 tabular-nums">${p.answer.length}L</span>
             </div>
             <div class="font-bold leading-snug">${esc(p.clue)}</div>
-            ${renderGameNotesPillsHtml(p.clueNotes, { lang: p.lang, compact: true, maxPills: 1 })}
+            ${renderGameNotesPillsHtml(p.clueNotes, { lang: p.lang, compact: true })}
             ${done ? `<div class="mt-0.5 font-black text-emerald-700 ws-clue-word text-sm">✓ ${esc(p.word)}</div>` : ""}
           </div>
         `;
@@ -2248,7 +2246,7 @@
           ? "mf-card-tl border-violet-400 bg-violet-50 text-violet-950"
           : "mf-card-mean border-sky-400 bg-sky-50 text-sky-950";
         return `
-          <button type="button" data-idx="${idx}" ${isMatched ? "disabled" : ""} class="mf-card relative h-[5.5rem] sm:h-28 w-full min-w-0 overflow-hidden rounded-2xl border-2 p-1.5 sm:p-2 flex flex-col items-center justify-center text-center transition-[transform,border-color,background-color,opacity] duration-200 ${
+          <button type="button" data-idx="${idx}" ${isMatched ? "disabled" : ""} class="mf-card relative min-h-[5.75rem] sm:min-h-[7rem] w-full min-w-0 rounded-2xl border-2 p-1.5 sm:p-2 flex flex-col items-center justify-center text-center transition-[transform,border-color,background-color,opacity] duration-200 ${
             isMatched
               ? "mf-card-matched border-emerald-300 bg-emerald-50/60 opacity-55 scale-[0.97]"
               : isUp
@@ -2259,7 +2257,7 @@
               isUp
                 ? `<span class="text-[8px] sm:text-[9px] font-extrabold uppercase tracking-wider opacity-65 shrink-0">${esc(card.sub)}</span>
                    <span class="font-extrabold ${card.kind === "ceb" ? "text-xs sm:text-lg" : "text-[11px] sm:text-[13px] leading-tight"} mt-0.5 w-full break-words ${hasNotes ? "line-clamp-2" : "line-clamp-3"}">${esc(card.label)}</span>
-                   ${hasNotes ? `<span class="w-full max-w-full overflow-hidden shrink-0">${renderGameNotesPillsHtml(card.notes, { lang: card.sub, compact: true, maxPills: 1, centered: true })}</span>` : ""}`
+                   ${hasNotes ? `<span class="w-full max-w-full shrink-0">${renderGameNotesPillsHtml(card.notes, { lang: card.sub, compact: true, centered: true })}</span>` : ""}`
                 : `<span class="mf-q-badge w-8 h-8 sm:w-9 sm:h-9 rounded-xl bg-amber-50 text-amber-500 flex items-center justify-center font-black text-base sm:text-lg">?</span>`
             }
           </button>
@@ -2341,8 +2339,8 @@
     const rounds = selectedEntries.map((entry) => {
       const options = [];
       const cebLetters = normLetters(entry.word);
-      const enNotes = Array.isArray(entry.enSafeNotes) ? entry.enSafeNotes : [];
-      const tlNotes = Array.isArray(entry.tlSafeNotes) ? entry.tlSafeNotes : [];
+      const enNotes = Array.isArray(entry.enNotes) ? entry.enNotes : (Array.isArray(entry.enSafeNotes) ? entry.enSafeNotes : []);
+      const tlNotes = Array.isArray(entry.tlNotes) ? entry.tlNotes : (Array.isArray(entry.tlSafeNotes) ? entry.tlSafeNotes : []);
       if (cebLetters.length >= 2) {
         options.push({
           fromLang: "English",
@@ -2595,7 +2593,6 @@
       document.getElementById("scMeta").innerHTML = renderDirPill(round.fromLang, round.toLang);
       document.getElementById("scClue").innerHTML = renderGameMeaningHtml(round.promptText, round.promptNotes, {
         lang: round.fromLang,
-        maxPills: 2,
         centered: true,
       });
       buildTilesDom();
@@ -2852,7 +2849,6 @@
       document.getElementById("sbDir").innerHTML = renderDirPill(q.fromLang, q.toLang);
       document.getElementById("sbPrompt").innerHTML = renderGameMeaningHtml(q.promptText, q.promptNotes, {
         lang: q.fromLang,
-        maxPills: 2,
       });
 
       const dists = pickChoiceDistractors(entry, pool, 3, q.toLang);
@@ -2866,9 +2862,9 @@
       choicesEl.innerHTML = currentChoices.map((c, idx) => `
         <button type="button" data-idx="${idx}" class="duo-btn surface-card text-left px-4 ${btnHeightCls} rounded-2xl border-2 border-slate-200 border-b-4 hover:border-orange-400 bg-white font-bold text-sm flex items-center gap-2.5 min-w-0">
           <span class="w-6 h-6 rounded-lg border border-slate-300 text-[11px] font-black flex items-center justify-center shrink-0 opacity-70">${idx + 1}</span>
-          <span class="min-w-0 flex-1 overflow-hidden">
+          <span class="min-w-0 flex-1">
             ${hasMeaningChoices
-              ? renderGameMeaningHtml(c.label, c.notes, { lang: q.toLang, compact: true, maxPills: 1, textClass: "block leading-tight line-clamp-2 break-words" })
+              ? renderGameMeaningHtml(c.label, c.notes, { lang: q.toLang, compact: true, textClass: "block leading-tight line-clamp-2 break-words" })
               : `<span class="block leading-snug truncate">${esc(c.label)}</span>`
             }
           </span>
@@ -3015,12 +3011,10 @@
       document.getElementById("tfPos").innerHTML = renderDirPill(q.fromLang, q.toLang);
       document.getElementById("tfWord").innerHTML = renderGameMeaningHtml(q.promptText, q.promptNotes, {
         lang: q.fromLang,
-        maxPills: 2,
         centered: true,
       });
       document.getElementById("tfMeaning").innerHTML = renderGameMeaningHtml(shown, shownNotes, {
         lang: q.toLang,
-        maxPills: 2,
         centered: true,
       });
       barEl.style.transform = "scaleX(1)";

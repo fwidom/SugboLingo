@@ -1906,7 +1906,7 @@
         ? `Ferry from U${sr.unitId - 1}`
         : "";
     const grammarSubtitle = unitGr
-      ? `${unitGr.textbookLesson} &middot; ${escapeHtml(unitGr.shortTitle)}`
+      ? `${escapeHtml(unitGr.shortTitle)}`
       : "";
     const combinedSubtitle = [grammarSubtitle, seaHint].filter(Boolean).join(" &bull; ");
 
@@ -1941,7 +1941,7 @@
           ${
             unitGr
               ? `<button type="button" id="archUnitGrammarBtn" data-grammar-unit="${sr.unitId}" data-grammar-lesson="${actionLesson}"
-                         aria-label="Unit ${sr.unitId} Grammar Guide" title="${escapeHtml(unitGr.textbookLesson)}: ${escapeHtml(unitGr.shortTitle)}"
+                         aria-label="Unit ${sr.unitId} Grammar Lessons" title="Unit ${sr.unitId} Grammar Lessons: ${escapeHtml(unitGr.shortTitle)}"
                          class="liquid-glass-btn w-7 h-7 sm:w-auto sm:px-2.5 sm:h-7 rounded-full flex items-center justify-center gap-1 text-[11px] font-extrabold text-white">
                    ${iconBook}
                    <span class="hidden sm:inline">Grammar</span>
