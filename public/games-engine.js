@@ -696,6 +696,167 @@
   }
 
   // =========================================================================
+  // TAP-ORIGIN GAME THEME BACKDROP CONTROLLER (HUB + IN-LESSON + IN-REVIEW)
+  // =========================================================================
+  let lastTapPoint = null;
+  let themeBackdropAnim = null;
+  let tapTrackerBound = false;
+
+  function bindGlobalTapTracker() {
+    if (tapTrackerBound) return;
+    tapTrackerBound = true;
+    document.addEventListener(
+      "pointerdown",
+      (e) => {
+        if (typeof e.clientX === "number" && typeof e.clientY === "number") {
+          lastTapPoint = { x: e.clientX, y: e.clientY, ts: performance.now() };
+        }
+      },
+      { capture: true, passive: true }
+    );
+  }
+
+  function extractOriginFromEvent(e, fallbackEl) {
+    if (e && typeof e.clientX === "number" && typeof e.clientY === "number" && (e.clientX !== 0 || e.clientY !== 0)) {
+      return { x: e.clientX, y: e.clientY };
+    }
+    if (fallbackEl && typeof fallbackEl.getBoundingClientRect === "function") {
+      const r = fallbackEl.getBoundingClientRect();
+      if (r.width > 0 || r.height > 0) {
+        return { x: r.left + r.width / 2, y: r.top + r.height / 2 };
+      }
+    }
+    if (lastTapPoint && performance.now() - lastTapPoint.ts < 1800) {
+      return { x: lastTapPoint.x, y: lastTapPoint.y };
+    }
+    return { x: window.innerWidth / 2, y: window.innerHeight / 2 };
+  }
+
+  function resolveThemeOrigin(explicitOrigin) {
+    if (explicitOrigin && Number.isFinite(explicitOrigin.x) && Number.isFinite(explicitOrigin.y)) {
+      return explicitOrigin;
+    }
+    if (lastTapPoint && performance.now() - lastTapPoint.ts < 1800) {
+      return { x: lastTapPoint.x, y: lastTapPoint.y };
+    }
+    const activeEl = document.activeElement;
+    if (activeEl && activeEl !== document.body && typeof activeEl.getBoundingClientRect === "function") {
+      const r = activeEl.getBoundingClientRect();
+      if (r.width > 0 || r.height > 0) {
+        return { x: r.left + r.width / 2, y: r.top + r.height / 2 };
+      }
+    }
+    return { x: window.innerWidth / 2, y: window.innerHeight / 2 };
+  }
+
+  function ensureGameThemeBackdrop() {
+    let el = document.getElementById("gameThemeBackdrop");
+    if (!el) {
+      el = document.createElement("div");
+      el.id = "gameThemeBackdrop";
+      el.setAttribute("aria-hidden", "true");
+      el.innerHTML = `<div class="game-bg-flow"></div><div class="game-bg-orb game-bg-orb-a"></div><div class="game-bg-orb game-bg-orb-b"></div><div class="game-bg-sheen"></div>`;
+      document.body.prepend(el);
+    }
+    return el;
+  }
+
+  function activateGameTheme(gameId, explicitOrigin) {
+    const el = ensureGameThemeBackdrop();
+    const { x, y } = resolveThemeOrigin(explicitOrigin);
+    const vw = window.innerWidth || 1024;
+    const vh = window.innerHeight || 768;
+    const ox = Math.max(0, Math.min(vw, x));
+    const oy = Math.max(0, Math.min(vh, y));
+    const maxR = Math.ceil(Math.hypot(Math.max(ox, vw - ox), Math.max(oy, vh - oy))) + 24;
+
+    if (themeBackdropAnim) {
+      themeBackdropAnim.cancel();
+      themeBackdropAnim = null;
+    }
+
+    el.dataset.gameTheme = gameId || "falling_words";
+    el.style.display = "block";
+    el.style.opacity = "1";
+    el.classList.add("is-visible");
+    document.body.classList.add("game-theme-active");
+
+    const reduced =
+      window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    if (reduced || typeof el.animate !== "function") {
+      el.style.clipPath = "none";
+      return;
+    }
+
+    el.style.clipPath = `circle(0px at ${ox.toFixed(1)}px ${oy.toFixed(1)}px)`;
+    const anim = el.animate(
+      [
+        { clipPath: `circle(0px at ${ox.toFixed(1)}px ${oy.toFixed(1)}px)`, opacity: 0.88 },
+        { clipPath: `circle(${maxR}px at ${ox.toFixed(1)}px ${oy.toFixed(1)}px)`, opacity: 1 },
+      ],
+      {
+        duration: 540,
+        easing: "cubic-bezier(0.22, 1, 0.36, 1)",
+        fill: "forwards",
+      }
+    );
+    themeBackdropAnim = anim;
+    anim.onfinish = () => {
+      if (themeBackdropAnim === anim) {
+        el.style.clipPath = "none";
+        el.style.opacity = "1";
+        anim.cancel();
+        themeBackdropAnim = null;
+      }
+    };
+  }
+
+  function deactivateGameTheme() {
+    const el = document.getElementById("gameThemeBackdrop");
+    document.body.classList.remove("game-theme-active");
+    if (!el || (!el.classList.contains("is-visible") && el.style.display !== "block")) {
+      if (el) {
+        el.style.display = "none";
+        el.style.opacity = "0";
+        el.style.clipPath = "none";
+      }
+      return;
+    }
+
+    if (themeBackdropAnim) {
+      themeBackdropAnim.cancel();
+      themeBackdropAnim = null;
+    }
+
+    const reduced =
+      window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    if (reduced || typeof el.animate !== "function") {
+      el.classList.remove("is-visible");
+      el.style.display = "none";
+      el.style.opacity = "0";
+      el.style.clipPath = "none";
+      return;
+    }
+
+    const anim = el.animate([{ opacity: 1 }, { opacity: 0 }], {
+      duration: 240,
+      easing: "ease-out",
+      fill: "forwards",
+    });
+    themeBackdropAnim = anim;
+    anim.onfinish = () => {
+      if (themeBackdropAnim === anim) {
+        el.classList.remove("is-visible");
+        el.style.display = "none";
+        el.style.opacity = "0";
+        el.style.clipPath = "none";
+        anim.cancel();
+        themeBackdropAnim = null;
+      }
+    };
+  }
+
+  // =========================================================================
   // HUB VIEW RENDERER
   // =========================================================================
   function renderHub() {
@@ -704,6 +865,7 @@
     activeGame = null;
     checkpointContext = null;
     setActiveState(false);
+    deactivateGameTheme();
 
     const hubEl = document.getElementById("gamesHubWrap");
     const stageEl = document.getElementById("gamesStageWrap");
@@ -778,8 +940,8 @@
           <div class="flex items-center gap-2.5 min-w-0 flex-1">
             ${
               isCheckpoint
-                ? `<div class="w-10 h-10 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center shrink-0 game-icon-box" aria-hidden="true">
-                    <i data-lucide="${meta.icon}" class="w-5 h-5"></i>
+                ? `<div class="w-10 h-10 rounded-xl shrink-0 overflow-hidden shadow-sm" aria-hidden="true">
+                    ${renderGameLogoSvg(meta.id)}
                   </div>`
                 : `<button type="button" id="gameBackBtn" aria-label="Back to Games" class="p-2 rounded-xl border border-slate-200 hover:bg-slate-100 text-slate-600 min-w-[40px] min-h-[40px] flex items-center justify-center shrink-0 game-hud-btn">
                     <i data-lucide="arrow-left" class="w-4 h-4"></i>
@@ -820,12 +982,13 @@
       });
     }
 
-    document.getElementById("gameRestartBtn").addEventListener("click", () => {
+    document.getElementById("gameRestartBtn").addEventListener("click", (e) => {
       fx().click();
+      const origin = extractOriginFromEvent(e, e.currentTarget);
       if (checkpointContext) {
-        launchCheckpointGame(checkpointContext);
+        launchCheckpointGame(Object.assign({}, checkpointContext, { origin }));
       } else {
-        launchGame(meta.id);
+        launchGame(meta.id, origin);
       }
     });
     if (window.lucide) lucide.createIcons();
@@ -924,14 +1087,16 @@
           }
         });
       }
-      document.getElementById("gamePlayAgainBtn").addEventListener("click", () => {
+      document.getElementById("gamePlayAgainBtn").addEventListener("click", (e) => {
         fx().click();
-        launchCheckpointGame(ctx);
+        const origin = extractOriginFromEvent(e, e.currentTarget);
+        launchCheckpointGame(Object.assign({}, ctx, { origin }));
       });
     } else {
-      document.getElementById("gamePlayAgainBtn").addEventListener("click", () => {
+      document.getElementById("gamePlayAgainBtn").addEventListener("click", (e) => {
         fx().click();
-        launchGame(gameId);
+        const origin = extractOriginFromEvent(e, e.currentTarget);
+        launchGame(gameId, origin);
       });
       document.getElementById("gameReturnHubBtn").addEventListener("click", () => {
         fx().click();
@@ -3011,10 +3176,11 @@
   // =========================================================================
   // GAME DISPATCHER & INIT
   // =========================================================================
-  function dispatchGame(gameId, poolInfo) {
+  function dispatchGame(gameId, poolInfo, origin) {
     cleanupTimers();
     activeGame = gameId;
     setActiveState(true);
+    activateGameTheme(gameId, origin);
     fx().whoosh();
     if (typeof fx().startMusic === "function") fx().startMusic(gameId);
 
@@ -3030,26 +3196,28 @@
       case "sentence_builder": startSentenceBuilder(poolInfo); break;
       case "type_rush": startTypeRush(poolInfo); break;
       default:
+        deactivateGameTheme();
         if (!checkpointContext) renderHub();
         break;
     }
     window.scrollTo(0, 0);
   }
 
-  function launchGame(gameId) {
+  function launchGame(gameId, origin) {
     checkpointContext = null;
     const poolInfo = getStudiedPool();
-    dispatchGame(gameId, poolInfo);
+    dispatchGame(gameId, poolInfo, origin);
   }
 
-  function launchCheckpointGame({ gameId, containerEl, lessonWords, checkpointNumber = 1, lessonNum = 1, onComplete }) {
+  function launchCheckpointGame({ gameId, containerEl, lessonWords, checkpointNumber = 1, lessonNum = 1, onComplete, origin }) {
     checkpointContext = { gameId, containerEl, lessonWords, checkpointNumber, lessonNum, onComplete };
     const poolInfo = buildCheckpointPoolInfo(lessonWords, lessonNum, checkpointNumber);
-    dispatchGame(gameId, poolInfo);
+    dispatchGame(gameId, poolInfo, origin);
   }
 
   function init(config) {
     host = config;
+    bindGlobalTapTracker();
     const gridEl = document.getElementById("gamesCatalogGrid");
     if (gridEl && !gridEl.dataset.bound) {
       gridEl.dataset.bound = "1";
@@ -3057,7 +3225,8 @@
         const card = e.target.closest("button[data-game-id]");
         if (!card) return;
         fx().click();
-        launchGame(card.dataset.gameId);
+        const origin = extractOriginFromEvent(e, card);
+        launchGame(card.dataset.gameId, origin);
       });
     }
   }
@@ -3068,6 +3237,7 @@
     activeGame = null;
     checkpointContext = null;
     setActiveState(false);
+    deactivateGameTheme();
   }
 
   window.SugboGames = {
@@ -3076,6 +3246,8 @@
     launchGame,
     launchCheckpointGame,
     stopActiveGame,
+    deactivateGameTheme,
+    renderGameLogoSvg,
     getCatalog: () => GAME_CATALOG,
     getGameMeta,
     getEligibleCheckpointGames,
