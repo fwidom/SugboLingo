@@ -1264,6 +1264,213 @@
       background-color: rgba(22, 36, 43, 0.90);
     }
 
+    /* PIRATE SHIP REVIEW SESSION: Red/Black Smoldering Backdrop & Rising Smoke Animations */
+    #pirateRaidBackdrop {
+      position: fixed;
+      inset: 0;
+      z-index: 0;
+      pointer-events: none;
+      overflow: hidden;
+      display: none;
+      opacity: 0;
+      contain: strict;
+      background-color: #090305;
+    }
+    #pirateRaidBackdrop .pirate-bg-base {
+      position: absolute;
+      inset: -18%;
+      background:
+        radial-gradient(ellipse 92% 62% at 50% 102%, rgba(220, 38, 38, 0.64) 0%, rgba(153, 27, 27, 0.40) 38%, transparent 74%),
+        radial-gradient(circle at 14% 20%, rgba(185, 28, 28, 0.36) 0%, transparent 50%),
+        radial-gradient(circle at 86% 24%, rgba(153, 27, 27, 0.32) 0%, transparent 48%),
+        linear-gradient(168deg, #050204 0%, #180307 34%, #4f0912 72%, #130205 100%);
+    }
+    #pirateRaidBackdrop .pirate-bg-glow {
+      position: absolute;
+      left: -14%;
+      right: -14%;
+      bottom: -20%;
+      height: 64vh;
+      background:
+        radial-gradient(ellipse 72% 62% at 50% 88%, rgba(239, 68, 68, 0.56) 0%, rgba(185, 28, 28, 0.28) 44%, transparent 74%),
+        radial-gradient(ellipse 44% 52% at 22% 94%, rgba(220, 38, 38, 0.42) 0%, transparent 66%),
+        radial-gradient(ellipse 44% 52% at 78% 94%, rgba(220, 38, 38, 0.40) 0%, transparent 66%);
+      opacity: 0.9;
+    }
+    #pirateRaidBackdrop .pirate-smoke {
+      position: absolute;
+      border-radius: 9999px;
+      pointer-events: none;
+      opacity: 0;
+    }
+    #pirateRaidBackdrop .pirate-smoke-1 {
+      width: 46vmax;
+      height: 46vmax;
+      left: -10vmax;
+      bottom: -24vmax;
+      background:
+        radial-gradient(circle at 38% 42%, rgba(15, 10, 14, 0.92) 0%, rgba(36, 20, 24, 0.65) 36%, transparent 64%),
+        radial-gradient(circle at 64% 56%, rgba(128, 104, 112, 0.34) 0%, rgba(56, 26, 30, 0.26) 40%, transparent 68%);
+    }
+    #pirateRaidBackdrop .pirate-smoke-2 {
+      width: 50vmax;
+      height: 50vmax;
+      right: -12vmax;
+      bottom: -26vmax;
+      background:
+        radial-gradient(circle at 56% 42%, rgba(16, 10, 14, 0.90) 0%, rgba(74, 24, 30, 0.56) 38%, transparent 66%),
+        radial-gradient(circle at 36% 62%, rgba(185, 58, 64, 0.42) 0%, rgba(120, 32, 38, 0.24) 40%, transparent 68%);
+    }
+    #pirateRaidBackdrop .pirate-smoke-3 {
+      width: 40vmax;
+      height: 40vmax;
+      left: 18%;
+      bottom: -22vmax;
+      background:
+        radial-gradient(circle at 46% 48%, rgba(162, 138, 146, 0.36) 0%, rgba(72, 34, 40, 0.34) 38%, transparent 66%),
+        radial-gradient(circle at 62% 38%, rgba(20, 12, 16, 0.80) 0%, transparent 58%);
+    }
+    #pirateRaidBackdrop .pirate-smoke-4 {
+      width: 38vmax;
+      height: 38vmax;
+      left: -4vmax;
+      bottom: -20vmax;
+      background:
+        radial-gradient(circle at 52% 46%, rgba(176, 152, 160, 0.34) 0%, rgba(88, 36, 44, 0.30) 38%, transparent 66%),
+        radial-gradient(circle at 36% 62%, rgba(14, 8, 12, 0.82) 0%, transparent 56%);
+    }
+    #pirateRaidBackdrop .pirate-smoke-5 {
+      width: 44vmax;
+      height: 44vmax;
+      right: -2vmax;
+      bottom: -24vmax;
+      background:
+        radial-gradient(circle at 48% 48%, rgba(220, 48, 54, 0.44) 0%, rgba(110, 24, 30, 0.36) 38%, transparent 66%),
+        radial-gradient(circle at 66% 58%, rgba(15, 9, 13, 0.84) 0%, transparent 58%);
+    }
+    #pirateRaidBackdrop .pirate-smoke-6 {
+      width: 42vmax;
+      height: 42vmax;
+      left: 30%;
+      bottom: -22vmax;
+      background:
+        radial-gradient(circle at 44% 52%, rgba(14, 9, 13, 0.90) 0%, rgba(54, 22, 28, 0.48) 40%, transparent 66%),
+        radial-gradient(circle at 62% 36%, rgba(168, 144, 152, 0.30) 0%, transparent 58%);
+    }
+    #pirateRaidBackdrop .pirate-bg-vignette {
+      position: absolute;
+      inset: 0;
+      background: radial-gradient(ellipse 84% 78% at 50% 46%, transparent 38%, rgba(4, 2, 4, 0.68) 100%);
+    }
+    #pirateRaidBackdrop.is-visible .pirate-bg-base,
+    #pirateRaidBackdrop.is-visible .pirate-bg-glow,
+    #pirateRaidBackdrop.is-visible .pirate-smoke {
+      will-change: transform, opacity;
+    }
+    @keyframes pirateBgBreathe {
+      0% { transform: translate3d(-2%, -1%, 0) scale(1.02); }
+      100% { transform: translate3d(2%, 2%, 0) scale(1.07); }
+    }
+    @keyframes pirateGlowFlicker {
+      0% { opacity: 0.72; transform: translate3d(0, 2%, 0) scale(0.98); }
+      50% { opacity: 1; transform: translate3d(0, -1%, 0) scale(1.05); }
+      100% { opacity: 0.78; transform: translate3d(0, 1%, 0) scale(1.01); }
+    }
+    @keyframes pirateSmokeRiseA {
+      0%   { transform: translate3d(-6vw, 8vh, 0) scale(0.68) rotate(0deg); opacity: 0; }
+      16%  { opacity: 0.94; }
+      66%  { opacity: 0.72; }
+      100% { transform: translate3d(16vw, -106vh, 0) scale(1.56) rotate(28deg); opacity: 0; }
+    }
+    @keyframes pirateSmokeRiseB {
+      0%   { transform: translate3d(6vw, 10vh, 0) scale(0.66) rotate(0deg); opacity: 0; }
+      18%  { opacity: 0.92; }
+      68%  { opacity: 0.68; }
+      100% { transform: translate3d(-16vw, -110vh, 0) scale(1.62) rotate(-26deg); opacity: 0; }
+    }
+    @keyframes pirateSmokeRiseC {
+      0%   { transform: translate3d(-3vw, 6vh, 0) scale(0.72) rotate(0deg); opacity: 0; }
+      15%  { opacity: 0.88; }
+      64%  { opacity: 0.64; }
+      100% { transform: translate3d(10vw, -104vh, 0) scale(1.48) rotate(20deg); opacity: 0; }
+    }
+    @media (prefers-reduced-motion: no-preference) {
+      #pirateRaidBackdrop.is-visible .pirate-bg-base {
+        animation: pirateBgBreathe 10s ease-in-out infinite alternate;
+      }
+      #pirateRaidBackdrop.is-visible .pirate-bg-glow {
+        animation: pirateGlowFlicker 4.4s ease-in-out infinite alternate;
+      }
+      #pirateRaidBackdrop.is-visible .pirate-smoke-1 {
+        animation: pirateSmokeRiseA 12s linear -1.8s infinite;
+      }
+      #pirateRaidBackdrop.is-visible .pirate-smoke-2 {
+        animation: pirateSmokeRiseB 14s linear -5.5s infinite;
+      }
+      #pirateRaidBackdrop.is-visible .pirate-smoke-3 {
+        animation: pirateSmokeRiseC 11s linear -7.5s infinite;
+      }
+      #pirateRaidBackdrop.is-visible .pirate-smoke-4 {
+        animation: pirateSmokeRiseA 15s linear -10s infinite;
+      }
+      #pirateRaidBackdrop.is-visible .pirate-smoke-5 {
+        animation: pirateSmokeRiseB 12.5s linear -3.5s infinite;
+      }
+      #pirateRaidBackdrop.is-visible .pirate-smoke-6 {
+        animation: pirateSmokeRiseC 13.5s linear -11.2s infinite;
+      }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      #pirateRaidBackdrop.is-visible .pirate-smoke-1 { opacity: 0.65; transform: translate3d(4vw, -36vh, 0) scale(1.1); }
+      #pirateRaidBackdrop.is-visible .pirate-smoke-2 { opacity: 0.6; transform: translate3d(-4vw, -54vh, 0) scale(1.15); }
+      #pirateRaidBackdrop.is-visible .pirate-smoke-3 { opacity: 0.55; transform: translate3d(2vw, -24vh, 0) scale(1.05); }
+    }
+
+    /* High-contrast session chrome & elevated cards while Pirate Ship Raid backdrop is active */
+    body.pirate-raid-active:not(.dark-mode):not(.game-theme-active) .header-pill {
+      background-color: rgba(255, 255, 255, 0.94);
+      border-color: rgba(254, 202, 202, 0.72);
+    }
+    body.pirate-raid-active:not(.game-theme-active) #view-session > div:first-child {
+      background: rgba(14, 5, 8, 0.72);
+      backdrop-filter: blur(10px);
+      -webkit-backdrop-filter: blur(10px);
+      border: 1px solid rgba(248, 113, 113, 0.36);
+      border-radius: 1rem;
+      padding: 0.45rem 0.65rem;
+      box-shadow: 0 10px 24px -10px rgba(0, 0, 0, 0.72);
+    }
+    body.pirate-raid-active:not(.game-theme-active) #view-session #exitSessionBtn,
+    body.pirate-raid-active:not(.game-theme-active) #view-session #sessionCounter {
+      color: #ffffff;
+    }
+    body.pirate-raid-active:not(.game-theme-active) #view-session #typingToggleBtn {
+      background-color: rgba(255, 255, 255, 0.94);
+      color: #0f172a;
+      border-color: rgba(254, 202, 202, 0.85);
+    }
+    body.dark-mode.pirate-raid-active:not(.game-theme-active) #view-session #typingToggleBtn {
+      background-color: rgba(24, 12, 16, 0.86);
+      color: #f8fafc;
+      border-color: rgba(248, 113, 113, 0.38);
+    }
+    body.pirate-raid-active:not(.game-theme-active) #view-session #sessionProgressBar {
+      background-color: #ef4444 !important;
+      box-shadow: 0 0 12px rgba(239, 68, 68, 0.70);
+    }
+    body.pirate-raid-active:not(.game-theme-active) #sessionPromptCard,
+    body.pirate-raid-active:not(.game-theme-active) #revealPanel,
+    body.pirate-raid-active:not(.game-theme-active) #lessonCheckpointCard,
+    body.pirate-raid-active:not(.game-theme-active) #sessionCompleteCard {
+      box-shadow: 0 24px 48px -16px rgba(0, 0, 0, 0.78), 0 0 0 1px rgba(248, 113, 113, 0.28);
+    }
+    body.dark-mode.pirate-raid-active:not(.game-theme-active) #sessionPromptCard,
+    body.dark-mode.pirate-raid-active:not(.game-theme-active) #lessonCheckpointCard,
+    body.dark-mode.pirate-raid-active:not(.game-theme-active) #sessionCompleteCard {
+      background-color: rgba(22, 16, 20, 0.94);
+      border-color: rgba(248, 113, 113, 0.28);
+    }
+
     /* Game-specific interactive states (light & dark mode high-contrast polish) */
     .fw-choice-wrong {
       border-color: #f43f5e !important;
@@ -2114,6 +2321,19 @@
     <div class="game-bg-sheen"></div>
   </div>
 
+  <!-- PIRATE SHIP REVIEW SESSION RED/BLACK ANIMATED SMOKE BACKDROP -->
+  <div id="pirateRaidBackdrop" aria-hidden="true">
+    <div class="pirate-bg-base"></div>
+    <div class="pirate-bg-glow"></div>
+    <div class="pirate-smoke pirate-smoke-1"></div>
+    <div class="pirate-smoke pirate-smoke-2"></div>
+    <div class="pirate-smoke pirate-smoke-3"></div>
+    <div class="pirate-smoke pirate-smoke-4"></div>
+    <div class="pirate-smoke pirate-smoke-5"></div>
+    <div class="pirate-smoke pirate-smoke-6"></div>
+    <div class="pirate-bg-vignette"></div>
+  </div>
+
   <!-- LOADING OVERLAY -->
   <div id="loadingOverlay" class="fixed inset-0 z-50 bg-white flex flex-col items-center justify-center p-6 text-center">
     <img src="/sugbolingo-logo.png?v=16" alt="SugboLingo logo" class="w-16 h-16 rounded-2xl object-cover shadow-lg mb-4 animate-bounce border border-slate-200/80" />
@@ -2835,9 +3055,9 @@
   <div id="toast" class="hidden fixed bottom-20 right-4 left-4 sm:left-auto z-50 bg-slate-900 text-white text-xs font-bold px-4 py-3 rounded-2xl shadow-xl fade-in text-center sm:text-left"></div>
 
   <!-- APP-WIDE SOUND/VISUAL FX ENGINE, ARCHIPELAGO MAP & 8-GAME RECALL ARCADE -->
-  <script src="/fx-engine.js?v=27"></script>
+  <script src="/fx-engine.js?v=28"></script>
   <script src="/archipelago-data.js?v=30"></script>
-  <script src="/archipelago-map.js?v=38"></script>
+  <script src="/archipelago-map.js?v=39"></script>
   <script src="/games-engine.js?v=26"></script>
   <script>
     // =========================================================================
@@ -4527,6 +4747,82 @@
       }
     }
 
+    let pirateBackdropAnim = null;
+
+    function activatePirateRaidBackdrop(origin) {
+      const el = document.getElementById("pirateRaidBackdrop");
+      if (!el) return;
+      if (pirateBackdropAnim) {
+        pirateBackdropAnim.cancel();
+        pirateBackdropAnim = null;
+      }
+      el.style.display = "block";
+      el.style.opacity = "1";
+      el.classList.add("is-visible");
+      document.body.classList.add("pirate-raid-active");
+
+      const reduced = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+      if (reduced || typeof el.animate !== "function") {
+        el.style.clipPath = "none";
+        return;
+      }
+      const vw = window.innerWidth || 1024;
+      const vh = window.innerHeight || 768;
+      const ox = origin && Number.isFinite(origin.x) ? Math.max(0, Math.min(vw, origin.x)) : vw / 2;
+      const oy = origin && Number.isFinite(origin.y) ? Math.max(0, Math.min(vh, origin.y)) : vh / 2;
+      const maxR = Math.ceil(Math.hypot(Math.max(ox, vw - ox), Math.max(oy, vh - oy))) + 24;
+      el.style.clipPath = `circle(0px at ${ox.toFixed(1)}px ${oy.toFixed(1)}px)`;
+      const anim = el.animate(
+        [
+          { clipPath: `circle(0px at ${ox.toFixed(1)}px ${oy.toFixed(1)}px)`, opacity: 0.85 },
+          { clipPath: `circle(${maxR}px at ${ox.toFixed(1)}px ${oy.toFixed(1)}px)`, opacity: 1 },
+        ],
+        { duration: 540, easing: "cubic-bezier(0.22, 1, 0.36, 1)", fill: "forwards" }
+      );
+      pirateBackdropAnim = anim;
+      anim.onfinish = () => {
+        if (pirateBackdropAnim === anim) {
+          el.style.clipPath = "none";
+          el.style.opacity = "1";
+          anim.cancel();
+          pirateBackdropAnim = null;
+        }
+      };
+    }
+
+    function deactivatePirateRaidBackdrop(immediate = false) {
+      const el = document.getElementById("pirateRaidBackdrop");
+      document.body.classList.remove("pirate-raid-active");
+      if (!el) return;
+      if (pirateBackdropAnim) {
+        pirateBackdropAnim.cancel();
+        pirateBackdropAnim = null;
+      }
+      const reduced = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+      if (immediate || reduced || typeof el.animate !== "function" || el.style.display !== "block") {
+        el.classList.remove("is-visible");
+        el.style.display = "none";
+        el.style.opacity = "0";
+        el.style.clipPath = "none";
+        return;
+      }
+      const anim = el.animate(
+        [{ opacity: 1 }, { opacity: 0 }],
+        { duration: 240, easing: "ease-out", fill: "forwards" }
+      );
+      pirateBackdropAnim = anim;
+      anim.onfinish = () => {
+        if (pirateBackdropAnim === anim) {
+          el.classList.remove("is-visible");
+          el.style.display = "none";
+          el.style.opacity = "0";
+          el.style.clipPath = "none";
+          anim.cancel();
+          pirateBackdropAnim = null;
+        }
+      };
+    }
+
     function switchTab(tab) {
       const normalizedTab = tab === "stats" ? "account" : tab;
       const prevTab = state.activeTab;
@@ -4535,6 +4831,7 @@
       if (leavingSession || leavingRunningGame) {
         if (window.SugboGames) window.SugboGames.stopActiveGame();
         if (window.SugboFX && typeof window.SugboFX.stopMusic === "function") window.SugboFX.stopMusic();
+        if (leavingSession) deactivatePirateRaidBackdrop();
         isMiniGamePlaying = false;
       }
       state.activeTab = normalizedTab;
@@ -4983,7 +5280,7 @@
       openSessionView();
     }
 
-    function startSrsSession(includeAllLearned = false, islandId = null) {
+    function startSrsSession(includeAllLearned = false, islandId = null, isPirateShip = false, origin = null) {
       const REVIEW_SESSION_WORDS = 5;
       const island = getIslandById(islandId);
       const duePool = getDueWords(islandId);
@@ -5028,7 +5325,8 @@
         lessonNum: null,
         islandId: island ? island.id : null,
         islandName: island ? island.name : null,
-        isPirateRaid: Boolean(island && duePool.length > 0),
+        isPirateRaid: Boolean(isPirateShip || (island && !includeAllLearned && duePool.length > 0)),
+        raidOrigin: origin || null,
         initialPirateCount: island ? getPirateShipCountForDue(duePool.length) : 0,
         lessonWords: batch,
         queue: steps,
@@ -5084,8 +5382,16 @@
       updateSessionOverrideButton();
       updateComboBadge();
       switchTab("session");
-      if (session && session.type === "lesson" && window.SugboFX && typeof window.SugboFX.startMusic === "function") {
-        window.SugboFX.startMusic("lesson_focus");
+      if (session && session.isPirateRaid) {
+        activatePirateRaidBackdrop(session.raidOrigin);
+        if (window.SugboFX && typeof window.SugboFX.startMusic === "function") {
+          window.SugboFX.startMusic("pirate_raid");
+        }
+      } else {
+        deactivatePirateRaidBackdrop(true);
+        if (session && session.type === "lesson" && window.SugboFX && typeof window.SugboFX.startMusic === "function") {
+          window.SugboFX.startMusic("lesson_focus");
+        }
       }
       renderCurrentCard();
     }
@@ -5857,6 +6163,9 @@
       if (window.SugboFX && typeof window.SugboFX.stopMusic === "function") {
         window.SugboFX.stopMusic();
       }
+      if (session.isPirateRaid) {
+        deactivatePirateRaidBackdrop(true);
+      }
       document.getElementById("lessonCheckpointCard").classList.add("hidden");
       const stageEl = document.getElementById("lessonCheckpointStage");
       stageEl.classList.remove("hidden");
@@ -5889,6 +6198,12 @@
         stageEl.classList.add("hidden");
         stageEl.innerHTML = "";
       }
+      if (session.isPirateRaid) {
+        activatePirateRaidBackdrop();
+        if (window.SugboFX && typeof window.SugboFX.startMusic === "function") {
+          window.SugboFX.startMusic("pirate_raid");
+        }
+      }
       const cardEl = document.getElementById("lessonCheckpointCard");
       if (cardEl) cardEl.classList.remove("hidden");
       refreshLucideIcons(document.getElementById("view-session"));
@@ -5915,7 +6230,12 @@
       }
       updateLessonCheckpointMeta();
       const hasRemainingSteps = session.queue.length > 0 || (session.retryQueue && session.retryQueue.length > 0);
-      if (session.type === "lesson" && hasRemainingSteps && window.SugboFX && typeof window.SugboFX.startMusic === "function") {
+      if (session.isPirateRaid && hasRemainingSteps) {
+        activatePirateRaidBackdrop();
+        if (window.SugboFX && typeof window.SugboFX.startMusic === "function") {
+          window.SugboFX.startMusic("pirate_raid");
+        }
+      } else if (session.type === "lesson" && hasRemainingSteps && window.SugboFX && typeof window.SugboFX.startMusic === "function") {
         window.SugboFX.startMusic("lesson_focus");
       }
       renderCurrentCard();
@@ -5957,6 +6277,7 @@
     function finishSession() {
       if (window.SugboGames) window.SugboGames.stopActiveGame();
       if (window.SugboFX && typeof window.SugboFX.stopMusic === "function") window.SugboFX.stopMusic();
+      deactivatePirateRaidBackdrop();
       delete document.body.dataset.checkpointGame;
       updateStreak();
       // After completing a lesson, automatically classify all 10 lesson words as due for review
@@ -7139,7 +7460,7 @@
             getLessonWords,
             getNextLessonNumber,
             getDueCount: (islandId) => getDueWords(islandId || null).length,
-            startIslandReview: (islandId, kind) => startSrsSession(kind === "ondemand", islandId || null),
+            startIslandReview: (islandId, kind, origin) => startSrsSession(kind === "ondemand", islandId || null, kind === "pirate" || kind === "due", origin || null),
             isLessonUnlocked,
             isUnitUnlocked,
             isUnitCompleted,

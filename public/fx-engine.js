@@ -695,6 +695,31 @@
       chords: [[60, 64, 67], null, null, null, [57, 60, 64], null, null, null, [53, 57, 60], null, null, null, [55, 59, 62], null, null, null],
       perc: ["", "", "H", "", "R", "", "H", "", "", "", "H", "", "R", "", "H", ""],
     },
+    pirate_raid: {
+      id: "pirate_raid",
+      title: "Corsair Siege",
+      mood: "Threatening Naval War March",
+      bpm: 112,
+      stepsPerBeat: 2,
+      filterHz: 960,
+      noBarLift: true,
+      leadWave: "sawtooth",
+      bassWave: "sawtooth",
+      chordWave: "triangle",
+      leadGain: 0.044,
+      bassGain: 0.072,
+      chordGain: 0.032,
+      lead: [50, null, 53, 57, 58, null, 57, 53, 51, null, 55, 58, 57, 55, 53, 49],
+      altLead: [50, null, 57, 58, 62, null, 61, 58, 57, null, 55, 53, 51, 50, 49, null],
+      bass: [38, 38, null, 38, 46, null, 45, null, 39, 39, null, 39, 45, null, 37, 38],
+      chords: [
+        [50, 53, 57], null, null, null,
+        [50, 53, 58], null, null, null,
+        [51, 55, 58], null, null, null,
+        [49, 52, 57], null, [49, 55, 58], null,
+      ],
+      perc: ["T", "", "K", "H", "T", "", "S", "H", "T", "K", "T", "H", "T", "", "S", "T"],
+    },
   };
 
   let desiredMusicId = null;
@@ -828,6 +853,17 @@
     tone(ac, "triangle", 659.25, 659.25, 0.64, 0.38, 0.085);
     tone(ac, "triangle", 783.99, 783.99, 0.72, 0.45, 0.095);
     tone(ac, "sine", 1046.5, 1046.5, 0.8, 0.52, 0.08);
+  }
+
+  function pirateHorn() {
+    const ac = ensureAudio();
+    if (!ac) return;
+    // Deep ominous pirate war-horn (D2 + A2 + Eb3 tritone edge) + booming cannon drum
+    tone(ac, "sine", 118, 42, 0, 0.28, 0.16);
+    noiseBurst(ac, 0.01, 0.24, 0.06, 420);
+    tone(ac, "sawtooth", 73.42, 71.8, 0.03, 0.56, 0.065);
+    tone(ac, "triangle", 110.0, 108.4, 0.05, 0.52, 0.055);
+    tone(ac, "sawtooth", 146.83, 142.0, 0.07, 0.48, 0.04);
   }
 
   function sailWhoosh() {
@@ -1080,6 +1116,20 @@
       g.connect(dest);
       osc.start(when);
       osc.stop(when + 0.15);
+    } else if (hit === "T") {
+      // Deep booming naval war-drum (taiko/cannon drum pulse)
+      const osc = ac.createOscillator();
+      const g = ac.createGain();
+      osc.type = "triangle";
+      osc.frequency.setValueAtTime(108, when);
+      osc.frequency.exponentialRampToValueAtTime(42, when + 0.17);
+      g.gain.setValueAtTime(0.0001, when);
+      g.gain.linearRampToValueAtTime(0.17, when + 0.008);
+      g.gain.exponentialRampToValueAtTime(0.0001, when + 0.21);
+      osc.connect(g);
+      g.connect(dest);
+      osc.start(when);
+      osc.stop(when + 0.23);
     } else if (hit === "R") {
       const osc = ac.createOscillator();
       const g = ac.createGain();
@@ -1116,13 +1166,14 @@
     if (!musicFilter) return;
     const stepDur = 60 / track.bpm / track.stepsPerBeat;
     const total = track.lead.length;
-    const leadMidi = track.lead[stepIdx];
+    const leadPattern = (barNum % 2 === 1 && Array.isArray(track.altLead)) ? track.altLead : track.lead;
+    const leadMidi = leadPattern[stepIdx];
     const bassMidi = track.bass[stepIdx];
     const chordMidis = track.chords[stepIdx];
     const percHit = track.perc[stepIdx];
 
     if (typeof leadMidi === "number") {
-      const lift = barNum % 2 === 1 && stepIdx >= total - 2 ? 2 : 0;
+      const lift = (!track.noBarLift && barNum % 2 === 1 && stepIdx >= total - 2) ? 2 : 0;
       scheduleVoice(ac, musicFilter, track.leadWave, midiFreq(leadMidi + lift), when, stepDur * 0.92, track.leadGain);
     }
     if (typeof bassMidi === "number") {
@@ -1367,6 +1418,7 @@
     seagull,
     boatBell,
     pirateSink,
+    pirateHorn,
     sailWhoosh,
     conquerChime,
     lockedThud,

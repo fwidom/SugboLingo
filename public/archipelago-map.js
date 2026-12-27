@@ -2187,10 +2187,24 @@
         e.stopPropagation();
         const tab = el.dataset.shipTab;
         const kind = el.dataset.shipKind || "ondemand";
+        const isPirateShip = kind === "due" || kind === "pirate" || el.dataset.pirateSlot !== undefined;
         const shipIslandId = el.dataset.shipIsland || island.id;
-        if (window.SugboFX) window.SugboFX.boatBell();
+        let origin = null;
+        if (e && Number.isFinite(e.clientX) && Number.isFinite(e.clientY) && (e.clientX !== 0 || e.clientY !== 0)) {
+          origin = { x: e.clientX, y: e.clientY };
+        } else if (typeof el.getBoundingClientRect === "function") {
+          const r = el.getBoundingClientRect();
+          origin = { x: r.left + r.width / 2, y: r.top + r.height / 2 };
+        }
+        if (window.SugboFX) {
+          if (isPirateShip && typeof window.SugboFX.pirateHorn === "function") {
+            window.SugboFX.pirateHorn();
+          } else {
+            window.SugboFX.boatBell();
+          }
+        }
         if (cb && typeof cb.startIslandReview === "function") {
-          cb.startIslandReview(shipIslandId, kind);
+          cb.startIslandReview(shipIslandId, isPirateShip ? "pirate" : kind, origin);
         } else if (tab && cb && cb.openTab) {
           cb.openTab(tab);
         }
