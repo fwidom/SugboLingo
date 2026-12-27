@@ -147,6 +147,99 @@
     return firstSense.slice(0, maxLen - 1).trimEnd() + "…";
   }
 
+  function hasDistinctTagalog(entry) {
+    if (!entry || entry.tlIsEnglishFallback || !entry.tlClean || !entry.tlClean.trim()) return false;
+    const tlCompact = compactMeaning(entry.tlClean);
+    return Boolean(tlCompact) && normLetters(tlCompact) !== normLetters(entry.word);
+  }
+
+  function extractSingleWordTranslation(rawText, forbidWord = "") {
+    if (!rawText) return null;
+    const senses = String(rawText).split(/[;,/]/);
+    const forbid = normLetters(forbidWord);
+    for (const raw of senses) {
+      const stripped = raw.replace(/\([^)]*\)/g, "").trim();
+      if (/^[A-Za-z]{3,11}$/.test(stripped)) {
+        const letters = stripped.toUpperCase();
+        if (!forbid || letters !== forbid) {
+          return { display: stripped, letters };
+        }
+      }
+    }
+    return null;
+  }
+
+  function renderDirPill(fromLang, toLang, opts = {}) {
+    const arrow = opts.bidir ? "↔" : "→";
+    const compactCls = opts.compact ? " is-compact" : "";
+    const toKey = String(toLang || "").toLowerCase();
+    const fromKey = String(fromLang || "").toLowerCase();
+    return `<span class="game-dir-pill${compactCls}" data-from="${esc(fromKey)}" data-to="${esc(toKey)}"><span class="gdp-from">${esc(fromLang)}</span><span class="gdp-arrow" aria-hidden="true">${arrow}</span><span class="gdp-to">${esc(toLang)}</span></span>`;
+  }
+
+  function pickRandomDirection(entry, opts = {}) {
+    const allModes = opts.allowedModes || ["ceb_tl", "ceb_en", "tl_ceb", "en_ceb"];
+    const canTl = hasDistinctTagalog(entry);
+    const validModes = allModes.filter((m) => (m === "ceb_tl" || m === "tl_ceb") ? canTl : true);
+    const poolModes = validModes.length ? validModes : ["en_ceb"];
+    const mode = poolModes[Math.floor(Math.random() * poolModes.length)];
+
+    const enText = compactMeaning(entry.enClean, opts.maxLen || 54);
+    const tlText = canTl ? compactMeaning(entry.tlClean, opts.maxLen || 54) : enText;
+
+    switch (mode) {
+      case "ceb_tl":
+        return { mode, fromLang: "Cebuano", toLang: "Tagalog", promptText: entry.word, answerText: tlText };
+      case "ceb_en":
+        return { mode, fromLang: "Cebuano", toLang: "English", promptText: entry.word, answerText: enText };
+      case "tl_ceb":
+        return { mode, fromLang: "Tagalog", toLang: "Cebuano", promptText: tlText, answerText: entry.word };
+      case "en_ceb":
+      default:
+        return { mode: "en_ceb", fromLang: "English", toLang: "Cebuano", promptText: enText, answerText: entry.word };
+    }
+  }
+
+  function pickChoiceDistractors(target, pool, count, answerLang, maxLen = 54) {
+    const others = shuffle(pool.filter((w) => w.rank !== target.rank));
+    const targetAnswer = (
+      answerLang === "Cebuano"
+        ? target.word
+        : answerLang === "Tagalog" && !target.tlIsEnglishFallback && target.tlClean
+          ? compactMeaning(target.tlClean, maxLen)
+          : compactMeaning(target.enClean, maxLen)
+    ).toLowerCase();
+    const out = [];
+    const seen = new Set([targetAnswer]);
+
+    const addCandidate = (w, requireTl) => {
+      if (answerLang === "Cebuano") {
+        const text = w.word;
+        const key = text.toLowerCase();
+        if (!seen.has(key)) {
+          seen.add(key);
+          out.push({ entry: w, text });
+        }
+        return;
+      }
+      const hasTl = !w.tlIsEnglishFallback && w.tlClean && w.tlClean.trim().length > 0;
+      if (answerLang === "Tagalog" && requireTl && !hasTl) return;
+      const useTl = answerLang === "Tagalog" && hasTl;
+      const text = compactMeaning(useTl ? w.tlClean : w.enClean, maxLen);
+      const key = text.toLowerCase();
+      if (text && !seen.has(key)) {
+        seen.add(key);
+        out.push({ entry: w, text });
+      }
+    };
+
+    for (let i = 0; i < others.length && out.length < count; i++) addCandidate(others[i], true);
+    if (out.length < count && answerLang === "Tagalog") {
+      for (let i = 0; i < others.length && out.length < count; i++) addCandidate(others[i], false);
+    }
+    return out;
+  }
+
   function pickMeaning(entry, seed = 0) {
     const hasTl = !entry.tlIsEnglishFallback && entry.tlClean && entry.tlClean.trim().length > 0;
     if (langPref === "tagalog" && hasTl) {
@@ -1075,9 +1168,9 @@
         </div>
 
         <div class="surface-card game-panel-card bg-white rounded-2xl border-2 border-slate-200 p-3 sm:p-4 space-y-2.5">
-          <div class="flex items-center justify-between gap-2 text-xs">
-            <span class="font-extrabold uppercase tracking-wider word-sub">Choose meaning for locked word:</span>
-            <span id="fwLockedWord" class="font-black text-sm text-emerald-600">—</span>
+          <div class="flex items-center justify-between gap-2 min-w-0">
+            <div id="fwDirPill" class="shrink-0">${renderDirPill("Cebuano", "English")}</div>
+            <span id="fwLockedWord" class="font-black text-sm sm:text-base text-emerald-600 truncate text-right">—</span>
           </div>
           <div id="fwChoices" class="grid grid-cols-1 sm:grid-cols-2 gap-2"></div>
         </div>
@@ -1105,6 +1198,7 @@
     const layerEl = document.getElementById("fwWordsLayer");
     const choicesEl = document.getElementById("fwChoices");
     const lockedLabel = document.getElementById("fwLockedWord");
+    const dirPillEl = document.getElementById("fwDirPill");
     let cachedArenaH = arenaEl.clientHeight || 320;
     resizeHandler = () => {
       if (arenaEl && arenaEl.isConnected) {
@@ -1129,23 +1223,25 @@
       const activeRanks = new Set(entities.map((e) => e.entry.rank));
       const available = pool.filter((w) => !activeRanks.has(w.rank));
       const entry = (available.length ? available : pool)[Math.floor(Math.random() * (available.length || pool.length))];
-      const meaning = pickMeaning(entry, nextWordId);
+      const item = pickRandomDirection(entry, { maxLen: 44 });
+      const pillPrompt = compactMeaning(item.promptText, 24);
       const lane = (nextWordId % 3); // 0, 1, 2 spread lanes
-      const xPct = lane === 0 ? 18 + Math.random() * 14 : lane === 1 ? 44 + Math.random() * 12 : 68 + Math.random() * 14;
+      const xPct = lane === 0 ? 22 + Math.random() * 10 : lane === 1 ? 45 + Math.random() * 10 : 68 + Math.random() * 10;
       const speed = 28 + Math.min(48, wave * 5.5) + Math.random() * 8;
 
       const el = document.createElement("div");
-      el.className = "fw-word-pill absolute px-3.5 py-1.5 rounded-2xl border-2 border-slate-600 bg-slate-800/90 text-slate-200 font-bold text-sm shadow whitespace-nowrap opacity-85";
+      el.className = "fw-word-pill absolute px-3.5 py-1.5 rounded-2xl border-2 border-slate-600 bg-slate-800/90 text-slate-200 font-bold text-sm shadow whitespace-nowrap max-w-[78%] truncate opacity-85";
       el.style.left = `${xPct}%`;
       el.style.willChange = "transform";
       el.style.transform = `translate3d(-50%, -12px, 0)`;
-      el.textContent = entry.word;
+      el.textContent = pillPrompt;
       layerEl.appendChild(el);
 
       entities.push({
         id: nextWordId++,
         entry,
-        meaning,
+        item,
+        pillPrompt,
         xPct,
         y: -12,
         speed,
@@ -1175,17 +1271,18 @@
 
       entities.forEach((e) => {
         if (e.id === lockedId) {
-          e.el.className = "fw-word-pill absolute px-4 py-2 rounded-2xl border-2 border-emerald-400 bg-emerald-950/95 text-emerald-100 font-black text-base shadow-xl whitespace-nowrap z-10";
+          e.el.className = "fw-word-pill absolute px-4 py-2 rounded-2xl border-2 border-emerald-400 bg-emerald-950/95 text-emerald-100 font-black text-base shadow-xl whitespace-nowrap max-w-[82%] truncate z-10";
         } else {
-          e.el.className = "fw-word-pill absolute px-3.5 py-1.5 rounded-2xl border-2 border-slate-600 bg-slate-800/90 text-slate-200 font-bold text-sm shadow whitespace-nowrap opacity-85";
+          e.el.className = "fw-word-pill absolute px-3.5 py-1.5 rounded-2xl border-2 border-slate-600 bg-slate-800/90 text-slate-200 font-bold text-sm shadow whitespace-nowrap max-w-[78%] truncate opacity-85";
         }
       });
 
       if (changed) {
-        lockedLabel.textContent = `${target.entry.word} (${target.meaning.lang})`;
-        const dists = pickDistractors(target.entry, pool, 3, target.meaning.lang, target.id);
+        if (dirPillEl) dirPillEl.innerHTML = renderDirPill(target.item.fromLang, target.item.toLang);
+        lockedLabel.textContent = target.item.promptText;
+        const dists = pickChoiceDistractors(target.entry, pool, 3, target.item.toLang, 44);
         currentChoices = shuffle([
-          { text: target.meaning.text, correct: true },
+          { text: target.item.answerText, correct: true },
           ...dists.map((d) => ({ text: d.text, correct: false })),
         ]);
         choicesEl.innerHTML = currentChoices.map((c, idx) => `
@@ -1296,7 +1393,7 @@
         if (ent.y >= dangerY) {
           const r = ent.el.getBoundingClientRect();
           fx().burst(r.left + r.width / 2, r.top, "#f43f5e", 16);
-          fx().floatingText(r.left + r.width / 2, r.top - 10, `${ent.entry.word} = ${ent.meaning.text}`, "#f43f5e");
+          fx().floatingText(r.left + r.width / 2, r.top - 10, `${ent.item.promptText} = ${ent.item.answerText}`, "#f43f5e");
           ent.el.remove();
           entities.splice(i, 1);
           lives--;
@@ -1492,14 +1589,14 @@
         posMap.set(key, n);
         cellNumbers[p.row][p.col] = n;
       }
-      const m = pickMeaning(p.entry, idx);
+      const item = pickRandomDirection(p.entry, { allowedModes: ["en_ceb", "tl_ceb"] });
       return {
         id: `${n}_${p.dir}`,
         number: n,
         word: p.entry.word,
         answer: p.letters,
-        clue: `${m.text}`,
-        lang: m.lang,
+        clue: item.promptText,
+        lang: item.fromLang,
         posLabel: p.entry.posTags[0]?.label || "Word",
         row: p.row,
         col: p.col,
@@ -1524,9 +1621,9 @@
       <div class="space-y-3">
         <!-- Active Clue Banner -->
         <div id="cwActiveClue" class="surface-card game-panel-card cw-active-banner bg-sky-50 border-2 border-sky-200 rounded-2xl px-4 py-3 flex items-center justify-between gap-3">
-          <div class="min-w-0">
-            <div id="cwActiveMeta" class="cw-active-meta text-[11px] font-extrabold uppercase tracking-wider text-sky-700">Select a clue</div>
-            <div id="cwActiveText" class="word-headword text-sm sm:text-base font-bold mt-0.5">—</div>
+          <div class="min-w-0 space-y-1">
+            <div id="cwActiveMeta" class="cw-active-meta flex items-center flex-wrap gap-1.5 text-[11px] font-extrabold uppercase tracking-wider text-sky-700">Select a clue</div>
+            <div id="cwActiveText" class="word-headword text-sm sm:text-base font-bold">—</div>
           </div>
           <div class="flex items-center gap-1.5 shrink-0">
             <button type="button" id="cwHintBtn" class="game-hint-btn px-3 py-2 rounded-xl bg-amber-100 hover:bg-amber-200 text-amber-800 text-xs font-extrabold min-h-[40px] flex items-center gap-1">
@@ -1621,7 +1718,7 @@
       gridEl.innerHTML = html;
 
       if (activePlacement) {
-        document.getElementById("cwActiveMeta").textContent = `${activePlacement.number} ${activePlacement.dir.toUpperCase()} · ${activePlacement.posLabel} · ${activePlacement.lang} · ${activePlacement.answer.length} letters`;
+        document.getElementById("cwActiveMeta").innerHTML = `${renderDirPill(activePlacement.lang, "Cebuano", { compact: true })}<span>${activePlacement.number} ${activePlacement.dir.toUpperCase()} · ${activePlacement.answer.length}L</span>`;
         document.getElementById("cwActiveText").textContent = activePlacement.clue;
       }
 
@@ -1632,14 +1729,18 @@
             const isAct = activePlacement && activePlacement.id === p.id;
             const done = solvedIds.has(p.id);
             return `
-              <button type="button" data-pid="${p.id}" class="cw-clue w-full text-left px-3 py-2 rounded-xl border text-xs transition-colors ${
+              <button type="button" data-pid="${p.id}" class="cw-clue w-full text-left px-3 py-2 rounded-xl border text-xs transition-colors space-y-1 ${
                 done
                   ? "cw-clue-solved border-emerald-300 bg-emerald-50 text-emerald-800 line-through opacity-80"
                   : isAct
                   ? "cw-clue-active border-sky-400 bg-sky-50 text-sky-900 font-bold"
                   : "cw-clue-idle border-slate-200 hover:border-sky-300 word-body"
               }">
-                <span class="font-black mr-1">${p.number}.</span>${esc(p.clue)} <span class="opacity-60">(${p.answer.length})</span>
+                <div class="flex items-center justify-between gap-2">
+                  ${renderDirPill(p.lang, "Cebuano", { compact: true })}
+                  <span class="text-[10px] font-extrabold opacity-60 tabular-nums">${p.answer.length}L</span>
+                </div>
+                <div><span class="font-black mr-1">${p.number}.</span>${esc(p.clue)}</div>
               </button>
             `;
           })
@@ -1833,13 +1934,13 @@
           grid[r][c] = cand.letters[i];
           cells.push({ r, c });
         }
-        const m = pickMeaning(cand.entry, placements.length);
+        const item = pickRandomDirection(cand.entry, { allowedModes: ["en_ceb", "tl_ceb"] });
         placements.push({
           rank: cand.entry.rank,
           word: cand.entry.word,
           answer: cand.letters,
-          clue: m.text,
-          lang: m.lang,
+          clue: item.promptText,
+          lang: item.fromLang,
           posLabel: cand.entry.posTags[0]?.label || "Word",
           cells,
         });
@@ -1874,7 +1975,7 @@
           <div id="wsGrid" class="grid gap-1 max-w-[396px] mx-auto select-none" style="grid-template-columns: repeat(${ws.size}, minmax(0, 1fr));"></div>
         </div>
         <div class="lg:col-span-5 surface-card game-panel-card bg-white rounded-3xl border-2 border-slate-200 p-4 space-y-2.5">
-          <div class="ws-heading text-xs font-extrabold uppercase tracking-wider text-violet-600">Recall &amp; Find These Meanings</div>
+          <div class="ws-heading text-xs font-extrabold uppercase tracking-wider text-violet-600">Find the Cebuano Words</div>
           <div id="wsClues" class="space-y-2"></div>
         </div>
       </div>
@@ -1918,14 +2019,15 @@
       cluesEl.innerHTML = ws.placements.map((p) => {
         const done = foundRanks.has(p.rank);
         return `
-          <div class="px-3 py-2.5 rounded-xl border-2 text-xs transition-colors ${
+          <div class="px-3 py-2.5 rounded-xl border-2 text-xs transition-colors space-y-1 ${
             done ? "ws-clue-done border-emerald-300 bg-emerald-50 text-emerald-900" : "ws-clue-idle border-slate-200 word-body"
           }">
             <div class="flex items-center justify-between gap-2">
-              <span class="font-bold">${esc(p.clue)}</span>
-              <span class="text-[10px] font-extrabold uppercase opacity-65 shrink-0">${p.lang} · ${p.answer.length}L</span>
+              ${renderDirPill(p.lang, "Cebuano", { compact: true })}
+              <span class="text-[10px] font-extrabold uppercase opacity-65 shrink-0 tabular-nums">${p.answer.length}L</span>
             </div>
-            ${done ? `<div class="mt-1 font-black text-emerald-700 ws-clue-word text-sm">✓ ${esc(p.word)}</div>` : ""}
+            <div class="font-bold leading-snug">${esc(p.clue)}</div>
+            ${done ? `<div class="mt-0.5 font-black text-emerald-700 ws-clue-word text-sm">✓ ${esc(p.word)}</div>` : ""}
           </div>
         `;
       }).join("");
@@ -2030,11 +2132,11 @@
     const chosen = shuffle(poolInfo.playableWords).slice(0, pairCount);
 
     const deck = shuffle(
-      chosen.flatMap((entry, idx) => {
-        const m = pickMeaning(entry, idx);
+      chosen.flatMap((entry) => {
+        const item = pickRandomDirection(entry, { allowedModes: ["ceb_en", "ceb_tl"] });
         return [
-          { uid: `c_${entry.rank}`, rank: entry.rank, kind: "ceb", label: entry.word, sub: "Cebuano" },
-          { uid: `m_${entry.rank}`, rank: entry.rank, kind: "mean", label: m.text, sub: m.lang },
+          { uid: `c_${entry.rank}`, rank: entry.rank, kind: "ceb", label: entry.word, sub: "Cebuano", partnerLang: item.toLang },
+          { uid: `m_${entry.rank}`, rank: entry.rank, kind: "mean", label: item.answerText, sub: item.toLang, partnerLang: "Cebuano" },
         ];
       })
     );
@@ -2046,7 +2148,10 @@
     `;
 
     const bodyHtml = `
-      <div id="mfGrid" class="grid grid-cols-4 gap-2 sm:gap-3"></div>
+      <div class="space-y-2.5">
+        <div id="mfDirWrap" class="flex justify-center">${renderDirPill("Cebuano", "EN · TL", { bidir: true })}</div>
+        <div id="mfGrid" class="grid grid-cols-4 gap-2 sm:gap-3"></div>
+      </div>
     `;
 
     mountGameShell(meta, statsHtml, bodyHtml, poolInfo);
@@ -2060,13 +2165,24 @@
     let score = 0;
 
     const gridEl = document.getElementById("mfGrid");
+    const dirWrapEl = document.getElementById("mfDirWrap");
 
     function renderGrid() {
+      if (dirWrapEl) {
+        if (flipped.length === 1) {
+          const c = deck[flipped[0]];
+          dirWrapEl.innerHTML = renderDirPill(c.sub, c.partnerLang);
+        } else {
+          dirWrapEl.innerHTML = renderDirPill("Cebuano", "EN · TL", { bidir: true });
+        }
+      }
       gridEl.innerHTML = deck.map((card, idx) => {
         const isMatched = matchedRanks.has(card.rank);
         const isUp = isMatched || flipped.includes(idx);
         const frontStyle = card.kind === "ceb"
           ? "mf-card-ceb border-emerald-400 bg-emerald-50 text-emerald-950"
+          : card.sub === "Tagalog"
+          ? "mf-card-tl border-violet-400 bg-violet-50 text-violet-950"
           : "mf-card-mean border-sky-400 bg-sky-50 text-sky-950";
         return `
           <button type="button" data-idx="${idx}" ${isMatched ? "disabled" : ""} class="mf-card relative h-[5.5rem] sm:h-28 rounded-2xl border-2 p-1.5 sm:p-2.5 flex flex-col items-center justify-center text-center transition-[transform,border-color,background-color,opacity] duration-200 ${
@@ -2156,7 +2272,59 @@
     const isCheckpoint = Boolean(poolInfo.isCheckpoint);
     const roundLimit = isCheckpoint ? 4 : 10;
     const candidates = shuffle(poolInfo.playableWords.filter((w) => normLetters(w.word).length >= 3));
-    const rounds = (candidates.length >= roundLimit ? candidates : shuffle(poolInfo.playableWords)).slice(0, roundLimit);
+    const selectedEntries = (candidates.length >= roundLimit ? candidates : shuffle(poolInfo.playableWords)).slice(0, roundLimit);
+
+    const rounds = selectedEntries.map((entry) => {
+      const options = [];
+      const cebLetters = normLetters(entry.word);
+      if (cebLetters.length >= 2) {
+        options.push({
+          fromLang: "English",
+          toLang: "Cebuano",
+          promptText: compactMeaning(entry.enClean),
+          answerDisplay: entry.word,
+          answerLetters: cebLetters,
+        });
+        if (hasDistinctTagalog(entry)) {
+          options.push({
+            fromLang: "Tagalog",
+            toLang: "Cebuano",
+            promptText: compactMeaning(entry.tlClean),
+            answerDisplay: entry.word,
+            answerLetters: cebLetters,
+          });
+        }
+      }
+      const singleEn = extractSingleWordTranslation(entry.enClean, entry.word);
+      if (singleEn) {
+        options.push({
+          fromLang: "Cebuano",
+          toLang: "English",
+          promptText: entry.word,
+          answerDisplay: singleEn.display,
+          answerLetters: singleEn.letters,
+        });
+      }
+      if (hasDistinctTagalog(entry)) {
+        const singleTl = extractSingleWordTranslation(entry.tlClean, entry.word);
+        if (singleTl) {
+          options.push({
+            fromLang: "Cebuano",
+            toLang: "Tagalog",
+            promptText: entry.word,
+            answerDisplay: singleTl.display,
+            answerLetters: singleTl.letters,
+          });
+        }
+      }
+      return options[Math.floor(Math.random() * options.length)] || {
+        fromLang: "English",
+        toLang: "Cebuano",
+        promptText: compactMeaning(entry.enClean),
+        answerDisplay: entry.word,
+        answerLetters: cebLetters || "CEB",
+      };
+    });
 
     const statsHtml = `
       <div class="text-center"><div class="text-[10px] font-extrabold uppercase word-sub">Round</div><div id="scRound" class="font-mono-num text-lg font-black text-sky-600">1 / ${rounds.length}</div></div>
@@ -2166,10 +2334,9 @@
 
     const bodyHtml = `
       <div id="scCard" class="surface-card game-panel-card bg-white rounded-3xl border-2 border-slate-200 p-5 sm:p-7 space-y-5 text-center">
-        <div class="space-y-1">
-          <div id="scMeta" class="sc-meta-label text-xs font-extrabold uppercase tracking-wider text-teal-600">Meaning Clue</div>
+        <div class="space-y-2">
+          <div id="scMeta" class="flex justify-center"></div>
           <div id="scClue" class="word-headword text-xl sm:text-2xl font-black"></div>
-          <div id="scAltClue" class="text-xs word-sub"></div>
         </div>
 
         <!-- Answer Slots -->
@@ -2204,14 +2371,13 @@
           metricLabel: "Unscrambled",
           metricValue: `${solved}/${rounds.length}`,
           xpEarned: Math.max(15, solved * 5),
-          subtitle: `You unscrambled ${solved} of ${rounds.length} studied Cebuano words!`,
+          subtitle: `You unscrambled ${solved} of ${rounds.length} words!`,
         });
         return;
       }
       locked = false;
-      const entry = rounds[rIdx];
-      answer = normLetters(entry.word);
-      const m = pickMeaning(entry, rIdx);
+      const round = rounds[rIdx];
+      answer = round.answerLetters;
       let letters = shuffle(answer.split(""));
       if (new Set(letters).size > 1 && letters.join("") === answer) {
         letters = [...letters.slice(1), letters[0]];
@@ -2222,10 +2388,8 @@
       document.getElementById("scRound").textContent = `${rIdx + 1} / ${rounds.length}`;
       document.getElementById("scScore").textContent = String(score);
       document.getElementById("scStreak").textContent = `${streak}×`;
-      document.getElementById("scMeta").textContent = `${m.lang} Meaning · ${entry.posTags[0]?.label || "Word"}`;
-      document.getElementById("scClue").textContent = m.text;
-      document.getElementById("scAltClue").textContent =
-        m.lang === "English" && !entry.tlIsEnglishFallback && entry.tlClean ? `Tagalog: ${compactMeaning(entry.tlClean)}` : "";
+      document.getElementById("scMeta").innerHTML = renderDirPill(round.fromLang, round.toLang);
+      document.getElementById("scClue").textContent = round.promptText;
       renderTiles();
     }
 
@@ -2257,7 +2421,7 @@
         score += pts;
         fx().correct(streak);
         fx().burst(slotsEl, "#14b8a6", 20);
-        fx().floatingText(slotsEl, `+${pts} · ${rounds[rIdx].word}`, "#14b8a6");
+        fx().floatingText(slotsEl, `+${pts} · ${rounds[rIdx].answerDisplay}`, "#14b8a6");
         addTimeout(() => { rIdx++; loadRound(); }, 550);
       } else {
         streak = 0;
@@ -2320,7 +2484,7 @@
       if (locked) return;
       streak = 0;
       fx().wrong();
-      fx().floatingText(cardEl, `Answer: ${rounds[rIdx].word}`, "#f43f5e");
+      fx().floatingText(cardEl, `Answer: ${rounds[rIdx].answerDisplay}`, "#f43f5e");
       rIdx++;
       loadRound();
     });
@@ -2363,8 +2527,8 @@
         <div class="game-progress-track h-2.5 bg-slate-200 rounded-full overflow-hidden">
           <div id="sbBar" class="h-full w-full bg-orange-500 rounded-full origin-left transition-transform duration-300" style="transform: scaleX(1)"></div>
         </div>
-        <div class="flex items-center justify-between text-xs">
-          <span id="sbDir" class="font-extrabold uppercase tracking-wider text-orange-600">Cebuano → Meaning</span>
+        <div class="flex items-center justify-between gap-2 text-xs">
+          <div id="sbDir"></div>
           <span id="sbFever" class="hidden font-black uppercase tracking-wider text-amber-500">🔥 2× FEVER MODE</span>
         </div>
         <div id="sbPrompt" class="word-headword text-2xl sm:text-3xl font-black py-1 break-words"></div>
@@ -2374,7 +2538,7 @@
 
     mountGameShell(meta, statsHtml, bodyHtml, poolInfo);
 
-    let timeLeft = totalSeconds, score = 0, streak = 0, bestStreak = 0, correctCount = 0, qNum = 0;
+    let timeLeft = totalSeconds, score = 0, streak = 0, bestStreak = 0, correctCount = 0;
     let currentChoices = [];
     let ended = false;
 
@@ -2384,16 +2548,15 @@
     function nextQuestion() {
       if (ended) return;
       const entry = pool[Math.floor(Math.random() * pool.length)];
-      const m = pickMeaning(entry, qNum++);
-      const reverse = qNum % 2 === 0;
+      const q = pickRandomDirection(entry);
 
-      document.getElementById("sbDir").textContent = reverse ? `${m.lang} → Cebuano` : `Cebuano → ${m.lang}`;
-      document.getElementById("sbPrompt").textContent = reverse ? m.text : entry.word;
+      document.getElementById("sbDir").innerHTML = renderDirPill(q.fromLang, q.toLang);
+      document.getElementById("sbPrompt").textContent = q.promptText;
 
-      const dists = pickDistractors(entry, pool, 3, m.lang, qNum);
+      const dists = pickChoiceDistractors(entry, pool, 3, q.toLang);
       currentChoices = shuffle([
-        { label: reverse ? entry.word : m.text, correct: true },
-        ...dists.map((d) => ({ label: reverse ? d.entry.word : d.text, correct: false })),
+        { label: q.answerText, correct: true },
+        ...dists.map((d) => ({ label: d.text, correct: false })),
       ]);
 
       choicesEl.innerHTML = currentChoices.map((c, idx) => `
@@ -2489,8 +2652,8 @@
           <div id="tfTimerBar" class="h-full w-full bg-rose-500 rounded-full origin-left" style="transform: scaleX(1); will-change: transform;"></div>
         </div>
         <div class="space-y-2 py-2">
-          <div id="tfPos" class="text-xs font-extrabold uppercase tracking-wider text-rose-600">Word Verification</div>
-          <div id="tfWord" class="word-headword text-3xl sm:text-4xl font-black"></div>
+          <div id="tfPos" class="flex justify-center"></div>
+          <div id="tfWord" class="word-headword text-2xl sm:text-4xl font-black break-words"></div>
           <div class="text-xs font-bold uppercase tracking-widest word-sub pt-1">means</div>
           <div id="tfMeaning" class="word-body text-lg sm:text-xl font-bold px-4 py-3 rounded-2xl bg-slate-50 border border-slate-200 tf-meaning-box"></div>
         </div>
@@ -2509,7 +2672,7 @@
 
     mountGameShell(meta, statsHtml, bodyHtml, poolInfo);
 
-    let score = 0, streak = 0, bestStreak = 0, correctCount = 0, lives = 3, qIdx = 0, ended = false, paused = false;
+    let score = 0, streak = 0, bestStreak = 0, correctCount = 0, lives = 3, ended = false, paused = false;
     let curQ = null;
     let cardTime = 5.0, cardRemaining = 5.0, lastTs = performance.now();
 
@@ -2528,20 +2691,20 @@
       paused = false;
       fbEl.textContent = "";
       const entry = pool[Math.floor(Math.random() * pool.length)];
-      const m = pickMeaning(entry, qIdx++);
+      const q = pickRandomDirection(entry);
       const wantTrue = pool.length < 2 || Math.random() < 0.5;
-      let shown = m.text;
+      let shown = q.answerText;
       let isTrue = true;
       if (!wantTrue) {
-        const d = pickDistractors(entry, pool, 1, m.lang, qIdx)[0];
+        const d = pickChoiceDistractors(entry, pool, 1, q.toLang)[0];
         if (d) { shown = d.text; isTrue = false; }
       }
-      curQ = { entry, actual: m.text, shown, isTrue, lang: m.lang };
+      curQ = { entry, promptText: q.promptText, actual: q.answerText, shown, isTrue, fromLang: q.fromLang, toLang: q.toLang };
       cardTime = Math.max(2.9, 5.2 - Math.min(2.2, streak * 0.16));
       cardRemaining = cardTime;
 
-      document.getElementById("tfPos").textContent = `${entry.posTags[0]?.label || "Word"} · ${m.lang}`;
-      document.getElementById("tfWord").textContent = entry.word;
+      document.getElementById("tfPos").innerHTML = renderDirPill(q.fromLang, q.toLang);
+      document.getElementById("tfWord").textContent = q.promptText;
       document.getElementById("tfMeaning").textContent = shown;
       barEl.style.transform = "scaleX(1)";
     }
@@ -2560,7 +2723,7 @@
         fx().burst(btnEl || cardEl, "#58cc02", 16);
         fx().floatingText(btnEl || cardEl, `+${pts}`, "#58cc02");
         fbEl.className = "text-xs font-extrabold min-h-[20px] text-emerald-600";
-        fbEl.textContent = curQ.isTrue ? "Correct!" : `Correct! Actual meaning: ${curQ.actual}`;
+        fbEl.textContent = curQ.isTrue ? "Correct!" : `Correct! Actual: ${curQ.actual}`;
         updateHud();
         if (isCheckpoint && correctCount >= checkpointTarget) {
           ended = true;
@@ -2585,7 +2748,7 @@
         fx().shake(cardEl);
         fx().screenFlash("danger");
         fbEl.className = "text-xs font-extrabold min-h-[20px] text-rose-600";
-        fbEl.textContent = `${curQ.entry.word} = ${curQ.actual}`;
+        fbEl.textContent = `${curQ.promptText} = ${curQ.actual}`;
         updateHud();
         if (lives <= 0) {
           ended = true;
@@ -2644,17 +2807,31 @@
     const maxRounds = isCheckpoint ? 3 : 8;
     const rounds = [];
     for (const entry of shuffle(poolInfo.playableWords)) {
-      const valid = (entry.sentences || []).filter((s) => {
-        if (!s || !s.ceb || !s.translation) return false;
-        const len = s.ceb.trim().split(/\s+/).length;
-        return len >= 3 && len <= 11;
-      });
+      const valid = (entry.sentences || []).filter((s) => s && s.ceb && (s.en || s.tl || s.translation));
       if (valid.length) {
         const s = valid[Math.floor(Math.random() * valid.length)];
-        const tokens = s.ceb.trim().split(/\s+/);
-        let shuf = shuffle(tokens);
-        if (tokens.length >= 2 && shuf.join(" ") === tokens.join(" ")) shuf = [...tokens.slice(1), tokens[0]];
-        rounds.push({ entry, sentence: s, tokens, shuf });
+        const ceb = String(s.ceb || "").trim();
+        const en = String(s.en || (s.translationLang === "English" ? s.translation : "") || "").trim();
+        const tl = String(s.tl || (s.translationLang === "Tagalog" ? s.translation : "") || "").trim();
+        const opts = [];
+        const addOpt = (fromLang, toLang, promptText, targetText) => {
+          if (!promptText || !targetText) return;
+          const tokens = targetText.split(/\s+/).filter(Boolean);
+          if (tokens.length < 3 || tokens.length > 12) return;
+          opts.push({ fromLang, toLang, promptText, tokens });
+        };
+        addOpt("English", "Cebuano", en, ceb);
+        addOpt("Tagalog", "Cebuano", tl, ceb);
+        addOpt("Cebuano", "English", ceb, en);
+        addOpt("Cebuano", "Tagalog", ceb, tl);
+        if (opts.length) {
+          const chosen = opts[Math.floor(Math.random() * opts.length)];
+          let shuf = shuffle(chosen.tokens);
+          if (chosen.tokens.length >= 2 && shuf.join(" ") === chosen.tokens.join(" ")) {
+            shuf = [...chosen.tokens.slice(1), chosen.tokens[0]];
+          }
+          rounds.push({ entry, ...chosen, shuf });
+        }
       }
       if (rounds.length >= maxRounds) break;
     }
@@ -2666,10 +2843,9 @@
 
     const bodyHtml = `
       <div id="sntCard" class="surface-card game-panel-card bg-white rounded-3xl border-2 border-slate-200 p-5 sm:p-7 space-y-5">
-        <div class="space-y-1.5">
-          <div id="sntMeta" class="snt-meta-label text-xs font-extrabold uppercase tracking-wider text-cyan-600">Translate into Cebuano</div>
+        <div class="space-y-2">
+          <div id="sntMeta"></div>
           <div id="sntPrompt" class="word-headword text-lg sm:text-xl font-black leading-snug"></div>
-          <div id="sntFocus" class="text-xs word-sub"></div>
         </div>
 
         <!-- Answer Drop Zone -->
@@ -2716,7 +2892,7 @@
           metricLabel: "Built",
           metricValue: `${solved}/${rounds.length}`,
           xpEarned: Math.max(20, solved * 7),
-          subtitle: `You built ${solved} of ${rounds.length} authentic Cebuano sentences!`,
+          subtitle: `You built ${solved} of ${rounds.length} sentences!`,
         });
         return;
       }
@@ -2726,16 +2902,8 @@
       placed = [];
       document.getElementById("sntRound").textContent = `${rIdx + 1} / ${rounds.length}`;
       document.getElementById("sntScore").textContent = String(score);
-      const sntMetaEl = document.getElementById("sntMeta");
-      const sntPromptEl = document.getElementById("sntPrompt");
-      if (r.sentence.en && r.sentence.tl) {
-        sntMetaEl.textContent = "English & Tagalog → Cebuano";
-        sntPromptEl.innerHTML = `<div class="space-y-1.5"><div><span class="text-[10px] font-extrabold uppercase tracking-wider text-emerald-600 mr-2">EN</span><span>${esc(r.sentence.en)}</span></div><div class="text-sm font-semibold opacity-85"><span class="text-[10px] font-extrabold uppercase tracking-wider text-sky-600 mr-2">TL</span><span>${esc(r.sentence.tl)}</span></div></div>`;
-      } else {
-        sntMetaEl.textContent = `${r.sentence.translationLang || "Translation"} → Cebuano`;
-        sntPromptEl.textContent = r.sentence.translation;
-      }
-      document.getElementById("sntFocus").textContent = `Studied word featured: "${r.entry.word}" (${compactMeaning(r.entry.enClean)})`;
+      document.getElementById("sntMeta").innerHTML = renderDirPill(r.fromLang, r.toLang);
+      document.getElementById("sntPrompt").textContent = r.promptText;
       renderChips();
     }
 

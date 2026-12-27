@@ -825,13 +825,75 @@
     body.dark-mode .game-icon-box {
       background-color: #142228;
     }
-    body.dark-mode .game-hud-btn {
-      background-color: #152329;
-      border-color: #364f5b;
-      color: #e2e8f0;
+    /* Unified Translation Direction Indicator Pill (consistent across all games) */
+    .game-dir-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.35rem;
+      padding: 0.25rem 0.7rem;
+      border-radius: 9999px;
+      font-size: 11px;
+      font-weight: 800;
+      letter-spacing: 0.055em;
+      text-transform: uppercase;
+      line-height: 1.15;
+      white-space: nowrap;
+      background: rgba(15, 23, 42, 0.055);
+      border: 1px solid rgba(15, 23, 42, 0.12);
+      color: #475569;
     }
-    body.dark-mode .game-hud-stats-row {
-      border-color: #2c404a;
+    .game-dir-pill.is-compact {
+      padding: 0.15rem 0.5rem;
+      font-size: 9.5px;
+      gap: 0.25rem;
+    }
+    .game-dir-pill .gdp-arrow {
+      opacity: 0.55;
+      font-weight: 900;
+    }
+    .game-dir-pill .gdp-to {
+      color: #0f766e;
+    }
+    .game-dir-pill[data-to="english"] .gdp-to {
+      color: #0369a1;
+    }
+    .game-dir-pill[data-to="tagalog"] .gdp-to {
+      color: #6d28d9;
+    }
+    .game-dir-pill[data-to="cebuano"] .gdp-to {
+      color: #047857;
+    }
+    body.dark-mode .game-dir-pill {
+      background: rgba(255, 255, 255, 0.08);
+      border-color: rgba(255, 255, 255, 0.16);
+      color: #cbd5e1;
+    }
+    body.dark-mode .game-dir-pill .gdp-to {
+      color: #5eead4;
+    }
+    body.dark-mode .game-dir-pill[data-to="english"] .gdp-to {
+      color: #7dd3fc;
+    }
+    body.dark-mode .game-dir-pill[data-to="tagalog"] .gdp-to {
+      color: #c4b5fd;
+    }
+    body.dark-mode .game-dir-pill[data-to="cebuano"] .gdp-to {
+      color: #6ee7b7;
+    }
+    #mfDirWrap .game-dir-pill {
+      background: rgba(255, 255, 255, 0.94);
+      border-color: rgba(255, 255, 255, 0.65);
+      box-shadow: 0 6px 16px -6px rgba(15, 23, 42, 0.28);
+    }
+    body.dark-mode #mfDirWrap .game-dir-pill {
+      background: rgba(22, 36, 44, 0.92);
+      border-color: rgba(255, 255, 255, 0.18);
+      box-shadow: 0 6px 16px -6px rgba(0, 0, 0, 0.5);
+    }
+    body.dark-mode .mf-card-tl {
+      background-color: rgba(124, 58, 237, 0.22);
+      border-color: #a78bfa;
+      color: #ede9fe;
     }
 
     /* Per-Game Active Animated Gradient Theme Backdrop (Hub + In-Lesson + In-Review Games) */
@@ -2590,7 +2652,7 @@
   <script src="/fx-engine.js?v=27"></script>
   <script src="/archipelago-data.js?v=30"></script>
   <script src="/archipelago-map.js?v=38"></script>
-  <script src="/games-engine.js?v=22"></script>
+  <script src="/games-engine.js?v=23"></script>
   <script>
     // =========================================================================
     // EMBEDDED GZIPPED BASE64 DATABASE (5,000 REAL CEBUANO WORDS, 500 LESSONS)
