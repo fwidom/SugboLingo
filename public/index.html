@@ -2679,6 +2679,82 @@
         animation: none !important;
       }
     }
+
+    /* =========================================================================
+       BUNYE & YAP GRAMMAR INTEGRATION STYLES (LIGHT & DARK MODE)
+       ========================================================================= */
+    .grammar-pill {
+      background-color: #eef2ff;
+      color: #4338ca;
+      border: 1px solid #c7d2fe;
+    }
+    body.dark-mode .grammar-pill {
+      background-color: rgba(99, 102, 241, 0.22);
+      color: #c7d2fe;
+      border-color: rgba(129, 140, 248, 0.36);
+    }
+    .grammar-pill-adv {
+      background-color: #fef3c7;
+      color: #b45309;
+      border: 1px solid #fde68a;
+    }
+    body.dark-mode .grammar-pill-adv {
+      background-color: rgba(245, 158, 11, 0.2);
+      color: #fcd34d;
+      border-color: rgba(251, 191, 36, 0.35);
+    }
+    .grammar-note-box {
+      background-color: #f8fafc;
+      border: 1px solid #e2e8f0;
+    }
+    body.dark-mode .grammar-note-box {
+      background-color: rgba(30, 41, 59, 0.72);
+      border-color: rgba(148, 163, 184, 0.22);
+    }
+    .grammar-pattern-row {
+      background-color: #ffffff;
+      border: 1px solid #e2e8f0;
+    }
+    body.dark-mode .grammar-pattern-row {
+      background-color: rgba(15, 23, 42, 0.65);
+      border-color: rgba(148, 163, 184, 0.2);
+    }
+    .grammar-part-btn {
+      background-color: #f1f5f9;
+      color: #475569;
+      border: 1.5px solid transparent;
+      transition: background-color 0.14s ease, color 0.14s ease, border-color 0.14s ease;
+    }
+    .grammar-part-btn:hover {
+      background-color: #e2e8f0;
+      color: #0f172a;
+    }
+    .grammar-part-btn.is-active {
+      background-color: #4f46e5;
+      color: #ffffff;
+      border-color: #4338ca;
+    }
+    body.dark-mode .grammar-part-btn {
+      background-color: rgba(51, 65, 85, 0.75);
+      color: #cbd5e1;
+    }
+    body.dark-mode .grammar-part-btn:hover {
+      background-color: rgba(71, 85, 105, 0.9);
+      color: #f8fafc;
+    }
+    body.dark-mode .grammar-part-btn.is-active {
+      background-color: #6366f1;
+      color: #ffffff;
+      border-color: #818cf8;
+    }
+    .grammar-dict-banner {
+      background: linear-gradient(135deg, rgba(238, 242, 255, 0.85), rgba(248, 250, 252, 0.92));
+      border: 1.5px solid #c7d2fe;
+    }
+    body.dark-mode .grammar-dict-banner {
+      background: linear-gradient(135deg, rgba(49, 46, 129, 0.34), rgba(30, 41, 59, 0.72));
+      border-color: rgba(129, 140, 248, 0.32);
+    }
   </style>
 </head>
 <body class="bg-slate-50 text-slate-800 min-h-screen flex flex-col">
@@ -3026,7 +3102,11 @@
           </div>
         </div>
         <span id="sessionComboBadge" class="hidden font-mono-num px-2 py-1 rounded-lg bg-amber-100 text-amber-800 text-[11px] font-extrabold whitespace-nowrap shrink-0"></span>
-        <div class="font-mono-num text-xs font-bold word-sub whitespace-nowrap shrink-0" id="sessionCounter">0 / 32</div>
+        <div class="font-mono-num text-xs font-bold word-sub whitespace-nowrap shrink-0" id="sessionCounter">0 / 65</div>
+        <button id="sessionGrammarBtn" type="button" class="hidden surface-card px-2.5 py-1.5 rounded-xl border border-indigo-300/90 text-[11px] font-extrabold text-indigo-700 hover:border-indigo-400 whitespace-nowrap shrink-0 min-h-[34px] inline-flex items-center gap-1" title="Open Grammar Notes for this Lesson">
+          <i data-lucide="book-open" class="w-3.5 h-3.5 shrink-0"></i>
+          <span class="hidden sm:inline">Notes</span>
+        </button>
         <button id="typingToggleBtn" class="surface-card px-2.5 py-1.5 rounded-xl border border-slate-300 text-[11px] font-bold hover:border-emerald-400 whitespace-nowrap shrink-0 min-h-[34px]" title="Switch quiz input mode: Auto mix, All Typing, or All Choices">
           Auto
         </button>
@@ -3068,6 +3148,42 @@
             <span>Pirate Ship Timer</span>
           </div>
           <div id="boatLobbyWordList" class="space-y-2 max-h-[54vh] overflow-y-auto pr-0.5"></div>
+        </div>
+      </div>
+
+      <!-- Pre-Lesson Grammar Briefing Card (Bunye & Yap Distributed Discussion) -->
+      <div id="lessonGrammarIntroCard" class="hidden surface-card bg-white rounded-3xl border-2 border-indigo-200 p-4 sm:p-6 shadow-sm space-y-4 min-w-0 fade-in">
+        <div class="flex items-start justify-between gap-2.5">
+          <div class="min-w-0 space-y-1">
+            <div class="flex items-center gap-1.5 flex-wrap">
+              <span id="introGrammarLessonBadge" class="grammar-pill inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-extrabold uppercase tracking-wider">Lesson 1</span>
+              <span id="introGrammarPartBadge" class="font-mono-num text-[11px] font-bold word-sub">Unit 1 &middot; Part 1/10</span>
+            </div>
+            <h2 id="introGrammarTopic" class="word-headword text-lg sm:text-xl font-black leading-snug"></h2>
+          </div>
+          <button id="introFullGrammarBtn" type="button" class="surface-card px-2.5 py-1.5 rounded-xl border border-indigo-200 text-[11px] font-extrabold text-indigo-600 hover:border-indigo-400 shrink-0 inline-flex items-center gap-1">
+            <i data-lucide="book-open" class="w-3.5 h-3.5"></i>
+            <span>Unit Guide</span>
+          </button>
+        </div>
+
+        <p id="introGrammarSummary" class="word-body text-xs sm:text-sm leading-relaxed"></p>
+
+        <div id="introGrammarNotes" class="grammar-note-box rounded-2xl p-3.5 space-y-2 text-xs sm:text-[13px] word-body leading-relaxed"></div>
+
+        <div id="introGrammarPatternsWrap" class="space-y-2">
+          <div class="text-[10px] font-extrabold uppercase tracking-wider word-sub">Model Patterns</div>
+          <div id="introGrammarPatterns" class="space-y-1.5"></div>
+        </div>
+
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-1 border-t border-slate-200/70">
+          <div class="text-[11px] font-semibold word-sub leading-snug">
+            <span class="font-extrabold text-indigo-600">65 items</span> &middot; 3 grammar checks after Games 1, 3 &amp; 5
+          </div>
+          <button id="startLessonAfterGrammarBtn" type="button" class="duo-btn w-full sm:w-auto px-6 py-3 rounded-2xl bg-[#58cc02] hover:bg-[#4ec000] text-white font-extrabold text-sm uppercase tracking-wide border-b-4 border-[#46a302] inline-flex items-center justify-center gap-2 min-h-[46px] shrink-0">
+            <span>Begin Lesson</span>
+            <i data-lucide="arrow-right" class="w-4 h-4"></i>
+          </button>
         </div>
       </div>
 
@@ -3156,6 +3272,25 @@
           </div>
 
           <div id="fcSentences" class="space-y-1.5"></div>
+        </div>
+
+        <!-- Detailed Textbook Grammar Explanation Card -->
+        <div id="revealGrammarWrap" class="hidden reveal-card-inner bg-white/95 rounded-2xl p-3.5 sm:p-4 border border-indigo-200/80 space-y-2.5">
+          <div class="flex items-start justify-between gap-2 flex-wrap">
+            <div class="min-w-0 space-y-0.5">
+              <div id="grTextbookRef" class="text-[10px] font-extrabold uppercase tracking-wider text-indigo-600"></div>
+              <div id="grRuleTitle" class="word-headword text-sm sm:text-base font-black leading-snug"></div>
+            </div>
+            <button id="revealOpenGrammarBtn" type="button" class="px-2.5 py-1 rounded-lg border border-indigo-200 bg-indigo-50/80 hover:bg-indigo-100 text-indigo-700 text-[11px] font-extrabold inline-flex items-center gap-1 shrink-0">
+              <i data-lucide="book-open" class="w-3.5 h-3.5"></i>
+              <span>Lesson Notes</span>
+            </button>
+          </div>
+          <div id="grCorrectBox" class="grammar-note-box rounded-xl px-3 py-2 text-xs sm:text-sm">
+            <span class="text-[10px] font-extrabold uppercase tracking-wider word-sub block">Correct Form</span>
+            <span id="grCorrectAnswer" class="word-headword font-extrabold"></span>
+          </div>
+          <p id="grExplanation" class="word-body text-xs sm:text-[13.5px] leading-relaxed"></p>
         </div>
 
         <!-- Continue Button -->
@@ -3463,13 +3598,67 @@
     </div>
   </div>
 
+  <!-- UNIT GRAMMAR GUIDE MODAL (BUNYE & YAP LESSONS 1–45 + ADVANCED 46–50) -->
+  <div id="grammarGuideModal" class="hidden fixed inset-0 z-50 bg-slate-900/55 backdrop-blur-sm flex items-center justify-center p-3 sm:p-4">
+    <div class="surface-card bg-white rounded-3xl border-2 border-indigo-200 max-w-2xl w-full shadow-2xl fade-in max-h-[90vh] flex flex-col overflow-hidden">
+      <div class="flex items-start justify-between gap-3 px-4 sm:px-6 pt-4 sm:pt-5 pb-3 border-b border-slate-200/80 shrink-0">
+        <div class="min-w-0 space-y-1">
+          <div class="flex items-center gap-1.5 flex-wrap">
+            <span id="ggTextbookBadge" class="grammar-pill inline-flex items-center px-2.5 py-0.5 rounded-full text-[10px] font-extrabold uppercase tracking-wider">Lesson 1</span>
+            <span id="ggPartLabel" class="text-[11px] font-bold word-sub truncate"></span>
+          </div>
+          <h3 id="ggUnitTitle" class="word-headword text-base sm:text-lg font-black leading-snug"></h3>
+        </div>
+        <button id="closeGrammarGuideModal" type="button" aria-label="Close grammar guide" class="p-2 rounded-xl hover:bg-slate-100/80 word-sub shrink-0">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+
+      <div id="ggScrollBody" class="overflow-y-auto px-4 sm:px-6 py-4 space-y-4 flex-1 min-h-0">
+        <!-- 10-Part Distributed Lesson Switcher -->
+        <div class="space-y-1.5">
+          <div class="flex items-center justify-between gap-2">
+            <span class="text-[10px] font-extrabold uppercase tracking-wider word-sub">Distributed Across 10 Lessons</span>
+            <span id="ggLessonRangeLabel" class="font-mono-num text-[11px] font-bold word-sub"></span>
+          </div>
+          <div id="ggLessonTabs" class="grid grid-cols-5 sm:grid-cols-10 gap-1.5"></div>
+        </div>
+
+        <!-- Selected Lesson Discussion -->
+        <div id="ggLessonBody" class="grammar-note-box rounded-2xl p-4 space-y-3"></div>
+
+        <!-- Unit Overview, Structural Content & Model Dialogue -->
+        <details id="ggUnitReferenceDetails" class="surface-subtle rounded-2xl border border-slate-200/80 p-3.5 space-y-3" open>
+          <summary class="cursor-pointer font-extrabold text-xs uppercase tracking-wider text-indigo-600 select-none flex items-center justify-between gap-2">
+            <span>Unit Overview, Structural Content &amp; Model Dialogue</span>
+            <span class="text-[10px] font-bold word-sub">Bunye &amp; Yap Reference</span>
+          </summary>
+          <div id="ggUnitReferenceBody" class="pt-3 space-y-3"></div>
+        </details>
+      </div>
+
+      <div class="px-4 sm:px-6 py-3 border-t border-slate-200/80 flex items-center justify-between gap-2 shrink-0">
+        <button id="ggPrevUnitBtn" type="button" class="surface-card px-3 py-2 rounded-xl border border-slate-200 text-xs font-extrabold word-headword hover:border-indigo-300 inline-flex items-center gap-1 disabled:opacity-40">
+          <i data-lucide="chevron-left" class="w-4 h-4"></i>
+          <span>Prev Unit</span>
+        </button>
+        <span id="ggUnitPagerLabel" class="font-mono-num text-xs font-extrabold word-sub">Unit 1 / 50</span>
+        <button id="ggNextUnitBtn" type="button" class="surface-card px-3 py-2 rounded-xl border border-slate-200 text-xs font-extrabold word-headword hover:border-indigo-300 inline-flex items-center gap-1 disabled:opacity-40">
+          <span>Next Unit</span>
+          <i data-lucide="chevron-right" class="w-4 h-4"></i>
+        </button>
+      </div>
+    </div>
+  </div>
+
   <!-- TOAST NOTIFICATION -->
   <div id="toast" class="hidden fixed bottom-20 right-4 left-4 sm:left-auto z-50 bg-slate-900 text-white text-xs font-bold px-4 py-3 rounded-2xl shadow-xl fade-in text-center sm:text-left"></div>
 
-  <!-- APP-WIDE SOUND/VISUAL FX ENGINE, ARCHIPELAGO MAP & 8-GAME RECALL ARCADE -->
+  <!-- APP-WIDE SOUND/VISUAL FX ENGINE, GRAMMAR CURRICULUM, ARCHIPELAGO MAP & 8-GAME RECALL ARCADE -->
   <script src="/fx-engine.js?v=31"></script>
+  <script src="/grammar-data.js?v=1"></script>
   <script src="/archipelago-data.js?v=30"></script>
-  <script src="/archipelago-map.js?v=41"></script>
+  <script src="/archipelago-map.js?v=42"></script>
   <script src="/games-engine.js?v=28"></script>
   <script>
     // =========================================================================
@@ -5576,6 +5765,10 @@
 
       const topBar = document.getElementById("sessionTopBar");
       if (topBar) topBar.classList.add("hidden");
+      const grIntroEl = document.getElementById("lessonGrammarIntroCard");
+      if (grIntroEl) grIntroEl.classList.add("hidden");
+      const grTopBtn = document.getElementById("sessionGrammarBtn");
+      if (grTopBtn) grTopBtn.classList.add("hidden");
       document.getElementById("sessionPromptCard").classList.add("hidden");
       document.getElementById("revealPanel").classList.add("hidden");
       document.getElementById("lessonCheckpointCard").classList.add("hidden");
@@ -5763,8 +5956,209 @@
       `;
     }
 
+    function renderGrammarPatternsListHtml(patterns) {
+      if (!Array.isArray(patterns) || !patterns.length) return "";
+      return patterns.map((pat) => `
+        <div class="grammar-pattern-row rounded-xl px-3 py-2 flex flex-col sm:flex-row sm:items-baseline sm:justify-between gap-0.5 sm:gap-3">
+          <span class="word-headword text-xs sm:text-[13px] font-extrabold leading-snug">${escapeHtml(pat.ceb || "")}</span>
+          <span class="word-sub text-xs leading-snug sm:text-right">${escapeHtml(pat.en || "")}${pat.note ? ` <span class="opacity-80">(${escapeHtml(pat.note)})</span>` : ""}</span>
+        </div>
+      `).join("");
+    }
+
+    let activeGrammarGuideState = { unitId: 1, lessonNum: 1 };
+
+    function openGrammarGuideModal(unitId, lessonNum = null) {
+      if (!window.SugboGrammar) return;
+      const safeUnitId = Math.max(1, Math.min(50, Number(unitId) || 1));
+      const unitGr = window.SugboGrammar.getUnitGrammar(safeUnitId);
+      if (!unitGr) return;
+      const defaultLesson = unitGr.startLesson;
+      const targetLesson =
+        lessonNum && Number(lessonNum) >= unitGr.startLesson && Number(lessonNum) <= unitGr.endLesson
+          ? Number(lessonNum)
+          : defaultLesson;
+      activeGrammarGuideState = { unitId: safeUnitId, lessonNum: targetLesson };
+      renderGrammarGuideModal();
+      const modal = document.getElementById("grammarGuideModal");
+      if (modal) {
+        modal.classList.remove("hidden");
+        const scrollBody = document.getElementById("ggScrollBody");
+        if (scrollBody) scrollBody.scrollTop = 0;
+        refreshLucideIcons(modal);
+      }
+    }
+
+    function renderGrammarGuideModal() {
+      if (!window.SugboGrammar) return;
+      const unitGr = window.SugboGrammar.getUnitGrammar(activeGrammarGuideState.unitId);
+      if (!unitGr) return;
+      const lessonGr =
+        unitGr.lessons.find((x) => x.lessonNum === activeGrammarGuideState.lessonNum) || unitGr.lessons[0];
+      if (!lessonGr) return;
+
+      const badge = document.getElementById("ggTextbookBadge");
+      if (badge) {
+        badge.textContent = unitGr.isAdvanced
+          ? `Advanced · ${unitGr.textbookLesson}`
+          : `Bunye & Yap · ${unitGr.textbookLesson}`;
+        badge.className = `${unitGr.isAdvanced ? "grammar-pill-adv" : "grammar-pill"} inline-flex items-center px-2.5 py-0.5 rounded-full text-[10px] font-extrabold uppercase tracking-wider`;
+      }
+      const partLabel = document.getElementById("ggPartLabel");
+      if (partLabel) partLabel.textContent = `Unit ${unitGr.unitId} · ${unitGr.part}`;
+      const titleEl = document.getElementById("ggUnitTitle");
+      if (titleEl) titleEl.textContent = unitGr.title;
+      const rangeEl = document.getElementById("ggLessonRangeLabel");
+      if (rangeEl) rangeEl.textContent = `Lessons ${formatLessonCode(unitGr.startLesson)}–${formatLessonCode(unitGr.endLesson)}`;
+
+      const tabsEl = document.getElementById("ggLessonTabs");
+      if (tabsEl) {
+        tabsEl.innerHTML = unitGr.lessons.map((lItem) => {
+          const isActive = lItem.lessonNum === lessonGr.lessonNum;
+          return `
+            <button type="button" data-gg-lesson="${lItem.lessonNum}"
+                    class="grammar-part-btn${isActive ? " is-active" : ""} rounded-xl py-1.5 px-1 text-center font-mono-num text-[11px] font-extrabold"
+                    title="Part ${lItem.partNum}/10: ${escapeHtml(lItem.topic)}">
+              ${lItem.partNum}
+            </button>
+          `;
+        }).join("");
+      }
+
+      const bodyEl = document.getElementById("ggLessonBody");
+      if (bodyEl) {
+        const notesHtml = (lessonGr.notes || []).map((n) => `
+          <li class="flex items-start gap-2">
+            <span class="w-1.5 h-1.5 rounded-full bg-indigo-500 mt-1.5 shrink-0"></span>
+            <span>${escapeHtml(n)}</span>
+          </li>
+        `).join("");
+        const patternsHtml = renderGrammarPatternsListHtml(lessonGr.patterns);
+        bodyEl.innerHTML = `
+          <div class="space-y-1">
+            <div class="flex items-center justify-between gap-2 flex-wrap">
+              <span class="text-[10px] font-extrabold uppercase tracking-wider text-indigo-600">Lesson ${formatLessonCode(lessonGr.lessonNum)} · Part ${lessonGr.partNum} of 10</span>
+              <span class="text-[10px] font-bold word-sub">3 Grammar Checks (After Games 1, 3, 5)</span>
+            </div>
+            <h4 class="word-headword text-sm sm:text-base font-black leading-snug">${escapeHtml(lessonGr.topic)}</h4>
+          </div>
+          <p class="word-body text-xs sm:text-[13px] leading-relaxed">${escapeHtml(lessonGr.summary)}</p>
+          ${notesHtml ? `<ul class="space-y-1.5 text-xs sm:text-[13px] word-body leading-relaxed">${notesHtml}</ul>` : ""}
+          ${patternsHtml ? `<div class="space-y-1.5 pt-1"><div class="text-[10px] font-extrabold uppercase tracking-wider word-sub">Model Patterns</div>${patternsHtml}</div>` : ""}
+        `;
+      }
+
+      const refEl = document.getElementById("ggUnitReferenceBody");
+      if (refEl) {
+        const scHtml = (unitGr.structuralContent || []).map((line) => `
+          <li class="flex items-start gap-2">
+            <span class="text-indigo-500 font-black leading-snug">&bull;</span>
+            <span>${escapeHtml(line)}</span>
+          </li>
+        `).join("");
+        const dlgHtml = (unitGr.dialogue || []).map((line, i) => `
+          <div class="grammar-pattern-row rounded-xl px-3 py-2 space-y-0.5">
+            <div class="word-headword text-xs sm:text-[13px] font-extrabold leading-snug">
+              <span class="text-indigo-500 font-mono-num mr-1.5">${i % 2 === 0 ? "A:" : "B:"}</span>${escapeHtml(line.ceb || "")}
+            </div>
+            <div class="word-sub text-xs leading-snug pl-5">${escapeHtml(line.en || "")}</div>
+          </div>
+        `).join("");
+        refEl.innerHTML = `
+          <p class="word-body text-xs sm:text-[13px] leading-relaxed">${escapeHtml(unitGr.overview || "")}</p>
+          ${scHtml ? `
+            <div class="space-y-1">
+              <div class="text-[10px] font-extrabold uppercase tracking-wider word-sub">Structural Content</div>
+              <ul class="space-y-1 text-xs word-body leading-relaxed">${scHtml}</ul>
+            </div>
+          ` : ""}
+          ${dlgHtml ? `
+            <div class="space-y-1.5">
+              <div class="text-[10px] font-extrabold uppercase tracking-wider word-sub">Model Dialogue</div>
+              <div class="space-y-1.5">${dlgHtml}</div>
+            </div>
+          ` : ""}
+        `;
+      }
+
+      const prevBtn = document.getElementById("ggPrevUnitBtn");
+      const nextBtn = document.getElementById("ggNextUnitBtn");
+      const pager = document.getElementById("ggUnitPagerLabel");
+      if (prevBtn) prevBtn.disabled = unitGr.unitId <= 1;
+      if (nextBtn) nextBtn.disabled = unitGr.unitId >= 50;
+      if (pager) pager.textContent = `Unit ${unitGr.unitId} / 50`;
+    }
+
+    function renderLessonGrammarIntroCard() {
+      if (!session || !session.lessonGrammar) return;
+      const g = session.lessonGrammar;
+      const badge = document.getElementById("introGrammarLessonBadge");
+      if (badge) {
+        badge.textContent = g.isAdvanced
+          ? `Advanced · ${g.textbookLesson}`
+          : `Bunye & Yap · ${g.textbookLesson}`;
+        badge.className = `${g.isAdvanced ? "grammar-pill-adv" : "grammar-pill"} inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-extrabold uppercase tracking-wider`;
+      }
+      const partBadge = document.getElementById("introGrammarPartBadge");
+      if (partBadge) {
+        partBadge.textContent = `Unit ${g.unitId} · Lesson ${formatLessonCode(g.lessonNum)} (Part ${g.partNum}/10)`;
+      }
+      const topicEl = document.getElementById("introGrammarTopic");
+      if (topicEl) topicEl.textContent = g.topic;
+      const sumEl = document.getElementById("introGrammarSummary");
+      if (sumEl) sumEl.textContent = g.summary;
+      const notesEl = document.getElementById("introGrammarNotes");
+      if (notesEl) {
+        notesEl.innerHTML = (g.notes || []).map((n) => `
+          <div class="flex items-start gap-2">
+            <span class="w-1.5 h-1.5 rounded-full bg-indigo-500 mt-1.5 shrink-0"></span>
+            <span>${escapeHtml(n)}</span>
+          </div>
+        `).join("");
+      }
+      const patWrap = document.getElementById("introGrammarPatternsWrap");
+      const patEl = document.getElementById("introGrammarPatterns");
+      if (patEl && patWrap) {
+        const html = renderGrammarPatternsListHtml(g.patterns);
+        patEl.innerHTML = html;
+        patWrap.classList.toggle("hidden", !html);
+      }
+      const startBtn = document.getElementById("startLessonAfterGrammarBtn");
+      if (startBtn) {
+        const span = startBtn.querySelector("span");
+        if (span) span.textContent = `Begin Lesson (${session.totalInitial} items)`;
+      }
+    }
+
+    function hasPendingGrammarSteps(sess) {
+      if (!sess || !sess.grammarByCheckpoint) return false;
+      return Object.values(sess.grammarByCheckpoint).some((entry) => entry && !entry.injected);
+    }
+
     function renderDictLessonCardsHtml(lessonNode) {
-      return `<div class="grid grid-cols-1 md:grid-cols-2 gap-3 p-3 sm:p-3.5">${lessonNode.items.map(renderDictWordCardHtml).join("")}</div>`;
+      const lessonGr = window.SugboGrammar && typeof window.SugboGrammar.getLessonGrammar === "function"
+        ? window.SugboGrammar.getLessonGrammar(lessonNode.lessonNum)
+        : null;
+      const grammarBannerHtml = lessonGr ? `
+        <div class="px-3 sm:px-3.5 pt-3">
+          <div class="grammar-dict-banner rounded-2xl p-3 sm:p-3.5 space-y-2">
+            <div class="flex items-start justify-between gap-2">
+              <div class="min-w-0">
+                <div class="text-[10px] font-extrabold uppercase tracking-wider text-indigo-600">
+                  ${escapeHtml(lessonGr.textbookLesson)} &middot; Part ${lessonGr.partNum}/10 Grammar Note
+                </div>
+                <div class="word-headword text-xs sm:text-sm font-black leading-snug mt-0.5">${escapeHtml(lessonGr.topic)}</div>
+              </div>
+              <button type="button" data-open-grammar-unit="${lessonGr.unitId}" data-open-grammar-lesson="${lessonGr.lessonNum}"
+                      class="surface-card px-2.5 py-1 rounded-xl border border-indigo-300/80 text-[11px] font-extrabold text-indigo-700 hover:border-indigo-400 shrink-0">
+                Full Notes
+              </button>
+            </div>
+            <p class="word-body text-xs leading-relaxed">${escapeHtml(lessonGr.summary)}</p>
+          </div>
+        </div>
+      ` : "";
+      return `${grammarBannerHtml}<div class="grid grid-cols-1 md:grid-cols-2 gap-3 p-3 sm:p-3.5">${lessonNode.items.map(renderDictWordCardHtml).join("")}</div>`;
     }
 
     function renderDictUnitLessonsHtml(unitNode, openLessonsSet, currentLessonNum) {
@@ -5804,12 +6198,19 @@
       return islandNode.units.map(unitNode => {
         const isOpen = openUnitsSet && openUnitsSet.has(unitNode.unitId);
         const unitLabel = `Unit ${unitNode.unitId}${unitNode.unit.isCapital ? " ★" : ""}`;
+        const unitGr = window.SugboGrammar && typeof window.SugboGrammar.getUnitGrammar === "function"
+          ? window.SugboGrammar.getUnitGrammar(unitNode.unitId)
+          : null;
 
         return `
           <details class="dict-dd dict-dd-unit" data-dict-level="unit" data-unit-id="${unitNode.unitId}"${isOpen ? " open" : ""}>
             <summary>
-              <div class="flex flex-1 items-center gap-2 flex-wrap min-w-0">
-                <span class="word-headword text-sm font-extrabold">${escapeHtml(unitLabel)}</span>
+              <div class="flex flex-1 items-center justify-between gap-2 min-w-0">
+                <div class="flex items-center gap-2 flex-wrap min-w-0">
+                  <span class="word-headword text-sm font-extrabold whitespace-nowrap">${escapeHtml(unitLabel)}</span>
+                  ${unitGr ? `<span class="text-[11px] font-semibold word-sub truncate">${escapeHtml(unitGr.textbookLesson)} &middot; ${escapeHtml(unitGr.shortTitle)}</span>` : ""}
+                </div>
+                ${unitGr ? `<button type="button" data-open-grammar-unit="${unitNode.unitId}" class="px-2 py-0.5 rounded-lg border border-indigo-300/80 bg-indigo-50/70 hover:bg-indigo-100 text-indigo-700 text-[10px] font-extrabold uppercase tracking-wide shrink-0">Grammar</button>` : ""}
               </div>
             </summary>
             <div class="dict-dd-unit-body space-y-2 p-2.5 sm:p-3" data-populated="${isOpen ? "true" : "false"}">${isOpen ? renderDictUnitLessonsHtml(unitNode, openLessonsSet, currentLessonNum) : ""}</div>
@@ -6035,6 +6436,28 @@
         state.activeUnit = Math.max(1, Math.min(6, (currentUnitObj.islandIndex || 0) + 1));
       }
       const steps = buildExtendedLessonSteps(words);
+      const lessonGrammar = window.SugboGrammar && typeof window.SugboGrammar.getLessonGrammar === "function"
+        ? window.SugboGrammar.getLessonGrammar(lessonNum)
+        : null;
+      const rawGrammarQs = window.SugboGrammar && typeof window.SugboGrammar.getLessonGrammarQuestions === "function"
+        ? window.SugboGrammar.getLessonGrammarQuestions(lessonNum)
+        : [];
+      const grammarByCheckpoint = {};
+      rawGrammarQs.forEach((g, idx) => {
+        const cpNum = Number(g.afterGame) || (idx === 0 ? 1 : idx === 1 ? 3 : 5);
+        grammarByCheckpoint[cpNum] = {
+          injected: false,
+          step: {
+            id: `gr_${lessonNum}_${g.slot || idx + 1}`,
+            stage: 6,
+            stageLabel: "Grammar Check",
+            mode: "grammar",
+            format: "choice",
+            item: null,
+            grammar: g,
+          },
+        };
+      });
       const eligibleGames = window.SugboGames && window.SugboGames.getEligibleCheckpointGames
         ? window.SugboGames.getEligibleCheckpointGames(words)
         : [
@@ -6045,10 +6468,13 @@
         type: "lesson",
         lessonNum,
         lessonWords: words,
+        lessonGrammar,
+        showGrammarIntro: Boolean(lessonGrammar),
+        grammarByCheckpoint,
         queue: steps,
         retryQueue: [],
         inMistakeReview: false,
-        totalInitial: steps.length,
+        totalInitial: steps.length + rawGrammarQs.length,
         completedCount: 0,
         correctFirstTry: 0,
         missedStepIds: new Set(),
@@ -6184,6 +6610,10 @@
       }
       document.getElementById("sessionPromptCard").classList.remove("hidden");
       document.getElementById("revealPanel").classList.add("hidden");
+      const grIntroEl = document.getElementById("lessonGrammarIntroCard");
+      if (grIntroEl) grIntroEl.classList.add("hidden");
+      const grTopBtn = document.getElementById("sessionGrammarBtn");
+      if (grTopBtn) grTopBtn.classList.toggle("hidden", !(session && session.lessonGrammar));
       updateSessionOverrideButton();
       updateComboBadge();
       switchTab("session");
@@ -6203,6 +6633,15 @@
         if (session && session.type === "lesson" && window.SugboFX && typeof window.SugboFX.startMusic === "function") {
           window.SugboFX.startMusic("lesson_focus");
         }
+      }
+      if (session && session.showGrammarIntro && session.lessonGrammar && grIntroEl) {
+        document.getElementById("sessionProgressBar").style.width = "0%";
+        document.getElementById("sessionCounter").textContent = `0 / ${session.totalInitial}`;
+        document.getElementById("sessionPromptCard").classList.add("hidden");
+        renderLessonGrammarIntroCard();
+        grIntroEl.classList.remove("hidden");
+        refreshLucideIcons(document.getElementById("view-session"));
+        return;
       }
       renderCurrentCard();
     }
@@ -6229,6 +6668,7 @@
     }
 
     function resolveStepFormat(cur) {
+      if (cur.mode === "grammar") return "choice";
       if (cur.mode === "match_pairs") return "match";
       if (cur.mode === "ceb_to_en" || cur.mode === "ceb_to_tl" || cur.mode === "sentence_context") return "choice";
       if (sessionInputOverride === "typing") return "typing";
@@ -6276,11 +6716,20 @@
 
     function renderCurrentCard() {
       if (!session) return;
+      if (session.queue.length === 0 && session.grammarByCheckpoint) {
+        [1, 3, 5].forEach((cpNum) => {
+          const entry = session.grammarByCheckpoint[cpNum];
+          if (entry && !entry.injected) {
+            entry.injected = true;
+            session.queue.push(entry.step);
+          }
+        });
+      }
       if (session.queue.length === 0) {
         if (session.retryQueue && session.retryQueue.length > 0) {
           session.inMistakeReview = true;
           session.queue = session.retryQueue.splice(0);
-          showToast("Reviewing missed words");
+          showToast("Reviewing missed items");
         } else if (session.type === "srs" && !session.reviewFinaleDone && window.SugboGames) {
           if (triggerReviewFinaleGame()) return;
           session.reviewFinaleDone = true;
@@ -6301,6 +6750,8 @@
       document.getElementById("sessionProgressBar").style.width = `${pct}%`;
       document.getElementById("sessionCounter").textContent = `${session.completedCount} / ${session.totalInitial}`;
 
+      const grIntroEl = document.getElementById("lessonGrammarIntroCard");
+      if (grIntroEl) grIntroEl.classList.add("hidden");
       const promptCard = document.getElementById("sessionPromptCard");
       promptCard.classList.remove("hidden");
 
@@ -6316,8 +6767,11 @@
       const typingInputEl = document.getElementById("typingInput");
 
       revealEl.classList.add("hidden");
+      const revealGrWrap = document.getElementById("revealGrammarWrap");
+      if (revealGrWrap) revealGrWrap.classList.add("hidden");
       subPrompt.classList.add("hidden");
       subPrompt.innerHTML = "";
+      promptEl.className = "word-headword text-2xl sm:text-3xl font-extrabold leading-snug break-words";
       promptEl.classList.remove("hidden");
       choicesEl.innerHTML = "";
       choicesEl.classList.add("hidden");
@@ -6333,6 +6787,42 @@
       document.getElementById("dontKnowBtn").disabled = false;
 
       const pillBase = "inline-flex items-center px-2.5 py-1 rounded-full text-[11px] font-extrabold uppercase tracking-wider";
+
+      // BUNYE & YAP GRAMMAR CHECK QUESTION (AFTER GAMES 1, 3, 5)
+      if (cur.mode === "grammar" && cur.grammar) {
+        const g = cur.grammar;
+        cur.resolvedFormat = "choice";
+        badge.textContent = `Grammar · After Game ${g.afterGame} (${g.slot}/3)`;
+        badge.className = `${pillBase} ${g.isAdvanced ? "grammar-pill-adv" : "grammar-pill"}`;
+        promptEl.className = "word-headword text-lg sm:text-xl font-extrabold leading-snug break-words";
+        promptEl.textContent = g.prompt;
+
+        const ctxParts = [g.textbookLesson, g.drillType, g.context].filter(Boolean);
+        if (ctxParts.length) {
+          subPrompt.innerHTML = `<span class="font-extrabold text-indigo-600">${escapeHtml(g.textbookLesson)}</span> &middot; <span class="font-bold">${escapeHtml(g.drillType || "Grammar Check")}</span>${g.context ? `<div class="mt-1 word-sub">${escapeHtml(g.context)}</div>` : ""}`;
+          subPrompt.classList.remove("hidden");
+        }
+
+        cur.choices = (g.choices || []).map((label, idx) => ({
+          label,
+          notes: [],
+          tone: "neutral",
+          isCorrect: idx === g.answer,
+        }));
+        cur.correctText = (g.choices && g.choices[g.answer]) ? g.choices[g.answer] : "";
+
+        choicesEl.className = "grid grid-cols-1 gap-2.5 pt-0.5";
+        choicesEl.classList.remove("hidden");
+        choicesEl.innerHTML = cur.choices.map((c, idx) => `
+          <button data-choice="${idx}" class="choice-card surface-card w-full text-left px-3.5 py-3 min-h-[52px] rounded-2xl border-2 border-slate-200 border-b-4 hover:border-indigo-400 bg-white font-semibold text-sm flex items-center gap-3 min-w-0">
+            <span class="font-mono-num w-6 h-6 rounded-lg border border-slate-300 text-xs font-bold word-sub flex items-center justify-center shrink-0">${idx + 1}</span>
+            <span class="min-w-0 flex-1 leading-snug break-words">${escapeHtml(c.label)}</span>
+          </button>
+        `).join("");
+
+        refreshLucideIcons(document.getElementById("view-session"));
+        return;
+      }
 
       // TAP-TO-MATCH PAIRS BOARD
       if (cur.mode === "match_pairs") {
@@ -6619,6 +7109,8 @@
       document.getElementById("revealStatusIcon").setAttribute("data-lucide", "check-circle-2");
 
       document.getElementById("revealFlashcardWrap").classList.add("hidden");
+      const revealGrWrapMatch = document.getElementById("revealGrammarWrap");
+      if (revealGrWrapMatch) revealGrWrapMatch.classList.add("hidden");
       document.getElementById("continueStepWrap").classList.remove("hidden");
 
       refreshLucideIcons(document.getElementById("view-session"));
@@ -6632,6 +7124,111 @@
       session.lastCorrect = isCorrect;
 
       const cur = session.queue[0];
+
+      // Dedicated handler for Bunye & Yap Grammar Check items
+      if (cur && cur.mode === "grammar" && cur.grammar) {
+        const g = cur.grammar;
+        session.lastNearMiss = false;
+        state.totalReviews += 1;
+        let earnedXp = 0;
+
+        if (isCorrect) {
+          state.correctReviews += 1;
+          session.combo += 1;
+          if (session.combo > session.bestCombo) session.bestCombo = session.combo;
+          const comboBonus = session.combo > 0 && session.combo % 5 === 0 ? 5 : 0;
+          earnedXp = (cur.isMistakeRetry ? 10 : 15) + comboBonus;
+          session.xpEarned += earnedXp;
+          state.xp += earnedXp;
+          if (!cur.isMistakeRetry && !session.missedStepIds.has(cur.id)) {
+            session.correctFirstTry += 1;
+          }
+        } else {
+          session.combo = 0;
+          session.missedStepIds.add(cur.id);
+        }
+
+        updateComboBadge();
+        playTone(isCorrect);
+        if (window.SugboFX) {
+          const promptCard = document.getElementById("sessionPromptCard");
+          const clickedBtn = clickedIdx != null ? document.querySelector(`#choicesContainer button[data-choice="${clickedIdx}"]`) : null;
+          const anchorEl = clickedBtn || promptCard;
+          if (isCorrect) {
+            const isMilestone = session.combo === 3 || session.combo === 5 || (session.combo > 5 && session.combo % 5 === 0);
+            window.SugboFX.burst(anchorEl, isMilestone ? "#ffc800" : "#6366f1", isMilestone ? 26 : 18);
+            window.SugboFX.floatingText(
+              anchorEl,
+              isMilestone ? `🔥 ${session.combo}× COMBO! +${earnedXp} XP` : `+${earnedXp} XP`,
+              isMilestone ? "#d97706" : "#4f46e5"
+            );
+            if (isMilestone) {
+              window.SugboFX.comboMilestone(session.combo);
+              window.SugboFX.screenFlash("success");
+            }
+            window.SugboFX.pulse(document.getElementById("sessionProgressBar"));
+          } else {
+            window.SugboFX.shake(promptCard);
+            window.SugboFX.screenFlash("danger");
+          }
+        }
+
+        const buttons = document.querySelectorAll("#choicesContainer button");
+        buttons.forEach((btn, idx) => {
+          btn.disabled = true;
+          const c = cur.choices && cur.choices[idx];
+          if (c && c.isCorrect) {
+            btn.classList.add("choice-correct", "border-emerald-500", "bg-emerald-50", "text-emerald-900");
+          } else if (idx === clickedIdx && !isCorrect) {
+            btn.classList.add("choice-wrong", "border-rose-500", "bg-rose-50", "text-rose-900");
+          } else {
+            btn.classList.add("opacity-50");
+          }
+        });
+
+        const panel = document.getElementById("revealPanel");
+        const xpBadge = document.getElementById("revealXpBadge");
+        const noteEl = document.getElementById("revealNote");
+        panel.classList.remove("hidden", "reveal-correct", "reveal-wrong", "bg-emerald-50", "border-emerald-300", "text-emerald-900", "bg-rose-50", "border-rose-300", "text-rose-900");
+        noteEl.classList.add("hidden");
+
+        if (isCorrect) {
+          panel.classList.add("reveal-correct", "bg-emerald-50", "border-emerald-300", "text-emerald-900");
+          document.getElementById("revealStatusText").textContent = session.combo >= 5 ? `Sakto! ${session.combo}×` : "Sakto! Grammar Mastered";
+          xpBadge.textContent = `+${earnedXp} XP`;
+          xpBadge.className = "font-mono-num text-xs font-extrabold px-2.5 py-1 rounded-lg bg-white/85 text-emerald-700 shrink-0";
+          document.getElementById("revealStatusIcon").setAttribute("data-lucide", "check-circle-2");
+        } else {
+          panel.classList.add("reveal-wrong", "bg-rose-50", "border-rose-300", "text-rose-900");
+          document.getElementById("revealStatusText").textContent = "Review Grammar Rule";
+          xpBadge.textContent = "Retry";
+          xpBadge.className = "font-mono-num text-xs font-extrabold px-2.5 py-1 rounded-lg bg-white/85 text-rose-700 shrink-0";
+          document.getElementById("revealStatusIcon").setAttribute("data-lucide", "x-circle");
+        }
+
+        document.getElementById("revealFlashcardWrap").classList.add("hidden");
+        const revealGrWrap = document.getElementById("revealGrammarWrap");
+        if (revealGrWrap) {
+          revealGrWrap.classList.remove("hidden");
+          const refEl = document.getElementById("grTextbookRef");
+          const titleEl = document.getElementById("grRuleTitle");
+          const ansEl = document.getElementById("grCorrectAnswer");
+          const expEl = document.getElementById("grExplanation");
+          if (refEl) {
+            refEl.textContent = `${g.isAdvanced ? "Advanced" : "Bunye & Yap"} · ${g.textbookLesson} · Unit ${g.unitId} (Part ${g.partNum}/10)`;
+          }
+          if (titleEl) titleEl.textContent = g.ruleTitle || g.topic;
+          if (ansEl) ansEl.textContent = cur.correctText || (g.choices && g.choices[g.answer]) || "";
+          if (expEl) expEl.textContent = g.explanation || "";
+        }
+
+        document.getElementById("continueStepWrap").classList.remove("hidden");
+        refreshLucideIcons(document.getElementById("view-session"));
+        updateHeader();
+        saveState(false);
+        return;
+      }
+
       const item = cur.item;
       const [rank, word] = item;
       const parsed = parseWordEntry(item);
@@ -6766,6 +7363,8 @@
         }
       }
 
+      const revealGrWrapVocab = document.getElementById("revealGrammarWrap");
+      if (revealGrWrapVocab) revealGrWrapVocab.classList.add("hidden");
       document.getElementById("revealFlashcardWrap").classList.remove("hidden");
       document.getElementById("fcWord").textContent = parsed.word;
       const fcMetaInline = document.getElementById("fcMetaInline");
@@ -6835,6 +7434,9 @@
       if (!session || session.type !== "lesson" || !session.checkpointTracker || !completedStep) {
         return false;
       }
+      if (completedStep.mode === "grammar") {
+        return false;
+      }
       const tracker = session.checkpointTracker;
       const encounteredRanks = [];
       if (completedStep.mode === "match_pairs" && Array.isArray(completedStep.pairs)) {
@@ -6851,7 +7453,7 @@
         }
       });
 
-      const hasMoreSteps = session.queue.length > 0 || (session.retryQueue && session.retryQueue.length > 0);
+      const hasMoreSteps = session.queue.length > 0 || (session.retryQueue && session.retryQueue.length > 0) || hasPendingGrammarSteps(session);
       if (tracker.encounteredInCycle.size >= tracker.lessonRankSet.size && hasMoreSteps) {
         tracker.encounteredInCycle.clear();
         tracker.completedCheckpoints += 1;
@@ -7052,8 +7654,22 @@
         session.xpEarned += summary.xpEarned;
       }
       const wasReviewFinale = Boolean(session.activeCheckpoint && session.activeCheckpoint.isReviewFinale);
+      const finishedCpNum = session.activeCheckpoint && !wasReviewFinale
+        ? Number(session.activeCheckpoint.checkpointNumber || 0)
+        : 0;
       if (wasReviewFinale) {
         session.reviewFinaleDone = true;
+      }
+      if (
+        session.type === "lesson" &&
+        finishedCpNum > 0 &&
+        session.grammarByCheckpoint &&
+        session.grammarByCheckpoint[finishedCpNum] &&
+        !session.grammarByCheckpoint[finishedCpNum].injected
+      ) {
+        const entry = session.grammarByCheckpoint[finishedCpNum];
+        entry.injected = true;
+        session.queue.unshift(entry.step);
       }
       session.activeCheckpoint = null;
       delete document.body.dataset.checkpointGame;
@@ -7163,6 +7779,8 @@
 
       document.getElementById("sessionProgressBar").style.width = "100%";
       document.getElementById("sessionCounter").textContent = `${session.totalInitial} / ${session.totalInitial}`;
+      const grIntroFin = document.getElementById("lessonGrammarIntroCard");
+      if (grIntroFin) grIntroFin.classList.add("hidden");
       document.getElementById("sessionPromptCard").classList.add("hidden");
       document.getElementById("revealPanel").classList.add("hidden");
       document.getElementById("lessonCheckpointCard").classList.add("hidden");
@@ -7989,6 +8607,16 @@
       }, { capture: true });
 
       dictListEl.addEventListener("click", (e) => {
+        const grBtn = e.target.closest("[data-open-grammar-unit]");
+        if (grBtn) {
+          e.preventDefault();
+          e.stopPropagation();
+          if (window.SugboFX) window.SugboFX.click();
+          const uid = Number(grBtn.dataset.openGrammarUnit);
+          const lNum = Number(grBtn.dataset.openGrammarLesson) || null;
+          openGrammarGuideModal(uid, lNum);
+          return;
+        }
         const btn = e.target.closest(".dict-card");
         if (btn) openCardModal(Number(btn.dataset.rank));
       });
@@ -8133,8 +8761,91 @@
         switchTab("learn");
       });
 
+      const sessionGrammarBtn = document.getElementById("sessionGrammarBtn");
+      if (sessionGrammarBtn) {
+        sessionGrammarBtn.addEventListener("click", () => {
+          if (!session || !session.lessonGrammar) return;
+          if (window.SugboFX) window.SugboFX.click();
+          openGrammarGuideModal(session.lessonGrammar.unitId, session.lessonGrammar.lessonNum);
+        });
+      }
+      const introFullGrammarBtn = document.getElementById("introFullGrammarBtn");
+      if (introFullGrammarBtn) {
+        introFullGrammarBtn.addEventListener("click", () => {
+          if (!session || !session.lessonGrammar) return;
+          if (window.SugboFX) window.SugboFX.click();
+          openGrammarGuideModal(session.lessonGrammar.unitId, session.lessonGrammar.lessonNum);
+        });
+      }
+      const startLessonAfterGrammarBtn = document.getElementById("startLessonAfterGrammarBtn");
+      if (startLessonAfterGrammarBtn) {
+        startLessonAfterGrammarBtn.addEventListener("click", () => {
+          if (!session) return;
+          if (window.SugboFX) window.SugboFX.click();
+          session.showGrammarIntro = false;
+          renderCurrentCard();
+        });
+      }
+      const revealOpenGrammarBtn = document.getElementById("revealOpenGrammarBtn");
+      if (revealOpenGrammarBtn) {
+        revealOpenGrammarBtn.addEventListener("click", () => {
+          if (!session || !session.lessonGrammar) return;
+          if (window.SugboFX) window.SugboFX.click();
+          openGrammarGuideModal(session.lessonGrammar.unitId, session.lessonGrammar.lessonNum);
+        });
+      }
+      const grammarModalEl = document.getElementById("grammarGuideModal");
+      const closeGrammarBtn = document.getElementById("closeGrammarGuideModal");
+      if (closeGrammarBtn && grammarModalEl) {
+        closeGrammarBtn.addEventListener("click", () => grammarModalEl.classList.add("hidden"));
+      }
+      if (grammarModalEl) {
+        grammarModalEl.addEventListener("click", (e) => {
+          if (e.target.id === "grammarGuideModal") grammarModalEl.classList.add("hidden");
+        });
+      }
+      const ggLessonTabs = document.getElementById("ggLessonTabs");
+      if (ggLessonTabs) {
+        ggLessonTabs.addEventListener("click", (e) => {
+          const btn = e.target.closest("button[data-gg-lesson]");
+          if (!btn) return;
+          if (window.SugboFX) window.SugboFX.click();
+          activeGrammarGuideState.lessonNum = Number(btn.dataset.ggLesson);
+          renderGrammarGuideModal();
+        });
+      }
+      const ggPrevUnitBtn = document.getElementById("ggPrevUnitBtn");
+      if (ggPrevUnitBtn) {
+        ggPrevUnitBtn.addEventListener("click", () => {
+          if (activeGrammarGuideState.unitId <= 1) return;
+          if (window.SugboFX) window.SugboFX.click();
+          openGrammarGuideModal(activeGrammarGuideState.unitId - 1);
+        });
+      }
+      const ggNextUnitBtn = document.getElementById("ggNextUnitBtn");
+      if (ggNextUnitBtn) {
+        ggNextUnitBtn.addEventListener("click", () => {
+          if (activeGrammarGuideState.unitId >= 50) return;
+          if (window.SugboFX) window.SugboFX.click();
+          openGrammarGuideModal(activeGrammarGuideState.unitId + 1);
+        });
+      }
+
       document.addEventListener("keydown", (e) => {
+        const ggModal = document.getElementById("grammarGuideModal");
+        if (ggModal && !ggModal.classList.contains("hidden")) {
+          if (e.key === "Escape") ggModal.classList.add("hidden");
+          return;
+        }
         if (state.activeTab !== "session" || !session || session.activeCheckpoint) return;
+        if (session.showGrammarIntro) {
+          if (e.key === "Enter") {
+            e.preventDefault();
+            session.showGrammarIntro = false;
+            renderCurrentCard();
+          }
+          return;
+        }
         if (document.activeElement && document.activeElement.tagName === "INPUT") return;
         if (!session.answered && ["1", "2", "3", "4"].includes(e.key)) {
           const btn = document.querySelector(`#choicesContainer button[data-choice="${Number(e.key) - 1}"]`);
@@ -8488,6 +9199,7 @@
             isUnitCompleted,
             getUnitProgress,
             startLesson,
+            openGrammarGuide: (unitId, lessonNum) => openGrammarGuideModal(unitId, lessonNum),
             openTab: (tab) => switchTab(tab),
             showToast,
           });

@@ -1896,15 +1896,24 @@
         ? `<span class="text-[10px] font-extrabold text-amber-300 whitespace-nowrap">&starf; ${prog.done}/10 Conquered</span>`
         : `<span class="text-[10px] font-extrabold text-emerald-200 whitespace-nowrap">${prog.done}/10 Lessons</span>`;
 
+    const unitGr = window.SugboGrammar && typeof window.SugboGrammar.getUnitGrammar === "function"
+      ? window.SugboGrammar.getUnitGrammar(sr.unitId)
+      : null;
+
     const seaHint = hasSeaToNext
       ? `Ferry to U${sr.unitId + 1}`
       : hasSeaFromPrev
         ? `Ferry from U${sr.unitId - 1}`
         : "";
+    const grammarSubtitle = unitGr
+      ? `${unitGr.textbookLesson} &middot; ${escapeHtml(unitGr.shortTitle)}`
+      : "";
+    const combinedSubtitle = [grammarSubtitle, seaHint].filter(Boolean).join(" &bull; ");
 
     const iconArrowLeft = `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 19-7-7 7-7"/><path d="M19 12H5"/></svg>`;
     const iconChevLeft = `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg>`;
     const iconChevRight = `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg>`;
+    const iconBook = `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"/><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"/></svg>`;
     const iconPlay = `<svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor" stroke="none" aria-hidden="true" class="shrink-0"><polygon points="6 3 20 12 6 21 6 3"/></svg>`;
 
     return `
@@ -1921,14 +1930,24 @@
               ${statusBadge}
             </div>
             ${
-              seaHint
-                ? `<div class="text-[10px] sm:text-[11px] font-semibold text-white/80 truncate leading-tight mt-0.5">${seaHint}</div>`
+              combinedSubtitle
+                ? `<div class="text-[10px] sm:text-[11px] font-semibold text-white/85 truncate leading-tight mt-0.5">${combinedSubtitle}</div>`
                 : ""
             }
           </div>
         </div>
 
         <div class="flex items-center gap-1 shrink-0">
+          ${
+            unitGr
+              ? `<button type="button" id="archUnitGrammarBtn" data-grammar-unit="${sr.unitId}" data-grammar-lesson="${actionLesson}"
+                         aria-label="Unit ${sr.unitId} Grammar Guide" title="${escapeHtml(unitGr.textbookLesson)}: ${escapeHtml(unitGr.shortTitle)}"
+                         class="liquid-glass-btn w-7 h-7 sm:w-auto sm:px-2.5 sm:h-7 rounded-full flex items-center justify-center gap-1 text-[11px] font-extrabold text-white">
+                   ${iconBook}
+                   <span class="hidden sm:inline">Grammar</span>
+                 </button>`
+              : ""
+          }
           ${
             prevUnitId
               ? `<button type="button" class="arch-step-unit-btn liquid-glass-btn w-7 h-7 rounded-full flex items-center justify-center" data-step-unit="${prevUnitId}" aria-label="${escapeHtml(prevLabel)}" title="${escapeHtml(prevLabel)}">
@@ -1984,6 +2003,18 @@
       zoomOutBtn.addEventListener("click", () => {
         if (window.SugboFX) window.SugboFX.click();
         resetOverviewZoom();
+      });
+    }
+
+    const grammarBtn = document.getElementById("archUnitGrammarBtn");
+    if (grammarBtn) {
+      grammarBtn.addEventListener("click", () => {
+        if (window.SugboFX) window.SugboFX.click();
+        const uid = Number(grammarBtn.dataset.grammarUnit);
+        const lNum = Number(grammarBtn.dataset.grammarLesson);
+        if (cb && typeof cb.openGrammarGuide === "function") {
+          cb.openGrammarGuide(uid, lNum || null);
+        }
       });
     }
 
