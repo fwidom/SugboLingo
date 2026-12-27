@@ -387,14 +387,14 @@
       border-color: rgba(56, 189, 248, 0.32);
     }
 
-    /* Strictly uniform card & button sizes so description pills never telegraph answers */
+    /* Strictly uniform card & button sizes in games; min-height auto-expand in lesson choices */
     .match-tile {
       height: 74px;
       overflow: hidden;
     }
     .choice-card.is-meaning-choice {
-      height: 74px;
-      overflow: hidden;
+      min-height: 74px;
+      height: auto;
     }
     .mf-card {
       height: 5.75rem;
@@ -409,9 +409,11 @@
       overflow: hidden;
     }
     @media (min-width: 640px) {
-      .match-tile,
-      .choice-card.is-meaning-choice {
+      .match-tile {
         height: 78px;
+      }
+      .choice-card.is-meaning-choice {
+        min-height: 78px;
       }
       .mf-card {
         height: 7rem;
@@ -5158,7 +5160,7 @@
         const dists = getDistractors(item, 3, 4);
         cur.choices = shuffle([item, ...dists]).map(x => {
           const p = parseWordEntry(x);
-          return { label: p.enClean, notes: p.enSafeNotes, tone: "en", isCorrect: x[0] === rank };
+          return { label: p.enClean, notes: p.enNotes, tone: "en", isCorrect: x[0] === rank };
         });
       } else if (cur.mode === "ceb_to_tl") {
         badge.textContent = "Cebuano → Tagalog";
@@ -5168,12 +5170,12 @@
         const dists = getDistractors(item, 3, 5, true);
         cur.choices = shuffle([item, ...dists]).map(x => {
           const p = parseWordEntry(x);
-          return { label: p.tlClean || x[5], notes: p.tlIsEnglishFallback ? [] : p.tlSafeNotes, tone: "tl", isCorrect: x[0] === rank };
+          return { label: p.tlClean || x[5], notes: p.tlIsEnglishFallback ? [] : p.tlNotes, tone: "tl", isCorrect: x[0] === rank };
         });
       } else if (cur.mode === "en_to_ceb" || cur.mode === "to_ceb") {
         badge.textContent = "English → Cebuano";
         badge.className = `${pillBase} bg-violet-50 text-violet-700`;
-        promptEl.innerHTML = renderMeaningWithPillsHtml(parsed.enClean, parsed.enSafeNotes, { tone: "en", maxPills: 2 });
+        promptEl.innerHTML = renderMeaningWithPillsHtml(parsed.enClean, parsed.enSafeNotes, { tone: "en" });
         correctText = parsed.word;
         if (activeFormat !== "typing") {
           choiceGridCols = "grid-cols-1 sm:grid-cols-2";
@@ -5185,7 +5187,7 @@
         badge.className = `${pillBase} bg-teal-50 text-teal-700`;
         const promptNotes = parsed.tlIsEnglishFallback ? parsed.enSafeNotes : parsed.tlSafeNotes;
         const promptTone = parsed.tlIsEnglishFallback ? "en" : "tl";
-        promptEl.innerHTML = renderMeaningWithPillsHtml(parsed.tlClean || parsed.enClean, promptNotes, { tone: promptTone, maxPills: 2 });
+        promptEl.innerHTML = renderMeaningWithPillsHtml(parsed.tlClean || parsed.enClean, promptNotes, { tone: promptTone });
         correctText = parsed.word;
         if (activeFormat !== "typing") {
           choiceGridCols = "grid-cols-1 sm:grid-cols-2";
@@ -5249,13 +5251,13 @@
         choicesEl.className = `grid ${choiceGridCols} gap-2.5 pt-0.5`;
         choicesEl.classList.remove("hidden");
         const isMeaningChoice = cur.mode === "ceb_to_en" || cur.mode === "ceb_to_tl";
-        const choiceSizeCls = isMeaningChoice ? "is-meaning-choice py-2" : "min-h-[52px] py-3";
+        const choiceSizeCls = isMeaningChoice ? "is-meaning-choice py-3" : "min-h-[52px] py-3";
         choicesEl.innerHTML = cur.choices.map((c, idx) => `
           <button data-choice="${idx}" class="choice-card surface-card w-full text-left px-3.5 ${choiceSizeCls} rounded-2xl border-2 border-slate-200 border-b-4 hover:border-sky-400 bg-white font-semibold text-sm flex items-center gap-3 min-w-0">
             <span class="font-mono-num w-6 h-6 rounded-lg border border-slate-300 text-xs font-bold word-sub flex items-center justify-center shrink-0">${idx + 1}</span>
-            <span class="min-w-0 flex-1 overflow-hidden">
+            <span class="min-w-0 flex-1">
               ${isMeaningChoice
-                ? renderMeaningWithPillsHtml(c.label, c.notes, { tone: c.tone, compact: true, maxPills: 1, mainClass: "block leading-tight line-clamp-2 break-words" })
+                ? renderMeaningWithPillsHtml(c.label, c.notes, { tone: c.tone, compact: true, mainClass: "block leading-snug break-words" })
                 : `<span class="leading-snug break-words">${escapeHtml(c.label)}</span>`
               }
             </span>
