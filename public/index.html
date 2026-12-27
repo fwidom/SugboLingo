@@ -1426,10 +1426,24 @@
       #pirateRaidBackdrop.is-visible .pirate-smoke-3 { opacity: 0.55; transform: translate3d(2vw, -24vh, 0) scale(1.05); }
     }
 
-    /* High-contrast session chrome & elevated cards while Pirate Ship Raid backdrop is active */
-    body.pirate-raid-active:not(.dark-mode):not(.game-theme-active) .header-pill {
-      background-color: rgba(255, 255, 255, 0.94);
-      border-color: rgba(254, 202, 202, 0.72);
+    /* Pirate Screen is Dark Mode Only for a threatening raid atmosphere */
+    body.pirate-raid-active #themeToggleBtn {
+      display: none !important;
+    }
+    body.pirate-raid-active:not(.on-learn-map) .liquid-glass-field,
+    body.dark-mode.pirate-raid-active:not(.on-learn-map) .liquid-glass-field {
+      background: linear-gradient(
+        155deg,
+        rgba(34, 14, 20, 0.88) 0%,
+        rgba(20, 8, 12, 0.82) 55%,
+        rgba(14, 5, 8, 0.90) 100%
+      );
+      border-color: rgba(248, 113, 113, 0.32);
+      box-shadow:
+        inset 0 1.2px 1px rgba(254, 202, 202, 0.22),
+        inset 0 -1px 1px rgba(0, 0, 0, 0.45),
+        0 12px 28px -10px rgba(0, 0, 0, 0.72);
+      color: #f8fafc;
     }
     body.pirate-raid-active:not(.game-theme-active) #view-session > div:first-child {
       background: rgba(14, 5, 8, 0.72);
@@ -1445,11 +1459,6 @@
       color: #ffffff;
     }
     body.pirate-raid-active:not(.game-theme-active) #view-session #typingToggleBtn {
-      background-color: rgba(255, 255, 255, 0.94);
-      color: #0f172a;
-      border-color: rgba(254, 202, 202, 0.85);
-    }
-    body.dark-mode.pirate-raid-active:not(.game-theme-active) #view-session #typingToggleBtn {
       background-color: rgba(24, 12, 16, 0.86);
       color: #f8fafc;
       border-color: rgba(248, 113, 113, 0.38);
@@ -1458,28 +1467,49 @@
       background-color: #ef4444 !important;
       box-shadow: 0 0 12px rgba(239, 68, 68, 0.70);
     }
+    body.pirate-raid-active:not(.game-theme-active) #pirateShipLobbyCard,
     body.pirate-raid-active:not(.game-theme-active) #sessionPromptCard,
-    body.pirate-raid-active:not(.game-theme-active) #revealPanel,
     body.pirate-raid-active:not(.game-theme-active) #lessonCheckpointCard,
     body.pirate-raid-active:not(.game-theme-active) #sessionCompleteCard {
-      box-shadow: 0 24px 48px -16px rgba(0, 0, 0, 0.78), 0 0 0 1px rgba(248, 113, 113, 0.28);
+      background-color: rgba(22, 12, 16, 0.94);
+      border-color: rgba(248, 113, 113, 0.32);
+      box-shadow: 0 24px 48px -16px rgba(0, 0, 0, 0.82), 0 0 0 1px rgba(248, 113, 113, 0.28);
     }
-    body.dark-mode.pirate-raid-active:not(.game-theme-active) #sessionPromptCard,
-    body.dark-mode.pirate-raid-active:not(.game-theme-active) #lessonCheckpointCard,
-    body.dark-mode.pirate-raid-active:not(.game-theme-active) #sessionCompleteCard {
-      background-color: rgba(22, 16, 20, 0.94);
-      border-color: rgba(248, 113, 113, 0.28);
+    body.pirate-raid-active:not(.game-theme-active) #revealPanel {
+      box-shadow: 0 24px 48px -16px rgba(0, 0, 0, 0.82), 0 0 0 1px rgba(248, 113, 113, 0.28);
+    }
+    .pirate-hp-box {
+      border-radius: 1.1rem;
+      border: 1.5px solid rgba(248, 113, 113, 0.42);
+      background: linear-gradient(135deg, rgba(69, 10, 18, 0.80), rgba(40, 8, 15, 0.90));
+      padding: 0.9rem 1rem;
+    }
+    .pirate-word-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.75rem;
+      padding: 0.65rem 0.85rem;
+      border-radius: 0.95rem;
+      border: 1px solid rgba(248, 113, 113, 0.30);
+      background: rgba(54, 14, 22, 0.58);
+    }
+    #pirateLobbyBackBtn {
+      background-color: rgba(69, 16, 24, 0.88);
+      border-color: rgba(248, 113, 113, 0.38);
+      color: #fecaca;
+    }
+    #pirateLobbyBackBtn:hover {
+      background-color: rgba(127, 29, 29, 0.88);
+    }
+    #pirateLobbySummary {
+      color: #fca5a5;
     }
     body.pirate-game-active .game-panel-card,
     body.pirate-game-active #gameResultCard {
-      box-shadow: 0 22px 44px -16px rgba(0, 0, 0, 0.78), 0 0 0 1px rgba(248, 113, 113, 0.28);
-      border-color: rgba(254, 202, 202, 0.85);
-    }
-    body.dark-mode.pirate-game-active .game-panel-card,
-    body.dark-mode.pirate-game-active #gameResultCard {
-      background-color: rgba(22, 16, 20, 0.94);
-      border-color: rgba(248, 113, 113, 0.30);
-      box-shadow: 0 24px 48px -16px rgba(0, 0, 0, 0.86);
+      background-color: rgba(22, 12, 16, 0.94);
+      border-color: rgba(248, 113, 113, 0.32);
+      box-shadow: 0 24px 48px -16px rgba(0, 0, 0, 0.86), 0 0 0 1px rgba(248, 113, 113, 0.28);
     }
 
     /* PIRATE SHIP DEFEATED: Festive Pink Fiesta Backdrop & Sparkle Animations */
@@ -1622,9 +1652,6 @@
       color: #fbcfe8;
     }
     body.pirate-raid-active:not(.game-theme-active) #sessionCompleteCard {
-      border-color: rgba(254, 202, 202, 0.85) !important;
-    }
-    body.dark-mode.pirate-raid-active:not(.game-theme-active) #sessionCompleteCard {
       border-color: rgba(248, 113, 113, 0.35) !important;
     }
 
@@ -3140,6 +3167,56 @@
         </div>
       </div>
 
+      <!-- Pirate Ship Lobby / Battle Briefing Card (Dark Mode Only) -->
+      <div id="pirateShipLobbyCard" class="hidden surface-card rounded-3xl border-2 border-red-500/35 p-4 sm:p-6 shadow-sm space-y-4 min-w-0 fade-in">
+        <div class="flex items-center justify-between gap-2.5">
+          <div class="flex items-center gap-2.5 min-w-0">
+            <button id="pirateLobbyBackBtn" type="button" aria-label="Back to Map" class="p-2 rounded-xl border shrink-0 min-w-[38px] min-h-[38px] flex items-center justify-center transition-colors">
+              <i data-lucide="arrow-left" class="w-5 h-5"></i>
+            </button>
+            <div class="w-10 h-10 rounded-2xl bg-gradient-to-br from-red-600 to-rose-800 text-white shadow-md shadow-red-600/35 flex items-center justify-center shrink-0">
+              <i data-lucide="skull" class="w-5 h-5"></i>
+            </div>
+            <div class="min-w-0">
+              <h2 id="pirateLobbyTitle" class="word-headword text-lg sm:text-xl font-black truncate">Pirate Ship</h2>
+              <div id="pirateLobbySummary" class="text-xs font-semibold text-red-300 truncate">0 words assigned</div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Pirate Ship HP Bar -->
+        <div class="pirate-hp-box space-y-2">
+          <div class="flex items-center justify-between gap-2 text-xs font-extrabold">
+            <span class="inline-flex items-center gap-1.5 text-red-200 uppercase tracking-wider">
+              <i data-lucide="flame" class="w-4 h-4 text-amber-400"></i>
+              Pirate Ship HP
+            </span>
+            <span id="pirateLobbyHpBadge" class="font-mono-num px-2.5 py-0.5 rounded-full bg-red-600 text-white text-[11px]">0 / 50 HP</span>
+          </div>
+          <div class="w-full h-4 rounded-full bg-black/55 border border-red-500/35 overflow-hidden shadow-inner">
+            <div id="pirateLobbyHpBar" class="h-full rounded-full bg-gradient-to-r from-red-600 via-rose-500 to-amber-500 transition-all duration-500" style="width: 0%"></div>
+          </div>
+          <div class="flex items-center justify-between gap-2 text-[11px] font-bold text-red-200/85">
+            <span id="pirateLobbyHpRemaining">0 words left for review</span>
+            <span id="pirateLobbyBattlesLeft" class="font-mono-num shrink-0">0 battles left</span>
+          </div>
+        </div>
+
+        <button id="pirateLobbyBattleBtn" type="button" class="duo-btn w-full px-6 py-3 rounded-2xl bg-gradient-to-r from-red-600 to-rose-700 hover:from-red-500 hover:to-rose-600 text-white font-extrabold text-sm uppercase tracking-wide border-b-4 border-red-900 inline-flex items-center justify-center gap-2 min-h-[48px] disabled:opacity-50 disabled:cursor-not-allowed">
+          <i data-lucide="swords" class="w-4 h-4"></i>
+          <span>Battle Pirate</span>
+          <span id="pirateLobbyBattleCount" class="font-mono-num text-[11px] px-2 py-0.5 rounded-full bg-black/25">10 words</span>
+        </button>
+
+        <div class="space-y-2 min-w-0">
+          <div class="flex items-center justify-between gap-2 px-1 text-[11px] font-extrabold uppercase tracking-wider text-red-200/75">
+            <span>Assigned Words for Review</span>
+            <span id="pirateLobbyWordCount" class="font-mono-num">0 / 50</span>
+          </div>
+          <div id="pirateLobbyWordList" class="space-y-2 max-h-[48vh] overflow-y-auto pr-0.5"></div>
+        </div>
+      </div>
+
       <!-- Pre-Lesson Grammar Briefing Card -->
       <div id="lessonGrammarIntroCard" class="hidden surface-card bg-white rounded-3xl border-2 border-indigo-200 p-4 sm:p-6 shadow-sm space-y-4 min-w-0 fade-in">
         <div class="flex items-start justify-between gap-2.5">
@@ -3636,7 +3713,7 @@
   <script src="/fx-engine.js?v=31"></script>
   <script src="/grammar-data.js?v=2"></script>
   <script src="/archipelago-data.js?v=30"></script>
-  <script src="/archipelago-map.js?v=43"></script>
+  <script src="/archipelago-map.js?v=44"></script>
   <script src="/games-engine.js?v=29"></script>
   <script>
     // =========================================================================
@@ -3876,10 +3953,21 @@
       safeRemove(VERIFIED_SESSION_KEY);
     }
 
-    function updateThemeColorMeta(isDark) {
+    function updateThemeColorMeta(isDark, isPirate = false) {
       const meta = document.getElementById("themeColorMeta");
       if (meta) {
-        meta.setAttribute("content", isDark ? "#131f24" : "#58cc02");
+        meta.setAttribute("content", isPirate ? "#1a070b" : (isDark ? "#131f24" : "#58cc02"));
+      }
+    }
+
+    function syncEffectiveDarkMode() {
+      const isPirateScreen = document.body.classList.contains("pirate-raid-active");
+      const effectiveDark = isPirateScreen ? true : Boolean(state && state.darkMode);
+      document.body.classList.toggle("dark-mode", effectiveDark);
+      updateThemeColorMeta(effectiveDark, isPirateScreen);
+      const themeBtn = document.getElementById("themeToggleBtn");
+      if (themeBtn) {
+        themeBtn.classList.toggle("hidden", isPirateScreen);
       }
     }
 
@@ -4115,8 +4203,7 @@
         safeSet(activeStorageKey, JSON.stringify(state));
       }
 
-      document.body.classList.toggle("dark-mode", Boolean(state.darkMode));
-      updateThemeColorMeta(Boolean(state.darkMode));
+      syncEffectiveDarkMode();
       updateAccountUi();
     }
 
@@ -4398,10 +4485,135 @@
       return rank >= bounds.minRank && rank <= bounds.maxRank;
     }
 
-    const PIRATE_WORDS_PER_SHIP = 15;
+    const PIRATE_WORDS_PER_SHIP = 50;
+    const PIRATE_REVIEW_SESSION_WORDS = 10;
+    const PIRATE_ROSTER_STORAGE_KEY = "sugbolingo_pirate_rosters_v1";
 
     function getPirateShipCountForDue(dueCount) {
       return dueCount > 0 ? Math.ceil(dueCount / PIRATE_WORDS_PER_SHIP) : 0;
+    }
+
+    function getPirateRosterScopeKey() {
+      return (state && state.signedInEmail) ? String(state.signedInEmail).toLowerCase() : "local";
+    }
+
+    function loadPirateRosterStore() {
+      try {
+        const raw = localStorage.getItem(PIRATE_ROSTER_STORAGE_KEY);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          if (parsed && typeof parsed === "object") return parsed;
+        }
+      } catch (e) {}
+      return {};
+    }
+
+    function savePirateRosterStore(store) {
+      try {
+        localStorage.setItem(PIRATE_ROSTER_STORAGE_KEY, JSON.stringify(store));
+      } catch (e) {}
+    }
+
+    function syncPirateFleetForIsland(islandId) {
+      if (!islandId) return [];
+      const dueWords = getDueWords(islandId);
+      const dueRankSet = new Set(dueWords.map((w) => w[0]));
+      const scopeKey = getPirateRosterScopeKey();
+      const store = loadPirateRosterStore();
+      if (!store[scopeKey] || typeof store[scopeKey] !== "object") {
+        store[scopeKey] = { nextShipSeq: 1, islands: {} };
+      }
+      const scope = store[scopeKey];
+      if (!scope.islands || typeof scope.islands !== "object") scope.islands = {};
+      if (!Number.isFinite(scope.nextShipSeq) || scope.nextShipSeq < 1) scope.nextShipSeq = 1;
+
+      const existing = Array.isArray(scope.islands[islandId]) ? scope.islands[islandId] : [];
+      const assignedRanks = new Set();
+      const cleanedShips = [];
+
+      // 1. Keep existing ships with only their still-due, uniquely assigned ranks (max 50 per ship)
+      for (const ship of existing) {
+        if (!ship || !Array.isArray(ship.ranks)) continue;
+        const kept = [];
+        for (const r of ship.ranks) {
+          const rank = Number(r);
+          if (!Number.isFinite(rank)) continue;
+          if (!dueRankSet.has(rank) || assignedRanks.has(rank)) continue;
+          if (kept.length >= PIRATE_WORDS_PER_SHIP) continue;
+          assignedRanks.add(rank);
+          kept.push(rank);
+        }
+        if (kept.length > 0) {
+          const shipId = typeof ship.id === "string" && ship.id
+            ? ship.id
+            : `pirate_${islandId}_${scope.nextShipSeq++}`;
+          cleanedShips.push({ id: shipId, ranks: kept });
+        }
+      }
+
+      // 2. Assign newly due words (not already assigned to any ship) to a non-full ship from the end, or spawn a new ship
+      const unassignedWords = dueWords.filter((w) => !assignedRanks.has(w[0]));
+      for (const w of unassignedWords) {
+        const rank = w[0];
+        let targetShip = null;
+        for (let i = cleanedShips.length - 1; i >= 0; i--) {
+          if (cleanedShips[i].ranks.length < PIRATE_WORDS_PER_SHIP) {
+            targetShip = cleanedShips[i];
+            break;
+          }
+        }
+        if (!targetShip) {
+          targetShip = { id: `pirate_${islandId}_${scope.nextShipSeq++}`, ranks: [] };
+          cleanedShips.push(targetShip);
+        }
+        targetShip.ranks.push(rank);
+        assignedRanks.add(rank);
+      }
+
+      if (cleanedShips.length > 0) {
+        scope.islands[islandId] = cleanedShips;
+      } else {
+        delete scope.islands[islandId];
+      }
+      savePirateRosterStore(store);
+
+      return cleanedShips.map((ship, idx) => {
+        const words = ship.ranks
+          .map((r) => VOCAB[r - 1])
+          .filter(Boolean)
+          .sort((a, b) => {
+            const sa = state.srs[a[0]] ? state.srs[a[0]].nextReview : 0;
+            const sb = state.srs[b[0]] ? state.srs[b[0]].nextReview : 0;
+            return (sa - sb) || (a[0] - b[0]);
+          });
+        const remaining = words.length;
+        return {
+          id: ship.id,
+          slotIdx: idx,
+          shipNumber: idx + 1,
+          islandId,
+          ranks: words.map((w) => w[0]),
+          words,
+          remaining,
+          capacity: PIRATE_WORDS_PER_SHIP,
+          hpPct: Math.min(100, Math.max(0, Math.round((remaining / PIRATE_WORDS_PER_SHIP) * 100))),
+        };
+      });
+    }
+
+    function getPirateFleetForIsland(islandId) {
+      return syncPirateFleetForIsland(islandId);
+    }
+
+    function getPirateShipById(islandId, shipId = null, fallbackSlotIdx = 0) {
+      const fleet = syncPirateFleetForIsland(islandId);
+      if (!fleet.length) return null;
+      if (shipId) {
+        const exact = fleet.find((s) => s.id === shipId);
+        if (exact) return exact;
+      }
+      const idx = Number.isFinite(fallbackSlotIdx) ? Math.max(0, Math.min(fleet.length - 1, fallbackSlotIdx)) : 0;
+      return fleet[idx] || fleet[0];
     }
 
     function getDueWords(islandId = null) {
@@ -5409,6 +5621,7 @@
       el.style.opacity = "1";
       el.classList.add("is-visible");
       document.body.classList.add("pirate-raid-active");
+      syncEffectiveDarkMode();
 
       const reduced = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
       if (alreadyVisible || reduced || typeof el.animate !== "function") {
@@ -5442,6 +5655,7 @@
     function deactivatePirateRaidBackdrop(immediate = false) {
       const el = document.getElementById("pirateRaidBackdrop");
       document.body.classList.remove("pirate-raid-active");
+      syncEffectiveDarkMode();
       if (!el) return;
       if (pirateBackdropAnim) {
         pirateBackdropAnim.cancel();
@@ -5474,6 +5688,7 @@
 
     let boatSeaBackdropAnim = null;
     let boatLobbyState = null;
+    let pirateLobbyState = null;
     let boatLobbyRefreshTimer = null;
 
     function stopBoatLobbyRefreshTimer() {
@@ -5743,6 +5958,9 @@
         cpStage.classList.add("hidden");
         cpStage.innerHTML = "";
       }
+      const pirateLobbyEl = document.getElementById("pirateShipLobbyCard");
+      if (pirateLobbyEl) pirateLobbyEl.classList.add("hidden");
+      pirateLobbyState = null;
       const lobbyEl = document.getElementById("boatReviewLobbyCard");
       if (lobbyEl) lobbyEl.classList.remove("hidden");
 
@@ -5765,6 +5983,141 @@
       refreshLucideIcons(document.getElementById("boatReviewLobbyCard"));
     }
 
+    function renderPirateShipLobby() {
+      if (!pirateLobbyState) return;
+      const islandId = pirateLobbyState.islandId;
+      const islandName = pirateLobbyState.islandName || "Island";
+      const fleet = syncPirateFleetForIsland(islandId);
+      const ship = getPirateShipById(islandId, pirateLobbyState.shipId, pirateLobbyState.slotIdx);
+      if (ship) {
+        pirateLobbyState.shipId = ship.id;
+        pirateLobbyState.slotIdx = ship.slotIdx;
+      }
+
+      const titleEl = document.getElementById("pirateLobbyTitle");
+      const summaryEl = document.getElementById("pirateLobbySummary");
+      const hpBadgeEl = document.getElementById("pirateLobbyHpBadge");
+      const hpBarEl = document.getElementById("pirateLobbyHpBar");
+      const hpRemEl = document.getElementById("pirateLobbyHpRemaining");
+      const battlesLeftEl = document.getElementById("pirateLobbyBattlesLeft");
+      const battleBtn = document.getElementById("pirateLobbyBattleBtn");
+      const battleCountEl = document.getElementById("pirateLobbyBattleCount");
+      const wordCountEl = document.getElementById("pirateLobbyWordCount");
+      const listEl = document.getElementById("pirateLobbyWordList");
+      if (!listEl) return;
+
+      if (!ship || ship.remaining === 0) {
+        if (titleEl) titleEl.textContent = `${islandName} Pirate Ship`;
+        if (summaryEl) summaryEl.textContent = "This pirate ship has been defeated!";
+        if (hpBadgeEl) hpBadgeEl.textContent = `0 / ${PIRATE_WORDS_PER_SHIP} HP`;
+        if (hpBarEl) hpBarEl.style.width = "0%";
+        if (hpRemEl) hpRemEl.textContent = "0 words left for review";
+        if (battlesLeftEl) battlesLeftEl.textContent = "Sunk";
+        if (battleBtn) battleBtn.disabled = true;
+        if (battleCountEl) battleCountEl.textContent = "0 words";
+        if (wordCountEl) wordCountEl.textContent = `0 / ${PIRATE_WORDS_PER_SHIP}`;
+        listEl.innerHTML = `<div class="py-8 px-4 text-center text-xs font-semibold word-sub rounded-2xl border border-dashed border-red-300/70">All words on this pirate ship have been cleared!</div>`;
+        return;
+      }
+
+      const shipLabel = fleet.length > 1
+        ? `${islandName} Pirate Ship #${ship.shipNumber}`
+        : `${islandName} Pirate Ship`;
+      const battleBatchSize = Math.min(PIRATE_REVIEW_SESSION_WORDS, ship.remaining);
+      const battlesLeft = Math.ceil(ship.remaining / PIRATE_REVIEW_SESSION_WORDS);
+
+      if (titleEl) titleEl.textContent = shipLabel;
+      if (summaryEl) {
+        summaryEl.textContent = `${ship.remaining} ${ship.remaining === 1 ? "word" : "words"} assigned · ${PIRATE_REVIEW_SESSION_WORDS} words per battle`;
+      }
+      if (hpBadgeEl) hpBadgeEl.textContent = `${ship.remaining} / ${ship.capacity} HP`;
+      if (hpBarEl) hpBarEl.style.width = `${ship.hpPct}%`;
+      if (hpRemEl) {
+        hpRemEl.textContent = `${ship.remaining} ${ship.remaining === 1 ? "word" : "words"} left for review`;
+      }
+      if (battlesLeftEl) {
+        battlesLeftEl.textContent = `${battlesLeft} ${battlesLeft === 1 ? "battle" : "battles"} to sink`;
+      }
+      if (battleBtn) battleBtn.disabled = false;
+      if (battleCountEl) {
+        battleCountEl.textContent = `${battleBatchSize} ${battleBatchSize === 1 ? "word" : "words"}`;
+      }
+      if (wordCountEl) wordCountEl.textContent = `${ship.remaining} / ${ship.capacity}`;
+
+      listEl.innerHTML = ship.words.map((item, idx) => {
+        const parsed = parseWordEntry(item);
+        const gloss = (parsed.enClean || parsed.tlClean || "").split(" / ")[0] || "";
+        const notesHtml = parsed.notes && parsed.notes.length
+          ? `<div class="flex flex-wrap gap-1 mt-1">${renderDescriptiveNotePillsHtml(parsed.notes, { size: "xs", maxPills: 0 })}</div>`
+          : "";
+        return `
+          <div class="pirate-word-row" data-rank="${item[0]}">
+            <div class="min-w-0 flex-1">
+              <div class="word-headword text-sm sm:text-base font-extrabold truncate leading-tight">${escapeHtml(parsed.word)}</div>
+              ${gloss ? `<div class="word-sub text-xs font-medium truncate mt-0.5">${escapeHtml(gloss)}</div>` : ""}
+              ${notesHtml}
+            </div>
+            <span class="boat-timer-pill is-due font-mono-num">#${idx + 1}</span>
+          </div>
+        `;
+      }).join("");
+    }
+
+    function openPirateShipLobby(islandId = null, shipId = null, slotIdx = null, origin = null) {
+      const island = getIslandById(islandId);
+      const islandName = island ? island.name : "Island";
+      const resolvedIslandId = island ? island.id : null;
+      const ship = resolvedIslandId ? getPirateShipById(resolvedIslandId, shipId, Number.isFinite(slotIdx) ? slotIdx : 0) : null;
+      if (!ship) {
+        showToast(island ? `No pirate ships are threatening ${islandName}!` : "No pirate ships to battle!");
+        return;
+      }
+
+      pirateLobbyState = {
+        islandId: resolvedIslandId,
+        islandName,
+        shipId: ship.id,
+        slotIdx: ship.slotIdx,
+        origin: origin || null,
+      };
+      boatLobbyState = null;
+      stopBoatLobbyRefreshTimer();
+      session = null;
+      if (window.SugboGames) window.SugboGames.stopActiveGame();
+      delete document.body.dataset.checkpointGame;
+
+      const topBar = document.getElementById("sessionTopBar");
+      if (topBar) topBar.classList.add("hidden");
+      const grIntroEl = document.getElementById("lessonGrammarIntroCard");
+      if (grIntroEl) grIntroEl.classList.add("hidden");
+      const grTopBtn = document.getElementById("sessionGrammarBtn");
+      if (grTopBtn) grTopBtn.classList.add("hidden");
+      const boatLobbyEl = document.getElementById("boatReviewLobbyCard");
+      if (boatLobbyEl) boatLobbyEl.classList.add("hidden");
+      document.getElementById("sessionPromptCard").classList.add("hidden");
+      document.getElementById("revealPanel").classList.add("hidden");
+      document.getElementById("lessonCheckpointCard").classList.add("hidden");
+      document.getElementById("sessionCompleteCard").classList.add("hidden");
+      const cpStage = document.getElementById("lessonCheckpointStage");
+      if (cpStage) {
+        cpStage.classList.add("hidden");
+        cpStage.innerHTML = "";
+      }
+      const pirateLobbyEl = document.getElementById("pirateShipLobbyCard");
+      if (pirateLobbyEl) pirateLobbyEl.classList.remove("hidden");
+
+      switchTab("session");
+      deactivateBoatSeaBackdrop(true);
+      deactivatePirateVictoryBackdrop(true);
+      activatePirateRaidBackdrop(origin);
+      if (window.SugboFX) {
+        if (typeof window.SugboFX.pirateHorn === "function") window.SugboFX.pirateHorn();
+        if (typeof window.SugboFX.startMusic === "function") window.SugboFX.startMusic("pirate_raid");
+      }
+      renderPirateShipLobby();
+      refreshLucideIcons(document.getElementById("pirateShipLobbyCard"));
+    }
+
     function switchTab(tab) {
       const normalizedTab = tab === "stats" ? "account" : tab;
       const prevTab = state.activeTab;
@@ -5778,8 +6131,11 @@
           deactivatePirateVictoryBackdrop();
           deactivateBoatSeaBackdrop();
           boatLobbyState = null;
+          pirateLobbyState = null;
           const lobbyEl = document.getElementById("boatReviewLobbyCard");
           if (lobbyEl) lobbyEl.classList.add("hidden");
+          const pirateLobbyEl = document.getElementById("pirateShipLobbyCard");
+          if (pirateLobbyEl) pirateLobbyEl.classList.add("hidden");
           const topBar = document.getElementById("sessionTopBar");
           if (topBar) topBar.classList.remove("hidden");
         }
@@ -6459,18 +6815,32 @@
       openSessionView();
     }
 
-    function startSrsSession(includeAllLearned = false, islandId = null, isPirateShip = false, origin = null) {
-      const REVIEW_SESSION_WORDS = 5;
+    function startSrsSession(includeAllLearned = false, islandId = null, isPirateShip = false, origin = null, pirateShipId = null) {
       const island = getIslandById(islandId);
       const duePool = getDueWords(islandId);
-      let pool = duePool.slice();
-      if (includeAllLearned && pool.length < REVIEW_SESSION_WORDS) {
-        const seen = new Set(pool.map(w => w[0]));
-        const extra = getLearnedWordsForIsland(islandId)
-          .filter(w => !seen.has(w[0]))
-          .sort(() => Math.random() - 0.5);
-        pool = pool.concat(extra);
+      const isPirateBattle = Boolean(isPirateShip || (island && !includeAllLearned && duePool.length > 0));
+      const sessionWordLimit = isPirateBattle ? PIRATE_REVIEW_SESSION_WORDS : 5;
+
+      let targetPirateShip = null;
+      let initialFleetCount = 0;
+      let pool = [];
+
+      if (isPirateBattle && island) {
+        const fleet = syncPirateFleetForIsland(island.id);
+        initialFleetCount = fleet.length;
+        targetPirateShip = getPirateShipById(island.id, pirateShipId, 0);
+        pool = targetPirateShip ? targetPirateShip.words.slice() : duePool.slice();
+      } else {
+        pool = duePool.slice();
+        if (includeAllLearned && pool.length < sessionWordLimit) {
+          const seen = new Set(pool.map(w => w[0]));
+          const extra = getLearnedWordsForIsland(islandId)
+            .filter(w => !seen.has(w[0]))
+            .sort(() => Math.random() - 0.5);
+          pool = pool.concat(extra);
+        }
       }
+
       if (!pool.length) {
         if (island) {
           showToast(
@@ -6483,8 +6853,10 @@
         }
         return;
       }
-      const batch = pool.slice(0, REVIEW_SESSION_WORDS);
-      const stageTag = island ? `${island.name} Review` : "SRS Review";
+      const batch = pool.slice(0, sessionWordLimit);
+      const stageTag = isPirateBattle && island
+        ? `${island.name} Pirate Battle`
+        : (island ? `${island.name} Review` : "SRS Review");
       const steps = batch.map((w, i) => {
         const mode = pickExerciseMode(w);
         const defaultTyping = (mode === "en_to_ceb" || mode === "tl_to_ceb" || mode === "fill_blank") && (i % 2 === 1);
@@ -6505,10 +6877,14 @@
         islandId: island ? island.id : null,
         islandName: island ? island.name : null,
         isOnDemandPractice: Boolean(includeAllLearned && !isPirateShip),
-        isPirateRaid: Boolean(isPirateShip || (island && !includeAllLearned && duePool.length > 0)),
+        isPirateRaid: isPirateBattle,
+        pirateShipId: targetPirateShip ? targetPirateShip.id : null,
+        pirateShipNumber: targetPirateShip ? targetPirateShip.shipNumber : null,
+        initialShipWords: targetPirateShip ? targetPirateShip.remaining : duePool.length,
+        shipCapacity: PIRATE_WORDS_PER_SHIP,
         raidOrigin: origin || null,
         initialDueCount: duePool.length,
-        initialPirateCount: island ? getPirateShipCountForDue(duePool.length) : 0,
+        initialPirateCount: island ? (initialFleetCount || getPirateShipCountForDue(duePool.length)) : 0,
         lessonWords: batch,
         queue: steps,
         retryQueue: [],
@@ -6550,6 +6926,8 @@
       delete document.body.dataset.checkpointGame;
       const lobbyEl = document.getElementById("boatReviewLobbyCard");
       if (lobbyEl) lobbyEl.classList.add("hidden");
+      const pirateLobbyEl = document.getElementById("pirateShipLobbyCard");
+      if (pirateLobbyEl) pirateLobbyEl.classList.add("hidden");
       const topBar = document.getElementById("sessionTopBar");
       if (topBar) topBar.classList.remove("hidden");
       document.getElementById("sessionCompleteCard").classList.add("hidden");
@@ -7844,13 +8222,25 @@
 
       const comp = document.getElementById("sessionCompleteCard");
       comp.classList.remove("hidden");
+      const pirateLobbyFin = document.getElementById("pirateShipLobbyCard");
+      if (pirateLobbyFin) pirateLobbyFin.classList.add("hidden");
+
       const islandDueAfter = session.type === "srs" && session.islandId ? getDueWords(session.islandId).length : 0;
-      const newPirateCount = session.type === "srs" && session.islandId ? getPirateShipCountForDue(islandDueAfter) : 0;
+      const fleetAfter = session.type === "srs" && session.islandId ? syncPirateFleetForIsland(session.islandId) : [];
+      const newPirateCount = fleetAfter.length;
+      const battledShipAfter = session.pirateShipId
+        ? fleetAfter.find((s) => s.id === session.pirateShipId) || null
+        : null;
+      const shipRemainingAfter = session.pirateShipId
+        ? (battledShipAfter ? battledShipAfter.remaining : 0)
+        : islandDueAfter;
       const piratesDefeated = session.type === "srs" && session.islandId
         ? Math.max(0, (session.initialPirateCount || 0) - newPirateCount)
         : 0;
       const wordsCleared = session.type === "srs"
-        ? Math.max(0, (session.initialDueCount || 0) - islandDueAfter)
+        ? (session.pirateShipId
+            ? Math.max(0, (session.initialShipWords || 0) - shipRemainingAfter)
+            : Math.max(0, (session.initialDueCount || 0) - islandDueAfter))
         : 0;
 
       const iconBox = document.getElementById("completeIconBox");
@@ -7872,13 +8262,17 @@
       }
       if (nextBtn) {
         delete nextBtn.dataset.pirateIsland;
+        delete nextBtn.dataset.pirateShipId;
+        delete nextBtn.dataset.pirateAction;
         delete nextBtn.dataset.boatIsland;
         delete nextBtn.dataset.nextLesson;
         nextBtn.className = "hidden btn-3d px-6 py-3 rounded-2xl bg-[#58cc02] hover:bg-[#4db802] text-white font-extrabold text-sm";
       }
 
       if (session.isPirateRaid) {
-        const isPirateBeaten = piratesDefeated > 0 || islandDueAfter === 0;
+        const isPirateBeaten = session.pirateShipId
+          ? shipRemainingAfter === 0
+          : (piratesDefeated > 0 || islandDueAfter === 0);
         const islandLabel = session.islandName || "this island";
 
         if (isPirateBeaten) {
@@ -7892,11 +8286,9 @@
             iconBox.className = "w-16 h-16 mx-auto rounded-3xl bg-gradient-to-br from-pink-500 to-rose-500 text-white shadow-lg shadow-pink-500/35 flex items-center justify-center";
           }
           if (iconEl) iconEl.setAttribute("data-lucide", "trophy");
-          document.getElementById("completeTitle").textContent = piratesDefeated > 1
-            ? `${piratesDefeated} Pirate Ships Beaten!`
-            : "Pirate Ship Beaten!";
+          document.getElementById("completeTitle").textContent = "Pirate Ship Beaten!";
           if (subEl) {
-            const subMsg = islandDueAfter > 0
+            const subMsg = newPirateCount > 0
               ? `You sank a pirate ship off ${islandLabel}! ${newPirateCount} ${newPirateCount === 1 ? "ship" : "ships"} left.`
               : `The waters of ${islandLabel} are safe and clear!`;
             subEl.textContent = subMsg;
@@ -7910,22 +8302,24 @@
                   <i data-lucide="party-popper" class="w-4 h-4"></i>
                   Pirate Ship Beaten!
                 </span>
-                <span class="font-mono-num px-2 py-0.5 rounded-full bg-pink-500 text-white text-[11px]">100%</span>
+                <span class="font-mono-num px-2 py-0.5 rounded-full bg-pink-500 text-white text-[11px]">0 / ${PIRATE_WORDS_PER_SHIP} HP</span>
               </div>
               <div class="w-full h-3.5 rounded-full bg-pink-200/80 dark:bg-pink-900/60 overflow-hidden shadow-inner">
                 <div class="h-full rounded-full bg-gradient-to-r from-pink-500 via-rose-400 to-amber-400 transition-all duration-700" style="width: 100%"></div>
               </div>
               <div class="flex items-center justify-between gap-2 text-xs font-bold text-pink-800/90 dark:text-pink-100/90">
-                <span>${islandDueAfter > 0 ? `${islandDueAfter} due ${islandDueAfter === 1 ? "word" : "words"} left on ${escapeHtml(islandLabel)}` : `All pirate ships cleared off ${escapeHtml(islandLabel)}!`}</span>
-                ${wordsCleared > 0 ? `<span class="font-mono-num text-emerald-700 dark:text-emerald-300">-${wordsCleared} cleared</span>` : ""}
+                <span>${newPirateCount > 0 ? `${islandDueAfter} due ${islandDueAfter === 1 ? "word" : "words"} left on ${escapeHtml(islandLabel)}` : `All pirate ships cleared off ${escapeHtml(islandLabel)}!`}</span>
+                ${wordsCleared > 0 ? `<span class="font-mono-num text-emerald-700 dark:text-emerald-300">-${wordsCleared} HP</span>` : ""}
               </div>
             `;
             progressBox.classList.remove("hidden");
           }
-          if (nextBtn && islandDueAfter > 0 && session.islandId) {
+          if (nextBtn && newPirateCount > 0 && session.islandId) {
             nextBtn.dataset.pirateIsland = session.islandId;
+            nextBtn.dataset.pirateShipId = fleetAfter[0].id;
+            nextBtn.dataset.pirateAction = "lobby";
             nextBtn.className = "btn-3d px-6 py-3 rounded-2xl bg-gradient-to-r from-pink-500 to-rose-500 hover:from-pink-600 hover:to-rose-600 text-white font-extrabold text-sm";
-            nextBtn.textContent = "Battle Next Pirate →";
+            nextBtn.textContent = "Next Pirate Ship →";
           }
           if (window.SugboFX) {
             if (typeof window.SugboFX.pirateSink === "function") window.SugboFX.pirateSink();
@@ -7945,10 +8339,8 @@
           if (window.SugboFX && typeof window.SugboFX.startMusic === "function") {
             window.SugboFX.startMusic("pirate_raid");
           }
-          const tierFloor = Math.max(0, (Math.max(1, newPirateCount) - 1) * PIRATE_WORDS_PER_SHIP);
-          const wordsLeftOnShip = Math.max(1, islandDueAfter - tierFloor);
-          const shipCleared = Math.max(0, PIRATE_WORDS_PER_SHIP - wordsLeftOnShip);
-          const shipPct = Math.min(99, Math.max(5, Math.round((shipCleared / PIRATE_WORDS_PER_SHIP) * 100)));
+          const wordsLeftOnShip = Math.max(1, shipRemainingAfter);
+          const shipHpPct = Math.min(100, Math.max(4, Math.round((wordsLeftOnShip / PIRATE_WORDS_PER_SHIP) * 100)));
 
           if (iconBox) {
             iconBox.className = "w-16 h-16 mx-auto rounded-3xl bg-gradient-to-br from-red-700 to-rose-950 text-red-100 border border-red-400/40 shadow-lg shadow-red-900/50 flex items-center justify-center";
@@ -7965,24 +8357,26 @@
               <div class="flex items-center justify-between gap-2 text-xs font-extrabold">
                 <span class="inline-flex items-center gap-1.5 text-red-200 uppercase tracking-wider">
                   <i data-lucide="flame" class="w-4 h-4 text-amber-400"></i>
-                  Pirate Ship Damage
+                  Pirate Ship HP
                 </span>
-                <span class="font-mono-num px-2 py-0.5 rounded-full bg-red-600/90 text-white text-[11px]">${shipPct}%</span>
+                <span class="font-mono-num px-2 py-0.5 rounded-full bg-red-600/90 text-white text-[11px]">${wordsLeftOnShip} / ${PIRATE_WORDS_PER_SHIP} HP</span>
               </div>
               <div class="w-full h-3.5 rounded-full bg-black/55 border border-red-500/35 overflow-hidden">
-                <div class="h-full rounded-full bg-gradient-to-r from-red-600 via-orange-500 to-amber-400 transition-all duration-700" style="width: ${shipPct}%"></div>
+                <div class="h-full rounded-full bg-gradient-to-r from-red-600 via-orange-500 to-amber-400 transition-all duration-700" style="width: ${shipHpPct}%"></div>
               </div>
               <div class="flex items-center justify-between gap-2 text-xs font-bold text-red-100/90">
-                <span>${wordsLeftOnShip} more ${wordsLeftOnShip === 1 ? "word" : "words"} to beat this ship${newPirateCount > 1 ? ` · ${newPirateCount} ships total` : ""}</span>
-                ${wordsCleared > 0 ? `<span class="font-mono-num text-amber-300 shrink-0">-${wordsCleared} hit</span>` : ""}
+                <span>${wordsLeftOnShip} ${wordsLeftOnShip === 1 ? "word" : "words"} left on this ship${newPirateCount > 1 ? ` · ${newPirateCount} ships total` : ""}</span>
+                ${wordsCleared > 0 ? `<span class="font-mono-num text-amber-300 shrink-0">-${wordsCleared} HP</span>` : ""}
               </div>
             `;
             progressBox.classList.remove("hidden");
           }
           if (nextBtn && session.islandId) {
             nextBtn.dataset.pirateIsland = session.islandId;
+            if (battledShipAfter) nextBtn.dataset.pirateShipId = battledShipAfter.id;
+            nextBtn.dataset.pirateAction = "battle";
             nextBtn.className = "btn-3d px-6 py-3 rounded-2xl bg-gradient-to-r from-red-600 to-rose-700 hover:from-red-500 hover:to-rose-600 text-white font-extrabold text-sm";
-            nextBtn.textContent = "Attack Again →";
+            nextBtn.textContent = "Battle Pirate Again →";
           }
           if (window.SugboFX && typeof window.SugboFX.pirateHorn === "function") {
             window.SugboFX.pirateHorn();
@@ -8374,8 +8768,7 @@
           const cloudFp = buildSyncFingerprint(Object.assign({}, state, cloudData));
           const merged = mergeUserProgress(state, cloudData);
           state = Object.assign(state, merged, { signedInEmail: userEmail });
-          document.body.classList.toggle("dark-mode", Boolean(state.darkMode));
-          updateThemeColorMeta(Boolean(state.darkMode));
+          syncEffectiveDarkMode();
           updateAccountUi();
           saveState(false);
           rerenderActiveView();
@@ -8398,8 +8791,7 @@
               if (legacySnap && legacySnap.exists()) {
                 const legacyMerged = mergeUserProgress(state, legacySnap.data());
                 state = Object.assign(state, legacyMerged, { signedInEmail: userEmail });
-                document.body.classList.toggle("dark-mode", Boolean(state.darkMode));
-                updateThemeColorMeta(Boolean(state.darkMode));
+                syncEffectiveDarkMode();
                 updateAccountUi();
                 saveState(false);
                 rerenderActiveView();
@@ -8769,14 +9161,39 @@
           startSrsSession(true, boatLobbyState.islandId, false, origin);
         });
       }
-      document.getElementById("nextLessonAfterBtn").addEventListener("click", (e) => {
-        const pirateIsland = e.currentTarget.dataset.pirateIsland;
-        if (pirateIsland) {
+      const pirateLobbyBackBtn = document.getElementById("pirateLobbyBackBtn");
+      if (pirateLobbyBackBtn) {
+        pirateLobbyBackBtn.addEventListener("click", () => {
+          if (window.SugboFX) window.SugboFX.click();
+          switchTab("learn");
+        });
+      }
+      const pirateLobbyBattleBtn = document.getElementById("pirateLobbyBattleBtn");
+      if (pirateLobbyBattleBtn) {
+        pirateLobbyBattleBtn.addEventListener("click", (e) => {
+          if (!pirateLobbyState) return;
           if (window.SugboFX && typeof window.SugboFX.pirateHorn === "function") window.SugboFX.pirateHorn();
           const origin = (typeof e.clientX === "number" && typeof e.clientY === "number" && (e.clientX !== 0 || e.clientY !== 0))
             ? { x: e.clientX, y: e.clientY }
+            : pirateLobbyState.origin;
+          startSrsSession(false, pirateLobbyState.islandId, true, origin, pirateLobbyState.shipId);
+        });
+      }
+      document.getElementById("nextLessonAfterBtn").addEventListener("click", (e) => {
+        const pirateIsland = e.currentTarget.dataset.pirateIsland;
+        if (pirateIsland) {
+          const pirateShipId = e.currentTarget.dataset.pirateShipId || null;
+          const pirateAction = e.currentTarget.dataset.pirateAction || "battle";
+          const origin = (typeof e.clientX === "number" && typeof e.clientY === "number" && (e.clientX !== 0 || e.clientY !== 0))
+            ? { x: e.clientX, y: e.clientY }
             : null;
-          startSrsSession(false, pirateIsland, true, origin);
+          if (pirateAction === "lobby") {
+            if (window.SugboFX) window.SugboFX.click();
+            openPirateShipLobby(pirateIsland, pirateShipId, 0, origin);
+            return;
+          }
+          if (window.SugboFX && typeof window.SugboFX.pirateHorn === "function") window.SugboFX.pirateHorn();
+          startSrsSession(false, pirateIsland, true, origin, pirateShipId);
           return;
         }
         const boatIsland = e.currentTarget.dataset.boatIsland;
@@ -8922,9 +9339,9 @@
         saveState(true, false);
       });
       document.getElementById("themeToggleBtn").addEventListener("click", () => {
+        if (document.body.classList.contains("pirate-raid-active")) return;
         state.darkMode = !state.darkMode;
-        document.body.classList.toggle("dark-mode", state.darkMode);
-        updateThemeColorMeta(Boolean(state.darkMode));
+        syncEffectiveDarkMode();
         document.getElementById("themeIcon").setAttribute("data-lucide", state.darkMode ? "sun" : "moon");
         if (window.SugboFX) window.SugboFX.click();
         refreshLucideIcons(document.getElementById("themeToggleBtn"));
@@ -9007,8 +9424,8 @@
         cloudDocExists = false;
         lastSyncedFingerprint = null;
         state = createDefaultState();
-        document.body.classList.remove("dark-mode");
-        updateThemeColorMeta(false);
+        deactivatePirateRaidBackdrop(true);
+        syncEffectiveDarkMode();
         updateAccountUi();
         setSyncStatus("local", "Signed out. Sign in with Firebase Google to resume cloud sync.");
         showLockedGate();
@@ -9231,11 +9648,14 @@
             getLessonWords,
             getNextLessonNumber,
             getDueCount: (islandId) => getDueWords(islandId || null).length,
-            startIslandReview: (islandId, kind, origin) => {
+            getPirateShips: (islandId) => getPirateFleetForIsland(islandId || null),
+            startIslandReview: (islandId, kind, origin, shipMeta) => {
               if (kind === "ondemand") {
                 openBoatReviewLobby(islandId || null, origin || null);
               } else {
-                startSrsSession(false, islandId || null, kind === "pirate" || kind === "due", origin || null);
+                const shipId = shipMeta && shipMeta.shipId ? shipMeta.shipId : null;
+                const slotIdx = shipMeta && Number.isFinite(shipMeta.slotIdx) ? shipMeta.slotIdx : 0;
+                openPirateShipLobby(islandId || null, shipId, slotIdx, origin || null);
               }
             },
             isLessonUnlocked,

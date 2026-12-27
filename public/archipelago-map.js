@@ -95,7 +95,7 @@
     } catch (e) {}
   }
 
-  const PIRATE_WORDS_PER_SHIP = 15;
+  const PIRATE_WORDS_PER_SHIP = 50;
 
   function getPirateCountForDue(dueCount) {
     return dueCount > 0 ? Math.ceil(dueCount / PIRATE_WORDS_PER_SHIP) : 0;
@@ -715,6 +715,7 @@
       const shipDue = Number.isFinite(ship.shipDueCount) ? ship.shipDueCount : totalIslandDueCount;
       const shipDueLabel = shipDue > 99 ? "99+" : String(shipDue);
       const slotIdx = Number.isFinite(ship.slotIdx) ? ship.slotIdx : 0;
+      const shipIdAttr = ship.shipId ? ` data-pirate-ship-id="${escapeHtml(ship.shipId)}"` : "";
 
       // Crimson siege trajectory arc from pirate bow to nearest island shoreline
       let siegeArcHtml = "";
@@ -740,7 +741,7 @@
 
       return `
         ${siegeArcHtml}
-        <g class="arch-ship-btn cursor-pointer" data-ship-tab="review" data-ship-kind="due" data-ship-island="${island.id}" data-pirate-slot="${slotIdx}" role="button" tabindex="0" aria-label="Defeat pirate ship threatening ${escapeHtml(island.name)}: Review ${totalIslandDueCount} due words" transform="translate(${x}, ${y}) scale(${shipScale})">
+        <g class="arch-ship-btn cursor-pointer" data-ship-tab="review" data-ship-kind="due" data-ship-island="${island.id}" data-pirate-slot="${slotIdx}"${shipIdAttr} role="button" tabindex="0" aria-label="Inspect pirate ship threatening ${escapeHtml(island.name)}: ${shipDue} assigned words for review" transform="translate(${x}, ${y}) scale(${shipScale})">
           <g class="arch-pirate-prowl" style="animation-delay: ${delay}">
             <!-- Pulsing crimson threat aura & target reticle -->
             <circle cx="0" cy="-6" r="46" fill="rgba(220, 38, 38, 0.20)" stroke="rgba(248, 113, 113, 0.88)" stroke-width="1.9" stroke-dasharray="7 5" class="arch-pirate-aura" pointer-events="none"/>
@@ -863,7 +864,8 @@
     const docks = REVIEW_SHIPS_BY_ISLAND[island.id] || { pirates: [] };
     const pirateSlots = docks.pirates || [];
     const islandDueCount = cb && cb.getDueCount ? cb.getDueCount(island.id) : 0;
-    const currentLogical = getPirateCountForDue(islandDueCount);
+    const pirateFleet = cb && typeof cb.getPirateShips === "function" ? cb.getPirateShips(island.id) : null;
+    const currentLogical = Array.isArray(pirateFleet) ? pirateFleet.length : getPirateCountForDue(islandDueCount);
     const currentVisual = Math.min(pirateSlots.length, currentLogical);
 
     const prev = lastSeenPirateFleet[island.id];
@@ -1290,7 +1292,7 @@
 
     // 5. Floating Review Ships around the island:
     //    - Ship 1 ALWAYS floats around the island for on-demand word review of that island's words
-    //    - Threatening Pirate Ships: 1 pirate ship for every 15 words due on THIS island (ceil(due / 15))
+    //    - Threatening Pirate Ships: up to 50 uniquely assigned due words per ship
     const reviewShipsList = [
       {
         tab: "review",
@@ -1302,23 +1304,43 @@
       },
     ];
     const pirateSlots = reviewDocks.pirates || [];
-    const logicalPirateCount = getPirateCountForDue(dueCount);
-    const visualPirateCount = Math.min(pirateSlots.length, logicalPirateCount);
-    for (let pIdx = 0; pIdx < visualPirateCount; pIdx++) {
-      const shipDueCount =
-        pIdx < visualPirateCount - 1
-          ? PIRATE_WORDS_PER_SHIP
-          : Math.max(1, dueCount - PIRATE_WORDS_PER_SHIP * (visualPirateCount - 1));
-      reviewShipsList.push({
-        tab: "review",
-        label: "Defend!",
-        icon: "repeat",
-        delay: `${(0.7 * (pIdx + 1)).toFixed(1)}s`,
-        isDueShip: true,
-        slotIdx: pIdx,
-        shipDueCount,
-        dockPos: pirateSlots[pIdx],
-      });
+    const pirateFleet = cb && typeof cb.getPirateShips === "function" ? cb.getPirateShips(island.id) : null;
+    if (Array.isArray(pirateFleet)) {
+      const visualPirateCount = Math.min(pirateSlots.length, pirateFleet.length);
+      for (let pIdx = 0; pIdx < visualPirateCount; pIdx++) {
+        const shipData = pirateFleet[pIdx];
+        reviewShipsList.push({
+          tab: "review",
+          label: "Defend!",
+          icon: "repeat",
+          delay: `${(0.7 * (pIdx + 1)).toFixed(1)}s`,
+          isDueShip: true,
+          slotIdx: pIdx,
+          shipId: shipData.id,
+          shipDueCount: shipData.remaining,
+          dockPos: pirateSlots[pIdx],
+        });
+      }
+    } else {
+      const logicalPirateCount = getPirateCountForDue(dueCount);
+      const visualPirateCount = Math.min(pirateSlots.length, logicalPirateCount);
+      for (let pIdx = 0; pIdx < visualPirateCount; pIdx++) {
+        const shipDueCount =
+          pIdx < visualPirateCount - 1
+            ? PIRATE_WORDS_PER_SHIP
+            : Math.max(1, dueCount - PIRATE_WORDS_PER_SHIP * (visualPirateCount - 1));
+        reviewShipsList.push({
+          tab: "review",
+          label: "Defend!",
+          icon: "repeat",
+          delay: `${(0.7 * (pIdx + 1)).toFixed(1)}s`,
+          isDueShip: true,
+          slotIdx: pIdx,
+          shipId: null,
+          shipDueCount,
+          dockPos: pirateSlots[pIdx],
+        });
+      }
     }
     const shipsHtml = reviewShipsList
       .map((ship) => renderCulturalShipSvg(island, ship, ship.dockPos, dueCount))
@@ -2251,6 +2273,8 @@
         const kind = el.dataset.shipKind || "ondemand";
         const isPirateShip = kind === "due" || kind === "pirate" || el.dataset.pirateSlot !== undefined;
         const shipIslandId = el.dataset.shipIsland || island.id;
+        const shipId = el.dataset.pirateShipId || null;
+        const slotIdx = el.dataset.pirateSlot !== undefined ? Number(el.dataset.pirateSlot) : null;
         let origin = null;
         if (e && Number.isFinite(e.clientX) && Number.isFinite(e.clientY) && (e.clientX !== 0 || e.clientY !== 0)) {
           origin = { x: e.clientX, y: e.clientY };
@@ -2258,17 +2282,24 @@
           const r = el.getBoundingClientRect();
           origin = { x: r.left + r.width / 2, y: r.top + r.height / 2 };
         }
-        if (window.SugboFX) {
-          if (isPirateShip && typeof window.SugboFX.pirateHorn === "function") {
-            window.SugboFX.pirateHorn();
-          } else {
-            window.SugboFX.boatBell();
-          }
-        }
         if (cb && typeof cb.startIslandReview === "function") {
-          cb.startIslandReview(shipIslandId, isPirateShip ? "pirate" : kind, origin);
-        } else if (tab && cb && cb.openTab) {
-          cb.openTab(tab);
+          cb.startIslandReview(
+            shipIslandId,
+            isPirateShip ? "pirate" : kind,
+            origin,
+            isPirateShip ? { shipId, slotIdx } : null
+          );
+        } else {
+          if (window.SugboFX) {
+            if (isPirateShip && typeof window.SugboFX.pirateHorn === "function") {
+              window.SugboFX.pirateHorn();
+            } else {
+              window.SugboFX.boatBell();
+            }
+          }
+          if (tab && cb && cb.openTab) {
+            cb.openTab(tab);
+          }
         }
       };
       el.addEventListener("click", handler);
