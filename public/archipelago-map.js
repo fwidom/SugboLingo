@@ -136,17 +136,38 @@
     return ISLANDS[activeIslandIndex] || ISLANDS[0] || null;
   }
 
-  const SHIP_SCALE_BY_ISLAND = {
+  const SHIP_PAD_SCALE_BY_ISLAND = {
     bohol: 0.92,
-    leyte: 0.49,
-    negros: 0.51,
-    cebu: 0.52,
-    mindanao: 0.62,
+    leyte: 0.72,
+    negros: 0.72,
+    cebu: 0.72,
+    mindanao: 0.56,
+  };
+
+  // Target on-screen visual size relative to Bohol (1.00) across any viewport aspect ratio:
+  // Bohol (1.00) > Leyte / Negros / Cebu (0.84) > Mindanao (0.68)
+  const SHIP_VISUAL_RATIO_BY_ISLAND = {
+    bohol: 1.0,
+    leyte: 0.84,
+    negros: 0.84,
+    cebu: 0.84,
+    mindanao: 0.68,
   };
 
   function getShipScaleForIsland(island) {
     if (!island) return 0.72;
-    return SHIP_SCALE_BY_ISLAND[island.id] || 0.62;
+    const ratio = SHIP_VISUAL_RATIO_BY_ISLAND[island.id] || 0.84;
+    const { ISLANDS } = getData();
+    const bohol = (ISLANDS && ISLANDS.find((isl) => isl.id === "bohol")) || island;
+    const boholOv = getOverviewViewBox(bohol);
+    const islOv = getOverviewViewBox(island);
+    const boholScale = boholOv && Number.isFinite(boholOv.scale) ? boholOv.scale : 0.8;
+    const islScale = islOv && Number.isFinite(islOv.scale) ? islOv.scale : boholScale;
+    // Normalize rendered screen pixel size against Bohol's overview framing so
+    // Bohol > Leyte/Negros/Cebu > Mindanao holds identically on mobile, tablet, and desktop.
+    const baseRendered = Math.max(0.54, Math.min(1.06, 0.92 * boholScale));
+    const computed = (baseRendered * ratio) / Math.max(0.25, islScale);
+    return Number(Math.max(0.32, Math.min(1.15, computed)).toFixed(3));
   }
 
   function getIslandContentBounds(island) {
@@ -189,7 +210,7 @@
 
     // Ensure strategic review ships also stay inside the framed bounds
     const docks = REVIEW_SHIPS_BY_ISLAND[island.id];
-    const s = getShipScaleForIsland(island);
+    const s = SHIP_PAD_SCALE_BY_ISLAND[island.id] || 0.72;
     if (docks) {
       const pts = [docks.onDemand].concat((docks.pirates || []).slice(0, 2));
       pts.forEach((pt) => {
@@ -2474,10 +2495,7 @@
       clearTimeout(resizeTimer);
       resizeTimer = setTimeout(() => {
         if (zoomedUnitId === null) {
-          const ov = getOverviewViewBox();
-          currentViewBox = { x: ov.x, y: ov.y, w: ov.w, h: ov.h };
-          targetViewBox = { x: ov.x, y: ov.y, w: ov.w, h: ov.h };
-          applyViewBoxImmediate(currentViewBox);
+          render();
         }
       }, 120);
     });
