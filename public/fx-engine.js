@@ -749,6 +749,32 @@
       ],
       perc: ["K", "H", "R", "H", "K", "H", "S", "R", "K", "H", "R", "H", "K", "R", "S", "H"],
     },
+    tropical_voyage: {
+      id: "tropical_voyage",
+      title: "Visayan Lagoon Breeze",
+      mood: "Sunny Tropical Steel-Pan & Marimba",
+      bpm: 108,
+      stepsPerBeat: 2,
+      filterHz: 2350,
+      tropicalShimmer: true,
+      leadWave: "triangle",
+      bassWave: "sine",
+      chordWave: "triangle",
+      leadGain: 0.064,
+      bassGain: 0.082,
+      chordGain: 0.036,
+      // Sunny G major syncopated calypso / island steel-pan melody
+      lead:    [79, null, 83, 86, null, 83, 81, 79, 76, null, 79, 84, null, 83, 81, null],
+      altLead: [86, null, 83, 81, 79, null, 83, 86, 88, null, 84, 83, 81, 79, 78, null],
+      bass:    [43, null, null, 50, null, 47, 50, null, 48, null, null, 55, 50, null, 45, 50],
+      chords: [
+        [67, 71, 74], null, null, [67, 71, 74],
+        null, null, [64, 67, 71], null,
+        [60, 64, 67, 71], null, null, [60, 64, 67],
+        [62, 66, 69, 72], null, [62, 66, 69], null,
+      ],
+      perc: ["K", "H", "R", "H", "", "R", "K", "H", "K", "H", "R", "H", "K", "R", "H", "R"],
+    },
   };
 
   let desiredMusicId = null;
@@ -1227,6 +1253,11 @@
         scheduleVoice(ac, musicFilter, track.leadWave, baseFreq * 0.995, when, stepDur * 0.96, track.leadGain * 0.65);
         scheduleVoice(ac, musicFilter, "triangle", baseFreq * 0.5, when, stepDur * 1.05, track.leadGain * 0.55);
       }
+      if (track.tropicalShimmer) {
+        // Steel-pan bright octave ring + woody marimba fifth overtone pluck
+        scheduleVoice(ac, musicFilter, "sine", baseFreq * 2, when, stepDur * 0.48, track.leadGain * 0.34);
+        scheduleVoice(ac, musicFilter, "triangle", baseFreq * 1.498, when, stepDur * 0.22, track.leadGain * 0.18);
+      }
     }
     if (typeof bassMidi === "number") {
       scheduleVoice(ac, musicFilter, track.bassWave, midiFreq(bassMidi), when, stepDur * 1.15, track.bassGain);
@@ -1236,7 +1267,7 @@
     }
     if (Array.isArray(chordMidis) && chordMidis.length) {
       const perVoice = track.chordGain / Math.max(1, chordMidis.length * 0.72);
-      const chordDur = stepDur * (track.bpm > 125 ? 2.4 : 3.2);
+      const chordDur = stepDur * (track.tropicalShimmer ? 1.75 : (track.bpm > 125 ? 2.4 : 3.2));
       for (let i = 0; i < chordMidis.length; i++) {
         scheduleVoice(ac, musicFilter, track.chordWave, midiFreq(chordMidis[i]), when, chordDur, perVoice);
       }
@@ -1290,7 +1321,9 @@
           ? 1.65
           : gameId === "archipelago_voyage"
             ? 1.85
-            : 3.6;
+            : gameId === "tropical_voyage"
+              ? 2.4
+              : 3.6;
       musicBus.gain.setValueAtTime(0.0001, ac.currentTime);
       musicBus.gain.linearRampToValueAtTime(targetVol, ac.currentTime + 0.25);
 

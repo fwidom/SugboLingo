@@ -1628,6 +1628,219 @@
       border-color: rgba(248, 113, 113, 0.35) !important;
     }
 
+    /* On-demand Review Boat tropical blue sea backdrop (GPU-composited) */
+    #boatSeaBackdrop {
+      position: fixed;
+      inset: 0;
+      z-index: 0;
+      pointer-events: none;
+      overflow: hidden;
+      display: none;
+      opacity: 0;
+      contain: strict;
+    }
+    #boatSeaBackdrop.is-visible {
+      display: block;
+    }
+    #boatSeaBackdrop .sea-bg-base {
+      position: absolute;
+      inset: 0;
+      background:
+        radial-gradient(ellipse 95% 58% at 50% -6%, rgba(56, 189, 248, 0.72) 0%, rgba(14, 165, 233, 0.25) 45%, rgba(2, 132, 199, 0) 76%),
+        radial-gradient(ellipse 80% 55% at 88% 92%, rgba(6, 182, 212, 0.38) 0%, rgba(12, 74, 110, 0) 68%),
+        linear-gradient(180deg, #0284c7 0%, #0369a1 48%, #075985 80%, #0c4a6e 100%);
+    }
+    body.dark-mode #boatSeaBackdrop .sea-bg-base {
+      background:
+        radial-gradient(ellipse 90% 56% at 50% -4%, rgba(14, 165, 233, 0.36) 0%, rgba(2, 132, 199, 0.12) 48%, rgba(7, 26, 46, 0) 75%),
+        radial-gradient(ellipse 75% 52% at 85% 92%, rgba(20, 184, 166, 0.22) 0%, rgba(7, 26, 46, 0) 68%),
+        linear-gradient(180deg, #072038 0%, #082f49 52%, #062138 100%);
+    }
+    #boatSeaBackdrop .sea-sun-glow {
+      position: absolute;
+      top: -12%;
+      left: 50%;
+      width: 110vmax;
+      height: 55vmax;
+      margin-left: -55vmax;
+      border-radius: 50%;
+      background: radial-gradient(circle, rgba(186, 230, 253, 0.36) 0%, rgba(56, 189, 248, 0.16) 44%, rgba(56, 189, 248, 0) 72%);
+      will-change: transform, opacity;
+      transform: translate3d(0, 0, 0);
+    }
+    #boatSeaBackdrop.is-visible .sea-sun-glow {
+      animation: seaSunBreathe 9s ease-in-out infinite alternate;
+    }
+    @keyframes seaSunBreathe {
+      0%   { transform: translate3d(-2%, 0, 0) scale(0.97); opacity: 0.78; }
+      100% { transform: translate3d(2%, 2%, 0) scale(1.06); opacity: 1; }
+    }
+    #boatSeaBackdrop .sea-wave {
+      position: absolute;
+      left: -25%;
+      width: 150%;
+      border-radius: 44% 48% 42% 46%;
+      will-change: transform;
+      transform: translate3d(0, 0, 0);
+    }
+    #boatSeaBackdrop .sea-wave-1 {
+      bottom: -24vmax;
+      height: 46vmax;
+      background: linear-gradient(180deg, rgba(125, 211, 252, 0.22) 0%, rgba(14, 165, 233, 0.08) 65%, rgba(2, 132, 199, 0) 100%);
+    }
+    #boatSeaBackdrop .sea-wave-2 {
+      bottom: -29vmax;
+      height: 48vmax;
+      background: linear-gradient(180deg, rgba(56, 189, 248, 0.20) 0%, rgba(6, 182, 212, 0.07) 65%, rgba(3, 105, 161, 0) 100%);
+    }
+    #boatSeaBackdrop .sea-wave-3 {
+      top: 16%;
+      height: 30vmax;
+      background: radial-gradient(ellipse 65% 45% at 50% 50%, rgba(186, 230, 253, 0.14) 0%, rgba(125, 211, 252, 0) 70%);
+    }
+    #boatSeaBackdrop.is-visible .sea-wave-1 {
+      animation: seaWaveDriftA 13s ease-in-out infinite alternate;
+    }
+    #boatSeaBackdrop.is-visible .sea-wave-2 {
+      animation: seaWaveDriftB 17s ease-in-out infinite alternate;
+    }
+    #boatSeaBackdrop.is-visible .sea-wave-3 {
+      animation: seaWaveDriftA 15s ease-in-out -4s infinite alternate;
+    }
+    @keyframes seaWaveDriftA {
+      0%   { transform: translate3d(-4%, 0, 0) rotate(-1.2deg); }
+      100% { transform: translate3d(4%, -2.5%, 0) rotate(1.2deg); }
+    }
+    @keyframes seaWaveDriftB {
+      0%   { transform: translate3d(4%, -1%, 0) rotate(1.4deg); }
+      100% { transform: translate3d(-4%, 2%, 0) rotate(-1.4deg); }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      #boatSeaBackdrop.is-visible .sea-sun-glow,
+      #boatSeaBackdrop.is-visible .sea-wave-1,
+      #boatSeaBackdrop.is-visible .sea-wave-2,
+      #boatSeaBackdrop.is-visible .sea-wave-3 {
+        animation: none !important;
+      }
+    }
+    body.boat-sea-active:not(.dark-mode):not(.game-theme-active) .header-pill {
+      background-color: rgba(255, 255, 255, 0.94);
+      border-color: rgba(186, 230, 253, 0.92);
+    }
+    body.boat-sea-active:not(.game-theme-active) #sessionTopBar {
+      background: rgba(7, 57, 94, 0.56);
+      backdrop-filter: blur(10px);
+      -webkit-backdrop-filter: blur(10px);
+      border: 1px solid rgba(186, 230, 253, 0.34);
+      border-radius: 1rem;
+      padding: 0.45rem 0.65rem;
+    }
+    body.boat-sea-active:not(.game-theme-active) #sessionTopBar #exitSessionBtn,
+    body.boat-sea-active:not(.game-theme-active) #sessionTopBar #sessionCounter {
+      color: #f0f9ff;
+    }
+    body.boat-sea-active:not(.game-theme-active) #sessionTopBar #typingToggleBtn {
+      background-color: rgba(255, 255, 255, 0.94);
+      color: #0c4a6e;
+      border-color: rgba(186, 230, 253, 0.95);
+    }
+    body.dark-mode.boat-sea-active:not(.game-theme-active) #sessionTopBar #typingToggleBtn {
+      background-color: rgba(12, 42, 68, 0.92);
+      color: #e0f2fe;
+      border-color: rgba(56, 189, 248, 0.4);
+    }
+    body.boat-sea-active:not(.game-theme-active) #sessionTopBar #sessionProgressBar {
+      background-color: #38bdf8 !important;
+      box-shadow: 0 0 12px rgba(56, 189, 248, 0.72);
+    }
+    body.boat-sea-active:not(.game-theme-active) #boatReviewLobbyCard,
+    body.boat-sea-active:not(.game-theme-active) #sessionPromptCard,
+    body.boat-sea-active:not(.game-theme-active) #revealPanel,
+    body.boat-sea-active:not(.game-theme-active) #lessonCheckpointCard,
+    body.boat-sea-active:not(.game-theme-active) #sessionCompleteCard {
+      border-color: rgba(186, 230, 253, 0.88) !important;
+      box-shadow: 0 24px 48px -16px rgba(3, 52, 92, 0.52), 0 0 0 1px rgba(125, 211, 252, 0.32);
+    }
+    body.dark-mode.boat-sea-active:not(.game-theme-active) #boatReviewLobbyCard,
+    body.dark-mode.boat-sea-active:not(.game-theme-active) #sessionPromptCard,
+    body.dark-mode.boat-sea-active:not(.game-theme-active) #lessonCheckpointCard,
+    body.dark-mode.boat-sea-active:not(.game-theme-active) #sessionCompleteCard {
+      background-color: rgba(10, 28, 46, 0.94);
+      border-color: rgba(56, 189, 248, 0.36) !important;
+      box-shadow: 0 24px 48px -16px rgba(0, 0, 0, 0.72);
+    }
+    .boat-word-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.75rem;
+      padding: 0.65rem 0.8rem;
+      border-radius: 0.95rem;
+      border: 1px solid rgba(186, 230, 253, 0.75);
+      background: rgba(240, 249, 255, 0.72);
+    }
+    body.dark-mode .boat-word-row {
+      border-color: rgba(56, 189, 248, 0.22);
+      background: rgba(14, 38, 60, 0.72);
+    }
+    .boat-word-row.is-due {
+      border-color: rgba(252, 165, 165, 0.75);
+      background: rgba(254, 242, 242, 0.78);
+    }
+    body.dark-mode .boat-word-row.is-due {
+      border-color: rgba(248, 113, 113, 0.36);
+      background: rgba(69, 16, 24, 0.56);
+    }
+    body.dark-mode #boatLobbyBackBtn {
+      background-color: rgba(14, 52, 82, 0.85);
+      border-color: rgba(56, 189, 248, 0.35);
+      color: #bae6fd;
+    }
+    body.dark-mode #boatLobbySummary {
+      color: #7dd3fc;
+    }
+    body.dark-mode .boat-lobby-banner {
+      background: linear-gradient(135deg, rgba(12, 54, 86, 0.85), rgba(10, 44, 70, 0.9)) !important;
+      border-color: rgba(56, 189, 248, 0.32) !important;
+    }
+    body.dark-mode .boat-lobby-banner .boat-banner-title {
+      color: #7dd3fc;
+    }
+    body.dark-mode .boat-lobby-banner .boat-banner-note {
+      color: #cbd5e1;
+    }
+    .boat-timer-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.25rem;
+      padding: 0.22rem 0.6rem;
+      border-radius: 9999px;
+      font-size: 11px;
+      font-weight: 800;
+      white-space: nowrap;
+      flex-shrink: 0;
+    }
+    .boat-timer-pill.is-due {
+      background: #fee2e2;
+      color: #b91c1c;
+      border: 1px solid rgba(248, 113, 113, 0.55);
+    }
+    body.dark-mode .boat-timer-pill.is-due {
+      background: rgba(185, 28, 28, 0.35);
+      color: #fecaca;
+      border-color: rgba(248, 113, 113, 0.5);
+    }
+    .boat-timer-pill.is-upcoming {
+      background: #e0f2fe;
+      color: #0369a1;
+      border: 1px solid rgba(56, 189, 248, 0.45);
+    }
+    body.dark-mode .boat-timer-pill.is-upcoming {
+      background: rgba(14, 116, 144, 0.36);
+      color: #bae6fd;
+      border-color: rgba(56, 189, 248, 0.38);
+    }
+
     /* Game-specific interactive states (light & dark mode high-contrast polish) */
     .fw-choice-wrong {
       border-color: #f43f5e !important;
@@ -2503,6 +2716,15 @@
     <div class="victory-sparkle victory-sparkle-6"></div>
   </div>
 
+  <!-- ON-DEMAND REVIEW BOAT TROPICAL BLUE SEA BACKDROP -->
+  <div id="boatSeaBackdrop" aria-hidden="true">
+    <div class="sea-bg-base"></div>
+    <div class="sea-sun-glow"></div>
+    <div class="sea-wave sea-wave-1"></div>
+    <div class="sea-wave sea-wave-2"></div>
+    <div class="sea-wave sea-wave-3"></div>
+  </div>
+
   <!-- LOADING OVERLAY -->
   <div id="loadingOverlay" class="fixed inset-0 z-50 bg-white flex flex-col items-center justify-center p-6 text-center">
     <img src="/sugbolingo-logo.png?v=16" alt="SugboLingo logo" class="w-16 h-16 rounded-2xl object-cover shadow-lg mb-4 animate-bounce border border-slate-200/80" />
@@ -2794,7 +3016,7 @@
     <!-- VIEW 5: ACTIVE TRAINING SESSION (FOCUSED EXERCISE SCREEN) -->
     <section id="view-session" class="hidden max-w-2xl w-full mx-auto space-y-3 sm:space-y-3.5 fade-in min-w-0">
       <!-- Top Session Bar -->
-      <div class="flex items-center gap-2 sm:gap-3">
+      <div id="sessionTopBar" class="flex items-center gap-2 sm:gap-3">
         <button id="exitSessionBtn" aria-label="Exit Lesson" class="p-1.5 sm:p-2 rounded-xl hover:bg-slate-200/70 word-sub shrink-0 min-w-[36px] min-h-[36px] flex items-center justify-center" title="Exit Lesson">
           <i data-lucide="x" class="w-5 h-5 sm:w-6 sm:h-6"></i>
         </button>
@@ -2808,6 +3030,45 @@
         <button id="typingToggleBtn" class="surface-card px-2.5 py-1.5 rounded-xl border border-slate-300 text-[11px] font-bold hover:border-emerald-400 whitespace-nowrap shrink-0 min-h-[34px]" title="Switch quiz input mode: Auto mix, All Typing, or All Choices">
           Auto
         </button>
+      </div>
+
+      <!-- On-Demand Review Boat Lobby Card -->
+      <div id="boatReviewLobbyCard" class="hidden surface-card bg-white rounded-3xl border-2 border-sky-200 p-4 sm:p-6 shadow-sm space-y-4 min-w-0 fade-in">
+        <div class="flex items-center justify-between gap-2.5">
+          <div class="flex items-center gap-2.5 min-w-0">
+            <button id="boatLobbyBackBtn" type="button" aria-label="Back to Map" class="p-2 rounded-xl bg-sky-50 hover:bg-sky-100 text-sky-700 border border-sky-200/80 shrink-0 min-w-[38px] min-h-[38px] flex items-center justify-center transition-colors">
+              <i data-lucide="arrow-left" class="w-5 h-5"></i>
+            </button>
+            <div class="w-10 h-10 rounded-2xl bg-gradient-to-br from-sky-500 to-cyan-500 text-white shadow-md shadow-sky-500/30 flex items-center justify-center shrink-0">
+              <i data-lucide="sailboat" class="w-5 h-5"></i>
+            </div>
+            <div class="min-w-0">
+              <h2 id="boatLobbyTitle" class="word-headword text-lg sm:text-xl font-black truncate">Review Boat</h2>
+              <div id="boatLobbySummary" class="text-xs font-semibold text-sky-700 dark:text-sky-300 truncate">0 words encountered</div>
+            </div>
+          </div>
+        </div>
+
+        <div class="boat-lobby-banner rounded-2xl bg-gradient-to-br from-sky-50 to-cyan-50/70 border border-sky-200/80 p-3.5 sm:p-4 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+          <div class="min-w-0">
+            <div class="boat-banner-title text-xs font-extrabold uppercase tracking-wider text-sky-700">On-Demand Practice</div>
+            <p class="boat-banner-note text-xs font-semibold text-slate-600 mt-0.5 leading-snug">
+              Does not change pirate ship review timers.
+            </p>
+          </div>
+          <button id="boatLobbyStartBtn" type="button" class="duo-btn w-full sm:w-auto px-6 py-3 rounded-2xl bg-gradient-to-r from-sky-500 to-cyan-500 hover:from-sky-600 hover:to-cyan-600 text-white font-extrabold text-sm uppercase tracking-wide border-b-4 border-sky-700 inline-flex items-center justify-center gap-2 shrink-0 min-h-[46px] disabled:opacity-50 disabled:cursor-not-allowed">
+            <i data-lucide="play" class="w-4 h-4"></i>
+            <span>Review</span>
+          </button>
+        </div>
+
+        <div class="space-y-2 min-w-0">
+          <div class="flex items-center justify-between gap-2 px-1 text-[11px] font-extrabold uppercase tracking-wider word-sub">
+            <span>Encountered Words</span>
+            <span>Pirate Ship Timer</span>
+          </div>
+          <div id="boatLobbyWordList" class="space-y-2 max-h-[54vh] overflow-y-auto pr-0.5"></div>
+        </div>
       </div>
 
       <!-- Prompt Card -->
@@ -3206,7 +3467,7 @@
   <div id="toast" class="hidden fixed bottom-20 right-4 left-4 sm:left-auto z-50 bg-slate-900 text-white text-xs font-bold px-4 py-3 rounded-2xl shadow-xl fade-in text-center sm:text-left"></div>
 
   <!-- APP-WIDE SOUND/VISUAL FX ENGINE, ARCHIPELAGO MAP & 8-GAME RECALL ARCADE -->
-  <script src="/fx-engine.js?v=29"></script>
+  <script src="/fx-engine.js?v=30"></script>
   <script src="/archipelago-data.js?v=30"></script>
   <script src="/archipelago-map.js?v=40"></script>
   <script src="/games-engine.js?v=27"></script>
@@ -4966,6 +5227,7 @@
 
     function activatePirateRaidBackdrop(origin) {
       deactivatePirateVictoryBackdrop(true);
+      deactivateBoatSeaBackdrop(true);
       const el = document.getElementById("pirateRaidBackdrop");
       if (!el) return;
       const alreadyVisible = el.classList.contains("is-visible") && el.style.display === "block" && document.body.classList.contains("pirate-raid-active");
@@ -5040,8 +5302,20 @@
       };
     }
 
+    let boatSeaBackdropAnim = null;
+    let boatLobbyState = null;
+    let boatLobbyRefreshTimer = null;
+
+    function stopBoatLobbyRefreshTimer() {
+      if (boatLobbyRefreshTimer !== null) {
+        clearInterval(boatLobbyRefreshTimer);
+        boatLobbyRefreshTimer = null;
+      }
+    }
+
     function activatePirateVictoryBackdrop() {
       deactivatePirateRaidBackdrop(true);
+      deactivateBoatSeaBackdrop(true);
       clearPirateVictoryTimers();
       const el = document.getElementById("pirateVictoryBackdrop");
       if (!el) return;
@@ -5117,6 +5391,206 @@
       };
     }
 
+    function activateBoatSeaBackdrop(origin) {
+      deactivatePirateRaidBackdrop(true);
+      deactivatePirateVictoryBackdrop(true);
+      const el = document.getElementById("boatSeaBackdrop");
+      if (!el) return;
+      const alreadyVisible = el.classList.contains("is-visible") && el.style.display === "block" && document.body.classList.contains("boat-sea-active");
+      if (boatSeaBackdropAnim) {
+        boatSeaBackdropAnim.cancel();
+        boatSeaBackdropAnim = null;
+      }
+      el.style.display = "block";
+      el.style.opacity = "1";
+      el.classList.add("is-visible");
+      document.body.classList.add("boat-sea-active");
+
+      const reduced = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+      if (alreadyVisible || reduced || typeof el.animate !== "function") {
+        el.style.clipPath = "none";
+        return;
+      }
+      const vw = window.innerWidth || 1024;
+      const vh = window.innerHeight || 768;
+      const ox = origin && Number.isFinite(origin.x) ? Math.max(0, Math.min(vw, origin.x)) : vw / 2;
+      const oy = origin && Number.isFinite(origin.y) ? Math.max(0, Math.min(vh, origin.y)) : vh / 2;
+      const maxR = Math.ceil(Math.hypot(Math.max(ox, vw - ox), Math.max(oy, vh - oy))) + 24;
+      el.style.clipPath = `circle(0px at ${ox.toFixed(1)}px ${oy.toFixed(1)}px)`;
+      const anim = el.animate(
+        [
+          { clipPath: `circle(0px at ${ox.toFixed(1)}px ${oy.toFixed(1)}px)`, opacity: 0.88 },
+          { clipPath: `circle(${maxR}px at ${ox.toFixed(1)}px ${oy.toFixed(1)}px)`, opacity: 1 },
+        ],
+        { duration: 540, easing: "cubic-bezier(0.22, 1, 0.36, 1)", fill: "forwards" }
+      );
+      boatSeaBackdropAnim = anim;
+      anim.onfinish = () => {
+        if (boatSeaBackdropAnim === anim) {
+          el.style.clipPath = "none";
+          el.style.opacity = "1";
+          anim.cancel();
+          boatSeaBackdropAnim = null;
+        }
+      };
+    }
+
+    function deactivateBoatSeaBackdrop(immediate = false) {
+      stopBoatLobbyRefreshTimer();
+      const el = document.getElementById("boatSeaBackdrop");
+      document.body.classList.remove("boat-sea-active");
+      if (!el) return;
+      if (boatSeaBackdropAnim) {
+        boatSeaBackdropAnim.cancel();
+        boatSeaBackdropAnim = null;
+      }
+      const reduced = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+      if (immediate || reduced || typeof el.animate !== "function" || el.style.display !== "block") {
+        el.classList.remove("is-visible");
+        el.style.display = "none";
+        el.style.opacity = "0";
+        el.style.clipPath = "none";
+        return;
+      }
+      const anim = el.animate(
+        [{ opacity: 1 }, { opacity: 0 }],
+        { duration: 240, easing: "ease-out", fill: "forwards" }
+      );
+      boatSeaBackdropAnim = anim;
+      anim.onfinish = () => {
+        if (boatSeaBackdropAnim === anim) {
+          el.classList.remove("is-visible");
+          el.style.display = "none";
+          el.style.opacity = "0";
+          el.style.clipPath = "none";
+          anim.cancel();
+          boatSeaBackdropAnim = null;
+        }
+      };
+    }
+
+    function formatPirateCountdown(srsEntry, nowMs = Date.now()) {
+      if (!srsEntry || !Number.isFinite(srsEntry.nextReview) || srsEntry.nextReview <= nowMs) {
+        return { isDue: true, label: "Due now", sortMs: 0 };
+      }
+      const diffMs = srsEntry.nextReview - nowMs;
+      if (diffMs < 60 * 1000) {
+        return { isDue: false, label: "<1m", sortMs: diffMs };
+      }
+      const totalMins = Math.ceil(diffMs / (60 * 1000));
+      if (totalMins < 60) {
+        return { isDue: false, label: `${totalMins}m`, sortMs: diffMs };
+      }
+      if (totalMins < 24 * 60) {
+        const hrs = Math.floor(totalMins / 60);
+        const mins = totalMins % 60;
+        return { isDue: false, label: mins > 0 ? `${hrs}h ${mins}m` : `${hrs}h`, sortMs: diffMs };
+      }
+      const days = Math.floor(totalMins / (24 * 60));
+      const hrs = Math.floor((totalMins % (24 * 60)) / 60);
+      return { isDue: false, label: hrs > 0 ? `${days}d ${hrs}h` : `${days}d`, sortMs: diffMs };
+    }
+
+    function renderBoatReviewLobbyList() {
+      if (!boatLobbyState) return;
+      const islandId = boatLobbyState.islandId;
+      const islandName = boatLobbyState.islandName || "Island";
+      const listEl = document.getElementById("boatLobbyWordList");
+      const titleEl = document.getElementById("boatLobbyTitle");
+      const summaryEl = document.getElementById("boatLobbySummary");
+      const startBtn = document.getElementById("boatLobbyStartBtn");
+      if (!listEl) return;
+
+      const words = getLearnedWordsForIsland(islandId);
+      const nowMs = Date.now();
+      const rows = words.map((item) => {
+        const rank = item[0];
+        const parsed = parseWordEntry(item);
+        const srsEntry = state.srs[rank] || null;
+        const timer = formatPirateCountdown(srsEntry, nowMs);
+        const gloss = (parsed.enClean || parsed.tlClean || "").split(" / ")[0] || "";
+        return { rank, word: parsed.word, gloss, timer };
+      });
+      rows.sort((a, b) => (a.timer.sortMs - b.timer.sortMs) || (a.rank - b.rank));
+
+      const dueCount = rows.filter((r) => r.timer.isDue).length;
+      if (titleEl) titleEl.textContent = `${islandName} Review Boat`;
+      if (summaryEl) {
+        if (!rows.length) {
+          summaryEl.textContent = `No words encountered on ${islandName} yet`;
+        } else if (dueCount > 0) {
+          summaryEl.textContent = `${rows.length} ${rows.length === 1 ? "word" : "words"} · ${dueCount} due for pirate raid`;
+        } else {
+          summaryEl.textContent = `${rows.length} ${rows.length === 1 ? "word" : "words"} · Next pirate in ${rows[0].timer.label}`;
+        }
+      }
+      if (startBtn) {
+        startBtn.disabled = rows.length === 0;
+      }
+
+      if (!rows.length) {
+        listEl.innerHTML = `<div class="py-8 px-4 text-center text-xs font-semibold word-sub rounded-2xl border border-dashed border-sky-300/70">Complete a lesson on ${escapeHtml(islandName)} first to encounter words and unlock on-demand boat reviews.</div>`;
+        return;
+      }
+
+      listEl.innerHTML = rows.map((r) => `
+        <div class="boat-word-row${r.timer.isDue ? " is-due" : ""}" data-rank="${r.rank}">
+          <div class="min-w-0 flex-1">
+            <div class="word-headword text-sm sm:text-base font-extrabold truncate leading-tight">${escapeHtml(r.word)}</div>
+            ${r.gloss ? `<div class="word-sub text-xs font-medium truncate mt-0.5">${escapeHtml(r.gloss)}</div>` : ""}
+          </div>
+          <span class="boat-timer-pill font-mono-num ${r.timer.isDue ? "is-due" : "is-upcoming"}">
+            ${r.timer.isDue ? "☠ " : "⏱ "}${escapeHtml(r.timer.label)}
+          </span>
+        </div>
+      `).join("");
+    }
+
+    function openBoatReviewLobby(islandId = null, origin = null) {
+      const island = getIslandById(islandId);
+      const islandName = island ? island.name : "Island";
+      boatLobbyState = {
+        islandId: island ? island.id : null,
+        islandName,
+        origin: origin || null,
+      };
+      session = null;
+      if (window.SugboGames) window.SugboGames.stopActiveGame();
+      delete document.body.dataset.checkpointGame;
+
+      const topBar = document.getElementById("sessionTopBar");
+      if (topBar) topBar.classList.add("hidden");
+      document.getElementById("sessionPromptCard").classList.add("hidden");
+      document.getElementById("revealPanel").classList.add("hidden");
+      document.getElementById("lessonCheckpointCard").classList.add("hidden");
+      document.getElementById("sessionCompleteCard").classList.add("hidden");
+      const cpStage = document.getElementById("lessonCheckpointStage");
+      if (cpStage) {
+        cpStage.classList.add("hidden");
+        cpStage.innerHTML = "";
+      }
+      const lobbyEl = document.getElementById("boatReviewLobbyCard");
+      if (lobbyEl) lobbyEl.classList.remove("hidden");
+
+      switchTab("session");
+      activateBoatSeaBackdrop(origin);
+      if (window.SugboFX) {
+        if (typeof window.SugboFX.boatBell === "function") window.SugboFX.boatBell();
+        if (typeof window.SugboFX.startMusic === "function") window.SugboFX.startMusic("tropical_voyage");
+      }
+      renderBoatReviewLobbyList();
+      stopBoatLobbyRefreshTimer();
+      boatLobbyRefreshTimer = setInterval(() => {
+        const el = document.getElementById("boatReviewLobbyCard");
+        if (state.activeTab === "session" && el && !el.classList.contains("hidden")) {
+          renderBoatReviewLobbyList();
+        } else {
+          stopBoatLobbyRefreshTimer();
+        }
+      }, 30000);
+      refreshLucideIcons(document.getElementById("boatReviewLobbyCard"));
+    }
+
     function switchTab(tab) {
       const normalizedTab = tab === "stats" ? "account" : tab;
       const prevTab = state.activeTab;
@@ -5128,6 +5602,12 @@
         if (leavingSession) {
           deactivatePirateRaidBackdrop();
           deactivatePirateVictoryBackdrop();
+          deactivateBoatSeaBackdrop();
+          boatLobbyState = null;
+          const lobbyEl = document.getElementById("boatReviewLobbyCard");
+          if (lobbyEl) lobbyEl.classList.add("hidden");
+          const topBar = document.getElementById("sessionTopBar");
+          if (topBar) topBar.classList.remove("hidden");
         }
         isMiniGamePlaying = false;
       }
@@ -5668,9 +6148,17 @@
 
     function openSessionView() {
       if (window.SugboGames) window.SugboGames.stopActiveGame();
-      if (window.SugboFX && typeof window.SugboFX.stopMusic === "function") window.SugboFX.stopMusic();
+      const keepBoatTheme = Boolean(session && session.isOnDemandPractice);
+      if (!keepBoatTheme && window.SugboFX && typeof window.SugboFX.stopMusic === "function") {
+        window.SugboFX.stopMusic();
+      }
+      stopBoatLobbyRefreshTimer();
       deactivatePirateVictoryBackdrop(true);
       delete document.body.dataset.checkpointGame;
+      const lobbyEl = document.getElementById("boatReviewLobbyCard");
+      if (lobbyEl) lobbyEl.classList.add("hidden");
+      const topBar = document.getElementById("sessionTopBar");
+      if (topBar) topBar.classList.remove("hidden");
       document.getElementById("sessionCompleteCard").classList.add("hidden");
       document.getElementById("lessonCheckpointCard").classList.add("hidden");
       const cpStage = document.getElementById("lessonCheckpointStage");
@@ -5688,8 +6176,14 @@
         if (window.SugboFX && typeof window.SugboFX.startMusic === "function") {
           window.SugboFX.startMusic("pirate_raid");
         }
+      } else if (keepBoatTheme) {
+        activateBoatSeaBackdrop(session.raidOrigin);
+        if (window.SugboFX && typeof window.SugboFX.startMusic === "function") {
+          window.SugboFX.startMusic("tropical_voyage");
+        }
       } else {
         deactivatePirateRaidBackdrop(true);
+        deactivateBoatSeaBackdrop(true);
         if (session && session.type === "lesson" && window.SugboFX && typeof window.SugboFX.startMusic === "function") {
           window.SugboFX.startMusic("lesson_focus");
         }
@@ -6525,6 +7019,11 @@
         if (window.SugboFX && typeof window.SugboFX.startMusic === "function") {
           window.SugboFX.startMusic("pirate_raid");
         }
+      } else if (session.isOnDemandPractice) {
+        activateBoatSeaBackdrop();
+        if (window.SugboFX && typeof window.SugboFX.startMusic === "function") {
+          window.SugboFX.startMusic("tropical_voyage");
+        }
       }
       const cardEl = document.getElementById("lessonCheckpointCard");
       if (cardEl) cardEl.classList.remove("hidden");
@@ -6556,6 +7055,11 @@
         activatePirateRaidBackdrop();
         if (window.SugboFX && typeof window.SugboFX.startMusic === "function") {
           window.SugboFX.startMusic("pirate_raid");
+        }
+      } else if (session.isOnDemandPractice && hasRemainingSteps) {
+        activateBoatSeaBackdrop();
+        if (window.SugboFX && typeof window.SugboFX.startMusic === "function") {
+          window.SugboFX.startMusic("tropical_voyage");
         }
       } else if (session.type === "lesson" && hasRemainingSteps && window.SugboFX && typeof window.SugboFX.startMusic === "function") {
         window.SugboFX.startMusic("lesson_focus");
@@ -6686,6 +7190,7 @@
       }
       if (nextBtn) {
         delete nextBtn.dataset.pirateIsland;
+        delete nextBtn.dataset.boatIsland;
         delete nextBtn.dataset.nextLesson;
         nextBtn.className = "hidden btn-3d px-6 py-3 rounded-2xl bg-[#58cc02] hover:bg-[#4db802] text-white font-extrabold text-sm";
       }
@@ -6801,9 +7306,34 @@
             window.SugboFX.pirateHorn();
           }
         }
+      } else if (session.isOnDemandPractice) {
+        deactivatePirateRaidBackdrop(true);
+        deactivatePirateVictoryBackdrop(true);
+        activateBoatSeaBackdrop();
+        if (window.SugboFX && typeof window.SugboFX.startMusic === "function") {
+          window.SugboFX.startMusic("tropical_voyage");
+        }
+        if (iconBox) {
+          iconBox.className = "w-16 h-16 mx-auto rounded-3xl bg-gradient-to-br from-sky-500 to-cyan-500 text-white shadow-lg shadow-sky-500/35 flex items-center justify-center";
+        }
+        if (iconEl) iconEl.setAttribute("data-lucide", "sailboat");
+        document.getElementById("completeTitle").textContent = session.islandName
+          ? `${session.islandName} Boat Review Complete!`
+          : "Boat Review Complete!";
+        if (subEl) {
+          subEl.textContent = "Pirate ship review timers were not changed.";
+          subEl.classList.remove("hidden");
+        }
+        if (nextBtn && session.islandId) {
+          nextBtn.dataset.boatIsland = session.islandId;
+          nextBtn.className = "btn-3d px-6 py-3 rounded-2xl bg-gradient-to-r from-sky-500 to-cyan-500 hover:from-sky-600 hover:to-cyan-600 text-white font-extrabold text-sm";
+          nextBtn.textContent = "Back to Boat List →";
+        }
+        playFanfare();
       } else {
         deactivatePirateRaidBackdrop();
         deactivatePirateVictoryBackdrop();
+        deactivateBoatSeaBackdrop();
         if (window.SugboFX && typeof window.SugboFX.stopMusic === "function") window.SugboFX.stopMusic();
 
         document.getElementById("completeTitle").textContent = newlyConqueredUnit
@@ -7537,6 +8067,24 @@
         if (window.SugboFX) window.SugboFX.click();
         continueLessonStep();
       });
+      const boatLobbyBackBtn = document.getElementById("boatLobbyBackBtn");
+      if (boatLobbyBackBtn) {
+        boatLobbyBackBtn.addEventListener("click", () => {
+          if (window.SugboFX) window.SugboFX.click();
+          switchTab("learn");
+        });
+      }
+      const boatLobbyStartBtn = document.getElementById("boatLobbyStartBtn");
+      if (boatLobbyStartBtn) {
+        boatLobbyStartBtn.addEventListener("click", (e) => {
+          if (!boatLobbyState) return;
+          if (window.SugboFX) window.SugboFX.click();
+          const origin = (typeof e.clientX === "number" && typeof e.clientY === "number" && (e.clientX !== 0 || e.clientY !== 0))
+            ? { x: e.clientX, y: e.clientY }
+            : boatLobbyState.origin;
+          startSrsSession(true, boatLobbyState.islandId, false, origin);
+        });
+      }
       document.getElementById("nextLessonAfterBtn").addEventListener("click", (e) => {
         const pirateIsland = e.currentTarget.dataset.pirateIsland;
         if (pirateIsland) {
@@ -7545,6 +8093,12 @@
             ? { x: e.clientX, y: e.clientY }
             : null;
           startSrsSession(false, pirateIsland, true, origin);
+          return;
+        }
+        const boatIsland = e.currentTarget.dataset.boatIsland;
+        if (boatIsland) {
+          if (window.SugboFX) window.SugboFX.click();
+          openBoatReviewLobby(boatIsland, null);
           return;
         }
         if (window.SugboFX) window.SugboFX.whoosh();
@@ -7910,7 +8464,13 @@
             getLessonWords,
             getNextLessonNumber,
             getDueCount: (islandId) => getDueWords(islandId || null).length,
-            startIslandReview: (islandId, kind, origin) => startSrsSession(kind === "ondemand", islandId || null, kind === "pirate" || kind === "due", origin || null),
+            startIslandReview: (islandId, kind, origin) => {
+              if (kind === "ondemand") {
+                openBoatReviewLobby(islandId || null, origin || null);
+              } else {
+                startSrsSession(false, islandId || null, kind === "pirate" || kind === "due", origin || null);
+              }
+            },
             isLessonUnlocked,
             isUnitUnlocked,
             isUnitCompleted,
