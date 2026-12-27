@@ -627,16 +627,55 @@
       background-color: #e0f2fe;
       color: #0369a1;
       font-weight: 800;
-      transition: all 0.16s ease;
+      transition: background-color 0.16s ease, border-color 0.16s ease, color 0.16s ease, box-shadow 0.16s ease;
       vertical-align: baseline;
     }
-    .blank-slot.blank-filled {
+    .blank-slot.blank-input {
+      display: inline-block;
+      appearance: none;
+      -webkit-appearance: none;
+      outline: none;
+      text-align: center;
+      font: inherit;
+      font-weight: 800;
+      line-height: 1.25;
+      width: 8ch;
+      min-width: 5.75rem;
+      max-width: 100%;
+      padding: 0.12rem 0.55rem;
+      border-top: 2px solid rgba(28, 176, 246, 0.35);
+      border-left: 2px solid rgba(28, 176, 246, 0.35);
+      border-right: 2px solid rgba(28, 176, 246, 0.35);
+      border-bottom: 3px solid #1cb0f6;
+      caret-color: #46a302;
+    }
+    .blank-slot.blank-input::placeholder {
+      color: rgba(3, 105, 161, 0.5);
+      font-weight: 700;
+      letter-spacing: 0.08em;
+    }
+    .blank-slot.blank-input:focus {
+      background-color: #ffffff;
+      border-color: #58cc02;
+      border-bottom-color: #46a302;
+      color: #0f172a;
+      box-shadow: 0 0 0 3px rgba(88, 204, 2, 0.22);
+    }
+    .blank-slot.blank-input:disabled {
+      opacity: 1;
+      -webkit-text-fill-color: currentColor;
+    }
+    .blank-slot.blank-filled,
+    .blank-slot.blank-input.blank-filled {
       background-color: #dcfce7;
+      border-color: rgba(70, 163, 2, 0.4);
       border-bottom-color: #46a302;
       color: #166534;
     }
-    .blank-slot.blank-wrong {
+    .blank-slot.blank-wrong,
+    .blank-slot.blank-input.blank-wrong {
       background-color: #ffe4e6;
+      border-color: rgba(225, 29, 72, 0.4);
       border-bottom-color: #e11d48;
       color: #9f1239;
     }
@@ -645,13 +684,33 @@
       border-bottom-color: #38bdf8;
       color: #7dd3fc;
     }
-    body.dark-mode .blank-slot.blank-filled {
+    body.dark-mode .blank-slot.blank-input {
+      border-top-color: rgba(56, 189, 248, 0.35);
+      border-left-color: rgba(56, 189, 248, 0.35);
+      border-right-color: rgba(56, 189, 248, 0.35);
+      caret-color: #58cc02;
+    }
+    body.dark-mode .blank-slot.blank-input::placeholder {
+      color: rgba(125, 211, 252, 0.5);
+    }
+    body.dark-mode .blank-slot.blank-input:focus {
+      background-color: #0f172a;
+      border-color: #58cc02;
+      border-bottom-color: #46a302;
+      color: #f8fafc;
+      box-shadow: 0 0 0 3px rgba(88, 204, 2, 0.28);
+    }
+    body.dark-mode .blank-slot.blank-filled,
+    body.dark-mode .blank-slot.blank-input.blank-filled {
       background-color: #123326;
+      border-color: rgba(52, 211, 153, 0.45);
       border-bottom-color: #34d399;
       color: #6ee7b7;
     }
-    body.dark-mode .blank-slot.blank-wrong {
+    body.dark-mode .blank-slot.blank-wrong,
+    body.dark-mode .blank-slot.blank-input.blank-wrong {
       background-color: #3b1720;
+      border-color: rgba(251, 113, 133, 0.45);
       border-bottom-color: #fb7185;
       color: #fda4af;
     }
@@ -5060,15 +5119,40 @@
       return cur.format || "choice";
     }
 
-    function renderPromptWithLiveBlank(blankedSentence) {
+    function sizeInlineBlankInput(inp) {
+      if (!inp || inp.tagName !== "INPUT") return;
+      const len = String(inp.value || "").length;
+      inp.style.width = `${Math.max(8, Math.min(28, len + 2.5))}ch`;
+    }
+
+    function getActiveTypingInput() {
+      const inlineInp = document.getElementById("liveBlankSlot");
+      if (inlineInp && inlineInp.tagName === "INPUT") return inlineInp;
+      return document.getElementById("typingInput");
+    }
+
+    function renderPromptWithLiveBlank(blankedSentence, editable = false) {
       const safe = escapeHtml(blankedSentence);
+      if (editable) {
+        return safe.replace(
+          "______",
+          `<input id="liveBlankSlot" type="text" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" enterkeyhint="done" placeholder="_____" aria-label="Type the missing Cebuano word" class="blank-slot blank-input" />`
+        );
+      }
       return safe.replace("______", `<span id="liveBlankSlot" class="blank-slot">_____</span>`);
     }
 
     function updateLiveBlankSlot(text, stateClass = "") {
       const slot = document.getElementById("liveBlankSlot");
       if (!slot) return;
-      slot.textContent = text && text.trim() ? text.trim() : "_____";
+      if (slot.tagName === "INPUT") {
+        if (text !== undefined && text !== null) {
+          slot.value = String(text).trim();
+          sizeInlineBlankInput(slot);
+        }
+      } else {
+        slot.textContent = text && text.trim() ? text.trim() : "_____";
+      }
       slot.classList.remove("blank-filled", "blank-wrong");
       if (stateClass) slot.classList.add(stateClass);
     }
@@ -5112,6 +5196,7 @@
       const typingEl = document.getElementById("typingContainer");
       const hintBox = document.getElementById("typingHintBox");
       const revealEl = document.getElementById("revealPanel");
+      const typingInputEl = document.getElementById("typingInput");
 
       revealEl.classList.add("hidden");
       subPrompt.classList.add("hidden");
@@ -5123,8 +5208,9 @@
       typingEl.classList.add("hidden");
       hintBox.classList.add("hidden");
       if (retryTag) retryTag.classList.toggle("hidden", !cur.isMistakeRetry);
-      document.getElementById("typingInput").value = "";
-      document.getElementById("typingInput").disabled = false;
+      typingInputEl.value = "";
+      typingInputEl.disabled = false;
+      typingInputEl.classList.remove("hidden");
       document.getElementById("checkTypingBtn").disabled = false;
       document.getElementById("typingHintBtn").disabled = false;
       document.getElementById("dontKnowBtn").disabled = false;
@@ -5208,7 +5294,7 @@
           }
         }
         cur.blankInfo = fb;
-        promptEl.innerHTML = renderPromptWithLiveBlank(fb.blanked);
+        promptEl.innerHTML = renderPromptWithLiveBlank(fb.blanked, activeFormat === "typing");
         const clueHtml = renderSentenceClueHtml(fb);
         if (clueHtml) {
           subPrompt.innerHTML = clueHtml;
@@ -5242,9 +5328,16 @@
 
       if (activeFormat === "typing") {
         typingEl.classList.remove("hidden");
-        document.getElementById("typingInput").placeholder = "Type in Cebuano...";
+        const inlineBlank = document.getElementById("liveBlankSlot");
+        const hasInlineBlankInput = Boolean(inlineBlank && inlineBlank.tagName === "INPUT");
+        typingInputEl.classList.toggle("hidden", hasInlineBlankInput);
+        if (!hasInlineBlankInput) {
+          typingInputEl.placeholder = "Type in Cebuano...";
+        } else {
+          sizeInlineBlankInput(inlineBlank);
+        }
         setTimeout(() => {
-          const inp = document.getElementById("typingInput");
+          const inp = getActiveTypingInput();
           if (inp && !inp.disabled) inp.focus();
         }, 40);
       } else {
@@ -5483,6 +5576,8 @@
       }
 
       // Lock typing inputs if active
+      const inlineBlankEl = document.getElementById("liveBlankSlot");
+      if (inlineBlankEl && inlineBlankEl.tagName === "INPUT") inlineBlankEl.disabled = true;
       document.getElementById("typingInput").disabled = true;
       document.getElementById("checkTypingBtn").disabled = true;
       document.getElementById("typingHintBtn").disabled = true;
@@ -6619,6 +6714,27 @@
         const btn = e.target.closest("button.match-tile");
         if (btn) handleMatchTileClick(btn);
       });
+      function handleTypingEnterKey(e) {
+        if (e.key !== "Enter") return;
+        e.preventDefault();
+        if (session && session.answered) {
+          const continueHidden = document.getElementById("continueStepWrap").classList.contains("hidden");
+          if (!continueHidden) continueLessonStep();
+          else applySrsRating(session.lastCorrect ? 4 : 1);
+        } else {
+          document.getElementById("checkTypingBtn").click();
+        }
+      }
+      document.getElementById("exercisePrompt").addEventListener("input", (e) => {
+        if (e.target && e.target.id === "liveBlankSlot" && e.target.tagName === "INPUT") {
+          sizeInlineBlankInput(e.target);
+        }
+      });
+      document.getElementById("exercisePrompt").addEventListener("keydown", (e) => {
+        if (e.target && e.target.id === "liveBlankSlot" && e.target.tagName === "INPUT") {
+          handleTypingEnterKey(e);
+        }
+      });
       document.getElementById("typingInput").addEventListener("input", (e) => {
         if (session && !session.answered && session.queue[0] && session.queue[0].mode === "fill_blank") {
           updateLiveBlankSlot(e.target.value);
@@ -6630,11 +6746,13 @@
         session.hintLevel = (session.hintLevel || 0) + 1;
         document.getElementById("typingHintText").textContent = buildTypingHint(targetWord, session.hintLevel);
         document.getElementById("typingHintBox").classList.remove("hidden");
-        document.getElementById("typingInput").focus();
+        const activeInp = getActiveTypingInput();
+        if (activeInp && !activeInp.disabled) activeInp.focus();
       });
       document.getElementById("checkTypingBtn").addEventListener("click", () => {
         if (!session || session.answered || !session.queue[0] || !session.queue[0].item) return;
-        const typed = document.getElementById("typingInput").value;
+        const activeInp = getActiveTypingInput();
+        const typed = activeInp ? activeInp.value : "";
         const target = session.queue[0].item[1];
         const result = evaluateTypedAnswer(typed, target);
         submitAnswer(result.isCorrect, null, {
@@ -6644,18 +6762,7 @@
         });
       });
       document.getElementById("dontKnowBtn").addEventListener("click", () => submitAnswer(false));
-      document.getElementById("typingInput").addEventListener("keydown", (e) => {
-        if (e.key === "Enter") {
-          e.preventDefault();
-          if (session && session.answered) {
-            const continueHidden = document.getElementById("continueStepWrap").classList.contains("hidden");
-            if (!continueHidden) continueLessonStep();
-            else applySrsRating(session.lastCorrect ? 4 : 1);
-          } else {
-            document.getElementById("checkTypingBtn").click();
-          }
-        }
-      });
+      document.getElementById("typingInput").addEventListener("keydown", handleTypingEnterKey);
       document.getElementById("continueStepBtn").addEventListener("click", () => {
         if (window.SugboFX) window.SugboFX.click();
         continueLessonStep();
