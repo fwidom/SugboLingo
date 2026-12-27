@@ -4132,53 +4132,70 @@
       return { reps, interval, ef: Number(ef.toFixed(2)), nextReview, lapses };
     }
 
-    function computeAutoSrs(prev, wasCorrectFirstTry, opts = {}) {
-      let reps = prev ? (prev.reps || 0) : 0;
-      let prevInterval = prev ? (Number(prev.interval) || 0) : 0;
-      let ef = prev ? (Number(prev.ef) || 2.5) : 2.5;
-      let lapses = prev ? (prev.lapses || 0) : 0;
-      const usedHint = Boolean(opts.usedHint);
-      const isNearMiss = Boolean(opts.isNearMiss);
+    const PIRATE_SRS_STEPS_HOURS = [
+      16,       // Step 0: 16 hours
+      2 * 24,   // Step 1: 2 days
+      4 * 24,   // Step 2: 4 days
+      7 * 24,   // Step 3: 7 days
+      14 * 24,  // Step 4: 14 days
+      30 * 24,  // Step 5: 30 days (Mastered > 14d)
+      60 * 24,  // Step 6: 60 days (Mastered > 14d)
+      90 * 24,  // Step 7: 90 days (Mastered > 14d)
+    ];
+    const MASTERED_INTERVAL_DAYS = 14;
 
-      let interval;
-      if (wasCorrectFirstTry) {
-        if (prevInterval <= 0) {
-          interval = (usedHint || isNearMiss) ? 1 : 2;
-        } else if (prevInterval < 1) {
-          interval = Math.max(1, Math.round(prevInterval * 4));
-        } else if (reps <= 1) {
-          const factor = (usedHint || isNearMiss) ? 1.5 : 2.0;
-          interval = Math.max(Math.ceil(prevInterval) + 1, Math.round(prevInterval * factor));
-        } else {
-          const mult = (usedHint || isNearMiss) ? Math.max(1.25, ef * 0.72) : ef;
-          interval = Math.max(Math.ceil(prevInterval) + 1, Math.round(prevInterval * mult));
-        }
-        interval = Math.min(365, interval);
-        reps += 1;
-        ef = Math.min(3.0, Math.max(1.3, ef + ((usedHint || isNearMiss) ? 0.0 : 0.08)));
-      } else {
-        lapses += 1;
-        reps = Math.max(0, Math.floor(reps * 0.5));
-        ef = Math.max(1.3, ef - 0.22);
-        if (prevInterval <= 0) {
-          interval = 0.25; // 6 hours — shorter than a correct recall
-        } else if (prevInterval <= 0.125) {
-          interval = 0.0833; // 2 hours
-        } else if (prevInterval <= 0.25) {
-          interval = 0.125; // 3 hours
-        } else if (prevInterval <= 1) {
-          interval = 0.25; // 6 hours
-        } else if (prevInterval <= 3) {
-          interval = 0.5; // 12 hours
-        } else {
-          interval = Math.max(0.5, Math.min(prevInterval - 1, Math.round(prevInterval * 0.35)));
+    function getSrsStepIndex(prev) {
+      if (!prev) return -1;
+      if (typeof prev.step === "number" && Number.isFinite(prev.step)) {
+        return Math.max(-1, Math.min(PIRATE_SRS_STEPS_HOURS.length - 1, Math.round(prev.step)));
+      }
+      const prevDays = Number(prev.interval) || 0;
+      if (prevDays <= 0) return -1;
+      const hours = prevDays * 24;
+      let bestIdx = 0;
+      let bestDiff = Math.abs(hours - PIRATE_SRS_STEPS_HOURS[0]);
+      for (let i = 1; i < PIRATE_SRS_STEPS_HOURS.length; i++) {
+        const diff = Math.abs(hours - PIRATE_SRS_STEPS_HOURS[i]);
+        if (diff < bestDiff) {
+          bestDiff = diff;
+          bestIdx = i;
         }
       }
+      return bestIdx;
+    }
 
-      const nextReview = Date.now() + Math.round(interval * 24 * 60 * 60 * 1000);
+    function isSrsMastered(s) {
+      if (!s) return false;
+      return (Number(s.interval) || 0) > MASTERED_INTERVAL_DAYS;
+    }
+
+    function computeAutoSrs(prev, wasCorrectFirstTry) {
+      let reps = prev ? (prev.reps || 0) : 0;
+      let ef = prev ? (Number(prev.ef) || 2.5) : 2.5;
+      let lapses = prev ? (prev.lapses || 0) : 0;
+      const prevStep = getSrsStepIndex(prev);
+
+      let nextStep;
+      if (wasCorrectFirstTry) {
+        // Fresh lesson word (-1) -> step 0 (16h); otherwise promote 1 step up to 90d
+        nextStep = Math.min(PIRATE_SRS_STEPS_HOURS.length - 1, prevStep + 1);
+        reps += 1;
+        ef = Math.min(3.0, Math.max(1.3, ef + 0.08));
+      } else {
+        // Downgrade by 1 step (floored at step 0 = 16h)
+        nextStep = Math.max(0, prevStep - 1);
+        lapses += 1;
+        reps = Math.max(0, reps - 1);
+        ef = Math.max(1.3, ef - 0.22);
+      }
+
+      const hours = PIRATE_SRS_STEPS_HOURS[nextStep];
+      const interval = Number((hours / 24).toFixed(4));
+      const nextReview = Date.now() + hours * 60 * 60 * 1000;
       return {
+        step: nextStep,
         reps,
-        interval: Number(interval.toFixed(4)),
+        interval,
         ef: Number(ef.toFixed(2)),
         nextReview,
         lapses,
@@ -4188,8 +4205,7 @@
     function formatInterval(days) {
       if (days <= 0) return "Now";
       if (days < 1) return `${Math.max(1, Math.round(days * 24))}h`;
-      if (days === 1) return "1d";
-      if (days < 30) return `${Math.round(days)}d`;
+      if (days <= 90) return `${Math.round(days)}d`;
       if (days < 365) return `${Math.round(days / 30)}mo`;
       return `${(days / 365).toFixed(1)}y`;
     }
@@ -4291,7 +4307,7 @@
     function getWordMasteryStatus(rank) {
       const s = state.srs[rank];
       if (!s) return "new";
-      if (s.interval >= 7) return "mastered";
+      if (isSrsMastered(s)) return "mastered";
       return "learning";
     }
 
@@ -5644,7 +5660,7 @@
       const due = getDueWords();
       let learning = 0, mastered = 0;
       Object.values(state.srs).forEach(s => {
-        if (s.interval >= 7) mastered++;
+        if (isSrsMastered(s)) mastered++;
         else learning++;
       });
       document.getElementById("srsDueCount").textContent = due.length;
@@ -5980,7 +5996,7 @@
     function renderAccountView() {
       updateAccountUi();
       const seen = Object.keys(state.srs).length;
-      const mastered = Object.values(state.srs).filter(s => s.interval >= 7).length;
+      const mastered = Object.values(state.srs).filter(s => isSrsMastered(s)).length;
       const acc = state.totalReviews > 0 ? Math.round((state.correctReviews / state.totalReviews) * 100) : 0;
       const lessonsDone = Object.keys(state.completedLessons).length;
 
@@ -6706,10 +6722,7 @@
       const isTrackedSrs = session.type === "srs" && !session.isOnDemandPractice;
       const hadPriorMiss = (session.wordMissCounts[rank] || 0) > 0;
       const autoPreview = isTrackedSrs
-        ? computeAutoSrs(state.srs[rank], isCorrect && !hadPriorMiss, {
-            usedHint: (session.hintLevel || 0) > 0,
-            isNearMiss: Boolean(isNearMiss),
-          })
+        ? computeAutoSrs(state.srs[rank], isCorrect && !hadPriorMiss)
         : null;
 
       if (isCorrect) {
@@ -6726,10 +6739,11 @@
         const noteParts = [];
         if (feedbackNote) noteParts.push(feedbackNote);
         if (autoPreview) {
+          const timerLabel = formatInterval(autoPreview.interval);
           noteParts.push(
             hadPriorMiss
-              ? `Shorter review timer: ${formatInterval(autoPreview.interval)}`
-              : `Next review in ${formatInterval(autoPreview.interval)}`
+              ? `Timer downgraded to ${timerLabel}`
+              : `Next pirate timer: ${timerLabel}${isSrsMastered(autoPreview) ? " · Mastered" : ""}`
           );
         }
         if (noteParts.length) {
@@ -6745,7 +6759,7 @@
         xpBadge.className = "font-mono-num text-xs font-extrabold px-2.5 py-1 rounded-lg bg-white/85 text-rose-700 shrink-0";
         document.getElementById("revealStatusIcon").setAttribute("data-lucide", "x-circle");
         if (autoPreview) {
-          noteEl.textContent = `Shorter review timer (${formatInterval(autoPreview.interval)}) after retry`;
+          noteEl.textContent = `Timer downgraded to ${formatInterval(autoPreview.interval)} after retry`;
           noteEl.classList.remove("hidden");
         } else {
           noteEl.classList.add("hidden");
@@ -7078,10 +7092,7 @@
         if (isTrackedSrs) {
           const rank = cur.item[0];
           const wasFirstTryCorrect = (session.wordMissCounts[rank] || 0) === 0;
-          const nextSrs = computeAutoSrs(state.srs[rank], wasFirstTryCorrect, {
-            usedHint: (session.hintLevel || 0) > 0,
-            isNearMiss: Boolean(session.lastNearMiss),
-          });
+          const nextSrs = computeAutoSrs(state.srs[rank], wasFirstTryCorrect);
           nextSrs.lastMode = cur.mode;
           state.srs[rank] = nextSrs;
           session.wordRatedRanks.add(rank);
@@ -7100,13 +7111,14 @@
       delete document.body.dataset.checkpointGame;
       updateStreak();
       // After completing a lesson, automatically classify all 10 lesson words as due for review
-      // so a pirate ship appears immediately and automatic spaced repetition runs during pirate/due reviews.
+      // so a pirate ship appears immediately and first correct recall sets the 16-hour timer.
       if (session.type === "lesson" && session.lessonWords) {
         const dueNowTs = Date.now();
         session.lessonWords.forEach(w => {
           const rank = w[0];
           const prev = state.srs[rank];
           state.srs[rank] = {
+            step: prev ? getSrsStepIndex(prev) : -1,
             reps: prev ? prev.reps : 0,
             interval: prev ? prev.interval : 0,
             ef: prev ? prev.ef : 2.5,
