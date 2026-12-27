@@ -1568,7 +1568,7 @@
     <div id="appHeaderInner" class="w-full px-2.5 sm:px-5 pt-2.5 pb-1.5 flex items-center justify-between gap-1.5 sm:gap-2 min-w-0">
       <!-- Left iOS Liquid Glass Capsule: Brand Logo -->
       <div class="pointer-events-auto liquid-glass-field rounded-full pl-1 pr-2.5 sm:pl-1.5 sm:pr-3.5 py-1 flex items-center min-w-0 shrink-0 min-h-[42px] sm:min-h-[44px]">
-        <button id="brandHomeBtn" type="button" class="flex items-center gap-1.5 sm:gap-2 min-w-0 shrink-0 rounded-full hover:opacity-90 transition focus:outline-none whitespace-nowrap" title="Return to Archipelago Map">
+        <button id="brandHomeBtn" type="button" class="cursor-pointer flex items-center gap-1.5 sm:gap-2 min-w-0 shrink-0 rounded-full hover:opacity-90 transition focus:outline-none whitespace-nowrap" aria-label="Open Account" title="Account">
           <img src="/sugbolingo-logo.png?v=16" alt="SugboLingo logo" class="w-7 h-7 sm:w-8 sm:h-8 rounded-full object-cover shadow-sm shrink-0 ring-1 ring-white/50" />
           <span class="font-black text-[13px] sm:text-base tracking-tight truncate">SugboLingo</span>
         </button>
@@ -1733,11 +1733,6 @@
           <div id="statXP" class="text-2xl sm:text-3xl font-black text-violet-500 mt-1">0</div>
           <div id="statLessonsDone" class="text-[11px] text-slate-500">0 / 500 lessons</div>
         </div>
-      </div>
-
-      <div class="surface-card bg-white rounded-3xl border-2 border-slate-200 p-4 sm:p-5 space-y-4">
-        <h3 class="font-black text-base">Unit Mastery Breakdown</h3>
-        <div id="unitStatsBars" class="space-y-3"></div>
       </div>
 
       <!-- Reset Progress Card -->
@@ -1989,26 +1984,22 @@
 
   </main>
 
-  <!-- FLOATING iOS LIQUID GLASS BOTTOM NAVIGATION BAR (Learn, Games, Cards, Account) -->
+  <!-- FLOATING iOS LIQUID GLASS BOTTOM NAVIGATION BAR (Learn, Games, Cards) -->
   <nav id="appBottomNav" aria-label="Primary navigation"
-       class="hidden fixed left-1/2 -translate-x-1/2 z-30 max-w-[96vw]"
+       class="hidden fixed inset-x-0 z-30 flex justify-center px-3 pointer-events-none"
        style="bottom: calc(env(safe-area-inset-bottom, 0px) + 0.75rem);">
-    <div class="liquid-glass-field rounded-full p-1.5 flex items-center gap-1">
-      <button type="button" data-nav-tab="learn" class="bottom-nav-tab flex items-center gap-1.5 px-3.5 sm:px-4 py-2 rounded-full text-xs font-extrabold whitespace-nowrap min-h-[40px]">
+    <div class="pointer-events-auto liquid-glass-field rounded-full p-1.5 grid grid-cols-3 items-center gap-1 max-w-full">
+      <button type="button" data-nav-tab="learn" class="bottom-nav-tab flex items-center justify-center gap-1.5 px-4 sm:px-5 py-2 rounded-full text-xs font-extrabold whitespace-nowrap min-h-[40px]">
         <i data-lucide="map" class="w-4 h-4 shrink-0"></i>
         <span>Learn</span>
       </button>
-      <button type="button" data-nav-tab="games" class="bottom-nav-tab flex items-center gap-1.5 px-3.5 sm:px-4 py-2 rounded-full text-xs font-extrabold whitespace-nowrap min-h-[40px]">
+      <button type="button" data-nav-tab="games" class="bottom-nav-tab flex items-center justify-center gap-1.5 px-4 sm:px-5 py-2 rounded-full text-xs font-extrabold whitespace-nowrap min-h-[40px]">
         <i data-lucide="gamepad-2" class="w-4 h-4 shrink-0"></i>
         <span>Games</span>
       </button>
-      <button type="button" data-nav-tab="dictionary" class="bottom-nav-tab flex items-center gap-1.5 px-3.5 sm:px-4 py-2 rounded-full text-xs font-extrabold whitespace-nowrap min-h-[40px]">
+      <button type="button" data-nav-tab="dictionary" class="bottom-nav-tab flex items-center justify-center gap-1.5 px-4 sm:px-5 py-2 rounded-full text-xs font-extrabold whitespace-nowrap min-h-[40px]">
         <i data-lucide="library" class="w-4 h-4 shrink-0"></i>
         <span>Cards</span>
-      </button>
-      <button type="button" data-nav-tab="account" class="bottom-nav-tab flex items-center gap-1.5 px-3.5 sm:px-4 py-2 rounded-full text-xs font-extrabold whitespace-nowrap min-h-[40px]">
-        <i data-lucide="user-circle" class="w-4 h-4 shrink-0"></i>
-        <span>Account</span>
       </button>
     </div>
   </nav>
@@ -3720,6 +3711,10 @@
         btn.classList.toggle("is-active", isActive);
         btn.setAttribute("aria-current", isActive ? "page" : "false");
       });
+      const brandBtn = document.getElementById("brandHomeBtn");
+      if (brandBtn) {
+        brandBtn.setAttribute("aria-current", state.activeTab === "account" ? "page" : "false");
+      }
     }
 
     const MAIN_BGM_TABS = new Set(["learn", "review", "games", "dictionary", "account"]);
@@ -4142,70 +4137,6 @@
       document.getElementById("statTotalReviews").textContent = `${state.totalReviews.toLocaleString()} reviews`;
       document.getElementById("statXP").textContent = state.xp.toLocaleString();
       document.getElementById("statLessonsDone").textContent = `${lessonsDone} / ${TOTAL_LESSONS} lessons`;
-
-      const bars = document.getElementById("unitStatsBars");
-      const islands = (window.SUGBO_ARCHIPELAGO_DATA && window.SUGBO_ARCHIPELAGO_DATA.ISLANDS) || [];
-      if (islands.length) {
-        bars.innerHTML = islands.map(isl => {
-          const islUnits = UNITS.filter(u => u.islandId === isl.id);
-          const totalUnits = islUnits.length;
-          const totalL = totalUnits * 10;
-          let doneL = 0;
-          let conqueredUnits = 0;
-          islUnits.forEach(u => {
-            const p = getUnitProgress(u.id);
-            doneL += p.done;
-            if (p.done >= p.total) conqueredUnits++;
-          });
-          const pct = Math.round((doneL / Math.max(1, totalL)) * 100);
-          const unitChips = islUnits.map(u => {
-            const p = getUnitProgress(u.id);
-            const done = p.done >= p.total;
-            const unlocked = isUnitUnlocked(u.id);
-            const cls = done
-              ? "bg-amber-100 text-amber-800 border-amber-300"
-              : unlocked
-                ? "bg-emerald-50 text-emerald-700 border-emerald-300"
-                : "bg-slate-100 text-slate-400 border-slate-200";
-            return `<span class="px-2 py-0.5 rounded-lg border text-[10px] font-bold ${cls}" title="${escapeHtml(u.subregionName)}: ${p.done}/10">U${u.id}${u.isCapital ? "★" : ""} ${p.done}/10</span>`;
-          }).join("");
-          return `
-            <div class="surface-subtle bg-slate-50 rounded-2xl border border-slate-200 p-3.5 space-y-2">
-              <div class="flex items-center justify-between gap-2 text-xs font-extrabold">
-                <div class="min-w-0 truncate">
-                  <span class="word-headword text-sm">${escapeHtml(isl.name)}</span>
-                  <span class="word-sub font-semibold ml-1.5">Units ${isl.unitStart}&ndash;${isl.unitEnd}</span>
-                </div>
-                <span class="font-mono-num text-emerald-600 shrink-0">${conqueredUnits}/${totalUnits} regions (${pct}%)</span>
-              </div>
-              <div class="h-2.5 bg-slate-200/80 rounded-full overflow-hidden">
-                <div class="h-full ${conqueredUnits === totalUnits ? "bg-amber-400" : "bg-[#58cc02]"} rounded-full transition-all" style="width: ${pct}%"></div>
-              </div>
-              <div class="flex flex-wrap gap-1 pt-0.5">${unitChips}</div>
-            </div>
-          `;
-        }).join("");
-      } else {
-        bars.innerHTML = UNITS.map(u => {
-          const totalL = u.endLesson - u.startLesson + 1;
-          let doneL = 0;
-          for (let l = u.startLesson; l <= u.endLesson; l++) {
-            if (state.completedLessons[l]) doneL++;
-          }
-          const pct = Math.round((doneL / totalL) * 100);
-          return `
-            <div class="space-y-1">
-              <div class="flex justify-between text-xs font-bold gap-2">
-                <span class="truncate">${u.name}</span>
-                <span class="text-slate-500 shrink-0">${doneL}/${totalL} (${pct}%)</span>
-              </div>
-              <div class="h-3 bg-slate-100 rounded-full overflow-hidden">
-                <div class="h-full bg-[#58cc02] rounded-full transition-all" style="width: ${pct}%"></div>
-              </div>
-            </div>
-          `;
-        }).join("");
-      }
     }
 
     function rerenderActiveView() {
@@ -5756,11 +5687,7 @@
       if (brandHomeBtn) {
         brandHomeBtn.addEventListener("click", () => {
           if (window.SugboFX) window.SugboFX.click();
-          if (state.activeTab === "learn" && window.SugboArchipelago) {
-            window.SugboArchipelago.zoomOut();
-          } else {
-            switchTab("learn");
-          }
+          switchTab("account");
         });
       }
 
