@@ -787,6 +787,7 @@
     activeGame = null;
     checkpointContext = null;
     setActiveState(false);
+    hideHeaderGameControls();
     deactivateGameTheme();
 
     const hubEl = document.getElementById("gamesHubWrap");
@@ -843,6 +844,52 @@
     }
   }
 
+  function bindHeaderGameControls() {
+    const groupEl = document.getElementById("headerGameGroup");
+    if (!groupEl || groupEl.dataset.bound === "1") return;
+    groupEl.dataset.bound = "1";
+
+    const backBtn = document.getElementById("headerGameBackBtn");
+    if (backBtn) {
+      backBtn.addEventListener("click", () => {
+        fx().click();
+        if (checkpointContext) {
+          const onBack = checkpointContext.onBack;
+          stopActiveGame();
+          if (typeof onBack === "function") onBack();
+        } else {
+          renderHub();
+        }
+      });
+    }
+
+    const restartBtn = document.getElementById("headerGameRestartBtn");
+    if (restartBtn) {
+      restartBtn.addEventListener("click", (e) => {
+        fx().click();
+        const origin = extractOriginFromEvent(e, e.currentTarget);
+        if (checkpointContext) {
+          launchCheckpointGame(Object.assign({}, checkpointContext, { origin }));
+        } else if (activeGame) {
+          launchGame(activeGame, origin);
+        }
+      });
+    }
+  }
+
+  function showHeaderGameControls() {
+    bindHeaderGameControls();
+    const groupEl = document.getElementById("headerGameGroup");
+    if (!groupEl) return;
+    groupEl.classList.remove("hidden");
+    hydrateIconsIn(groupEl);
+  }
+
+  function hideHeaderGameControls() {
+    const groupEl = document.getElementById("headerGameGroup");
+    if (groupEl) groupEl.classList.add("hidden");
+  }
+
   // =========================================================================
   // SHARED GAME SHELL & END-OF-RUN SUMMARY
   // =========================================================================
@@ -859,39 +906,11 @@
     if (!stageEl) return;
     stageEl.classList.remove("hidden");
 
-    const subtitleText = isCheckpoint
-      ? (checkpointContext.subtitleLabel || `Lesson ${checkpointContext.lessonNum} · Checkpoint #${checkpointContext.checkpointNumber}`)
-      : `${poolInfo.usedStarterFallback ? "Starter Preview Pool" : `Your ${poolInfo.studiedCount} Studied Words`}`;
-
     stageEl.innerHTML = `
       <div class="max-w-3xl mx-auto space-y-3 sm:space-y-4 fade-in" id="activeGameRoot" data-game="${meta.id}" data-checkpoint="${isCheckpoint ? "1" : "0"}">
-        <!-- Unified Game HUD Bar (two crisp rows on mobile so titles never truncate, single row on sm+) -->
-        <div class="surface-card game-panel-card bg-white rounded-2xl border-2 ${isCheckpoint ? "border-emerald-300" : "border-slate-200"} px-3.5 py-2.5 sm:px-4 sm:py-3 flex flex-wrap sm:flex-nowrap items-center justify-between gap-2 sm:gap-3">
-          <div class="flex items-center gap-2.5 min-w-0 flex-1 order-1">
-            ${
-              isCheckpoint
-                ? `<div class="w-10 h-10 rounded-xl shrink-0 overflow-hidden shadow-sm" aria-hidden="true">
-                    ${renderGameLogoSvg(meta.id)}
-                  </div>`
-                : `<button type="button" id="gameBackBtn" aria-label="Back to Games" class="p-2 rounded-xl border border-slate-200 hover:bg-slate-100 text-slate-600 min-w-[40px] min-h-[40px] flex items-center justify-center shrink-0 game-hud-btn">
-                    <i data-lucide="arrow-left" class="w-4 h-4"></i>
-                  </button>`
-            }
-            <div class="min-w-0 flex-1">
-              <div class="word-headword font-black text-sm sm:text-base leading-tight truncate">${esc(meta.title)}</div>
-              <div class="text-[11px] word-sub truncate">${esc(subtitleText)}</div>
-            </div>
-          </div>
-
-          <div class="flex items-center gap-1.5 shrink-0 order-2 sm:order-3">
-            <button type="button" id="gameRestartBtn" aria-label="Restart Game" title="Restart" class="p-2 rounded-xl border border-slate-200 hover:bg-slate-100 text-slate-600 min-w-[40px] min-h-[40px] flex items-center justify-center game-hud-btn">
-              <i data-lucide="rotate-ccw" class="w-4 h-4"></i>
-            </button>
-          </div>
-
-          <div class="w-full sm:w-auto flex items-center justify-around sm:justify-end gap-3 sm:gap-4 shrink-0 order-3 sm:order-2 pt-2 sm:pt-0 border-t sm:border-t-0 border-slate-200/70 game-hud-stats-row" id="gameHudStats">
-            ${statsHtml}
-          </div>
+        <!-- Unified Compact Game Stats Bar -->
+        <div class="surface-card game-panel-card bg-white rounded-2xl border-2 ${isCheckpoint ? "border-emerald-300" : "border-slate-200"} px-3.5 py-2.5 sm:px-5 sm:py-3 flex items-center justify-around sm:justify-evenly gap-3 sm:gap-6" id="gameHudStats">
+          ${statsHtml}
         </div>
 
         <!-- Game Playfield -->
@@ -904,23 +923,7 @@
       </div>
     `;
 
-    const backBtn = document.getElementById("gameBackBtn");
-    if (backBtn) {
-      backBtn.addEventListener("click", () => {
-        fx().click();
-        renderHub();
-      });
-    }
-
-    document.getElementById("gameRestartBtn").addEventListener("click", (e) => {
-      fx().click();
-      const origin = extractOriginFromEvent(e, e.currentTarget);
-      if (checkpointContext) {
-        launchCheckpointGame(Object.assign({}, checkpointContext, { origin }));
-      } else {
-        launchGame(meta.id, origin);
-      }
-    });
+    showHeaderGameControls();
     hydrateIconsIn(stageEl);
   }
 
@@ -2852,8 +2855,8 @@
     dispatchGame(gameId, poolInfo, origin);
   }
 
-  function launchCheckpointGame({ gameId, containerEl, lessonWords, checkpointNumber = 1, lessonNum = 1, onComplete, origin, isReviewFinale = false, subtitleLabel = "", continueLabel = "" }) {
-    checkpointContext = { gameId, containerEl, lessonWords, checkpointNumber, lessonNum, onComplete, isReviewFinale, subtitleLabel, continueLabel };
+  function launchCheckpointGame({ gameId, containerEl, lessonWords, checkpointNumber = 1, lessonNum = 1, onComplete, onBack, origin, isReviewFinale = false, subtitleLabel = "", continueLabel = "" }) {
+    checkpointContext = { gameId, containerEl, lessonWords, checkpointNumber, lessonNum, onComplete, onBack, isReviewFinale, subtitleLabel, continueLabel };
     const poolInfo = buildCheckpointPoolInfo(lessonWords, lessonNum, checkpointNumber);
     dispatchGame(gameId, poolInfo, origin);
   }
@@ -2861,6 +2864,7 @@
   function init(config) {
     host = config;
     bindGlobalTapTracker();
+    bindHeaderGameControls();
     const gridEl = document.getElementById("gamesCatalogGrid");
     if (gridEl && !gridEl.dataset.bound) {
       gridEl.dataset.bound = "1";
@@ -2880,6 +2884,7 @@
     activeGame = null;
     checkpointContext = null;
     setActiveState(false);
+    hideHeaderGameControls();
     deactivateGameTheme();
   }
 
