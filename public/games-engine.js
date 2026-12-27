@@ -140,11 +140,38 @@
   }
 
   function compactMeaning(text, maxLen = 54) {
-    const firstSense = (String(text || "").split(/\s*;\s*/)[0] || String(text || "")).trim();
-    if (firstSense.length <= maxLen) return firstSense;
-    const firstTwo = firstSense.split(/\s*,\s*/).slice(0, 2).join(", ");
-    if (firstTwo.length <= maxLen) return firstTwo;
-    return firstSense.slice(0, maxLen - 1).trimEnd() + "…";
+    const clean = String(text || "").trim();
+    if (!clean) return "";
+    if (clean.length <= maxLen) return clean;
+    const parts = clean.split(/\s+\/\s+/).map((s) => s.trim()).filter(Boolean);
+    if (parts.length > 1) {
+      let out = parts[0];
+      for (let i = 1; i < parts.length; i++) {
+        const next = `${out} / ${parts[i]}`;
+        if (next.length <= maxLen) out = next;
+        else break;
+      }
+      if (out.length <= maxLen) return out;
+    }
+    return clean.slice(0, maxLen - 1).trimEnd() + "…";
+  }
+
+  function renderGameNotesPillsHtml(notes, opts = {}) {
+    if (!Array.isArray(notes) || !notes.length) return "";
+    const { lang = "English", compact = false, maxPills = 1, centered = false } = opts;
+    const list = Number.isFinite(maxPills) ? notes.slice(0, maxPills) : notes;
+    if (!list.length) return "";
+    const langKey = String(lang || "").toLowerCase();
+    const toneCls = langKey === "tagalog" ? " def-pill-tl" : langKey === "english" ? " def-pill-en" : "";
+    const compactCls = compact ? " def-pill-compact" : "";
+    const wrapCls = centered ? "def-pills is-centered" : "def-pills";
+    return `<span class="${wrapCls}">${list.map((n) => `<span class="def-pill${toneCls}${compactCls}">${esc(n)}</span>`).join("")}</span>`;
+  }
+
+  function renderGameMeaningHtml(text, notes, opts = {}) {
+    const pillsHtml = renderGameNotesPillsHtml(notes, opts);
+    const textCls = opts.textClass ? ` class="${opts.textClass}"` : "";
+    return `<span${textCls}>${esc(text)}</span>${pillsHtml}`;
   }
 
   function hasDistinctTagalog(entry) {
@@ -186,17 +213,19 @@
 
     const enText = compactMeaning(entry.enClean, opts.maxLen || 54);
     const tlText = canTl ? compactMeaning(entry.tlClean, opts.maxLen || 54) : enText;
+    const enNotes = Array.isArray(entry.enSafeNotes) ? entry.enSafeNotes : [];
+    const tlNotes = canTl && Array.isArray(entry.tlSafeNotes) ? entry.tlSafeNotes : [];
 
     switch (mode) {
       case "ceb_tl":
-        return { mode, fromLang: "Cebuano", toLang: "Tagalog", promptText: entry.word, answerText: tlText };
+        return { mode, fromLang: "Cebuano", toLang: "Tagalog", promptText: entry.word, answerText: tlText, promptNotes: [], answerNotes: tlNotes };
       case "ceb_en":
-        return { mode, fromLang: "Cebuano", toLang: "English", promptText: entry.word, answerText: enText };
+        return { mode, fromLang: "Cebuano", toLang: "English", promptText: entry.word, answerText: enText, promptNotes: [], answerNotes: enNotes };
       case "tl_ceb":
-        return { mode, fromLang: "Tagalog", toLang: "Cebuano", promptText: tlText, answerText: entry.word };
+        return { mode, fromLang: "Tagalog", toLang: "Cebuano", promptText: tlText, answerText: entry.word, promptNotes: tlNotes, answerNotes: [] };
       case "en_ceb":
       default:
-        return { mode: "en_ceb", fromLang: "English", toLang: "Cebuano", promptText: enText, answerText: entry.word };
+        return { mode: "en_ceb", fromLang: "English", toLang: "Cebuano", promptText: enText, answerText: entry.word, promptNotes: enNotes, answerNotes: [] };
     }
   }
 
@@ -218,7 +247,7 @@
         const key = text.toLowerCase();
         if (!seen.has(key)) {
           seen.add(key);
-          out.push({ entry: w, text });
+          out.push({ entry: w, text, notes: [] });
         }
         return;
       }
@@ -226,10 +255,13 @@
       if (answerLang === "Tagalog" && requireTl && !hasTl) return;
       const useTl = answerLang === "Tagalog" && hasTl;
       const text = compactMeaning(useTl ? w.tlClean : w.enClean, maxLen);
+      const notes = useTl
+        ? (Array.isArray(w.tlSafeNotes) ? w.tlSafeNotes : [])
+        : (Array.isArray(w.enSafeNotes) ? w.enSafeNotes : []);
       const key = text.toLowerCase();
       if (text && !seen.has(key)) {
         seen.add(key);
-        out.push({ entry: w, text });
+        out.push({ entry: w, text, notes });
       }
     };
 
@@ -1170,7 +1202,7 @@
         <div class="surface-card game-panel-card bg-white rounded-2xl border-2 border-slate-200 p-3 sm:p-4 space-y-2.5">
           <div class="flex items-center justify-between gap-2 min-w-0">
             <div id="fwDirPill" class="shrink-0">${renderDirPill("Cebuano", "English")}</div>
-            <span id="fwLockedWord" class="font-black text-sm sm:text-base text-emerald-600 truncate text-right">—</span>
+            <div id="fwLockedWord" class="font-black text-sm sm:text-base text-emerald-600 min-w-0 flex flex-col items-end text-right">—</div>
           </div>
           <div id="fwChoices" class="grid grid-cols-1 sm:grid-cols-2 gap-2"></div>
         </div>
@@ -1279,16 +1311,28 @@
 
       if (changed) {
         if (dirPillEl) dirPillEl.innerHTML = renderDirPill(target.item.fromLang, target.item.toLang);
-        lockedLabel.textContent = target.item.promptText;
+        lockedLabel.innerHTML = renderGameMeaningHtml(target.item.promptText, target.item.promptNotes, {
+          lang: target.item.fromLang,
+          compact: true,
+          maxPills: 1,
+          textClass: "block truncate",
+        });
         const dists = pickChoiceDistractors(target.entry, pool, 3, target.item.toLang, 44);
         currentChoices = shuffle([
-          { text: target.item.answerText, correct: true },
-          ...dists.map((d) => ({ text: d.text, correct: false })),
+          { text: target.item.answerText, notes: target.item.answerNotes, correct: true },
+          ...dists.map((d) => ({ text: d.text, notes: d.notes, correct: false })),
         ]);
+        const hasMeaningChoices = target.item.toLang !== "Cebuano";
+        const btnHeightCls = hasMeaningChoices ? "game-choice-meaning py-2" : "game-choice-word py-2.5";
         choicesEl.innerHTML = currentChoices.map((c, idx) => `
-          <button type="button" data-idx="${idx}" class="duo-btn surface-card text-left px-3.5 py-3 rounded-2xl border-2 border-slate-200 border-b-4 hover:border-emerald-400 bg-white font-bold text-xs sm:text-sm flex items-center gap-2.5 min-h-[48px] transition-colors">
+          <button type="button" data-idx="${idx}" class="duo-btn surface-card text-left px-3.5 ${btnHeightCls} rounded-2xl border-2 border-slate-200 border-b-4 hover:border-emerald-400 bg-white font-bold text-xs sm:text-sm flex items-center gap-2.5 min-w-0 transition-colors">
             <span class="w-6 h-6 rounded-lg border border-slate-300 text-[11px] font-black flex items-center justify-center shrink-0 opacity-70">${idx + 1}</span>
-            <span class="leading-snug">${esc(c.text)}</span>
+            <span class="min-w-0 flex-1 overflow-hidden">
+              ${hasMeaningChoices
+                ? renderGameMeaningHtml(c.text, c.notes, { lang: target.item.toLang, compact: true, maxPills: 1, textClass: "block leading-tight line-clamp-2 break-words" })
+                : `<span class="block leading-snug truncate">${esc(c.text)}</span>`
+              }
+            </span>
           </button>
         `).join("");
       }
@@ -1596,6 +1640,7 @@
         word: p.entry.word,
         answer: p.letters,
         clue: item.promptText,
+        clueNotes: item.promptNotes,
         lang: item.fromLang,
         posLabel: p.entry.posTags[0]?.label || "Word",
         row: p.row,
@@ -1719,7 +1764,11 @@
 
       if (activePlacement) {
         document.getElementById("cwActiveMeta").innerHTML = `${renderDirPill(activePlacement.lang, "Cebuano", { compact: true })}<span>${activePlacement.number} ${activePlacement.dir.toUpperCase()} · ${activePlacement.answer.length}L</span>`;
-        document.getElementById("cwActiveText").textContent = activePlacement.clue;
+        document.getElementById("cwActiveText").innerHTML = renderGameMeaningHtml(activePlacement.clue, activePlacement.clueNotes, {
+          lang: activePlacement.lang,
+          compact: true,
+          maxPills: 2,
+        });
       }
 
       const renderClueList = (dir) =>
@@ -1741,6 +1790,7 @@
                   <span class="text-[10px] font-extrabold opacity-60 tabular-nums">${p.answer.length}L</span>
                 </div>
                 <div><span class="font-black mr-1">${p.number}.</span>${esc(p.clue)}</div>
+                ${renderGameNotesPillsHtml(p.clueNotes, { lang: p.lang, compact: true, maxPills: 1 })}
               </button>
             `;
           })
@@ -1940,6 +1990,7 @@
           word: cand.entry.word,
           answer: cand.letters,
           clue: item.promptText,
+          clueNotes: item.promptNotes,
           lang: item.fromLang,
           posLabel: cand.entry.posTags[0]?.label || "Word",
           cells,
@@ -2027,6 +2078,7 @@
               <span class="text-[10px] font-extrabold uppercase opacity-65 shrink-0 tabular-nums">${p.answer.length}L</span>
             </div>
             <div class="font-bold leading-snug">${esc(p.clue)}</div>
+            ${renderGameNotesPillsHtml(p.clueNotes, { lang: p.lang, compact: true, maxPills: 1 })}
             ${done ? `<div class="mt-0.5 font-black text-emerald-700 ws-clue-word text-sm">✓ ${esc(p.word)}</div>` : ""}
           </div>
         `;
@@ -2135,8 +2187,8 @@
       chosen.flatMap((entry) => {
         const item = pickRandomDirection(entry, { allowedModes: ["ceb_en", "ceb_tl"] });
         return [
-          { uid: `c_${entry.rank}`, rank: entry.rank, kind: "ceb", label: entry.word, sub: "Cebuano", partnerLang: item.toLang },
-          { uid: `m_${entry.rank}`, rank: entry.rank, kind: "mean", label: item.answerText, sub: item.toLang, partnerLang: "Cebuano" },
+          { uid: `c_${entry.rank}`, rank: entry.rank, kind: "ceb", label: entry.word, notes: [], sub: "Cebuano", partnerLang: item.toLang },
+          { uid: `m_${entry.rank}`, rank: entry.rank, kind: "mean", label: item.answerText, notes: item.answerNotes, sub: item.toLang, partnerLang: "Cebuano" },
         ];
       })
     );
@@ -2179,13 +2231,14 @@
       gridEl.innerHTML = deck.map((card, idx) => {
         const isMatched = matchedRanks.has(card.rank);
         const isUp = isMatched || flipped.includes(idx);
+        const hasNotes = card.kind === "mean" && Array.isArray(card.notes) && card.notes.length > 0;
         const frontStyle = card.kind === "ceb"
           ? "mf-card-ceb border-emerald-400 bg-emerald-50 text-emerald-950"
           : card.sub === "Tagalog"
           ? "mf-card-tl border-violet-400 bg-violet-50 text-violet-950"
           : "mf-card-mean border-sky-400 bg-sky-50 text-sky-950";
         return `
-          <button type="button" data-idx="${idx}" ${isMatched ? "disabled" : ""} class="mf-card relative h-[5.5rem] sm:h-28 rounded-2xl border-2 p-1.5 sm:p-2.5 flex flex-col items-center justify-center text-center transition-[transform,border-color,background-color,opacity] duration-200 ${
+          <button type="button" data-idx="${idx}" ${isMatched ? "disabled" : ""} class="mf-card relative h-[5.5rem] sm:h-28 w-full min-w-0 overflow-hidden rounded-2xl border-2 p-1.5 sm:p-2 flex flex-col items-center justify-center text-center transition-[transform,border-color,background-color,opacity] duration-200 ${
             isMatched
               ? "mf-card-matched border-emerald-300 bg-emerald-50/60 opacity-55 scale-[0.97]"
               : isUp
@@ -2194,8 +2247,9 @@
           }">
             ${
               isUp
-                ? `<span class="text-[8px] sm:text-[9px] font-extrabold uppercase tracking-wider opacity-65">${esc(card.sub)}</span>
-                   <span class="font-extrabold ${card.kind === "ceb" ? "text-xs sm:text-lg" : "text-[11px] sm:text-sm leading-tight"} mt-0.5 break-words line-clamp-3">${esc(card.label)}</span>`
+                ? `<span class="text-[8px] sm:text-[9px] font-extrabold uppercase tracking-wider opacity-65 shrink-0">${esc(card.sub)}</span>
+                   <span class="font-extrabold ${card.kind === "ceb" ? "text-xs sm:text-lg" : "text-[11px] sm:text-[13px] leading-tight"} mt-0.5 w-full break-words ${hasNotes ? "line-clamp-2" : "line-clamp-3"}">${esc(card.label)}</span>
+                   ${hasNotes ? `<span class="w-full max-w-full overflow-hidden shrink-0">${renderGameNotesPillsHtml(card.notes, { lang: card.sub, compact: true, maxPills: 1, centered: true })}</span>` : ""}`
                 : `<span class="mf-q-badge w-8 h-8 sm:w-9 sm:h-9 rounded-xl bg-amber-50 text-amber-500 flex items-center justify-center font-black text-base sm:text-lg">?</span>`
             }
           </button>
@@ -2277,11 +2331,14 @@
     const rounds = selectedEntries.map((entry) => {
       const options = [];
       const cebLetters = normLetters(entry.word);
+      const enNotes = Array.isArray(entry.enSafeNotes) ? entry.enSafeNotes : [];
+      const tlNotes = Array.isArray(entry.tlSafeNotes) ? entry.tlSafeNotes : [];
       if (cebLetters.length >= 2) {
         options.push({
           fromLang: "English",
           toLang: "Cebuano",
           promptText: compactMeaning(entry.enClean),
+          promptNotes: enNotes,
           answerDisplay: entry.word,
           answerLetters: cebLetters,
         });
@@ -2290,6 +2347,7 @@
             fromLang: "Tagalog",
             toLang: "Cebuano",
             promptText: compactMeaning(entry.tlClean),
+            promptNotes: tlNotes,
             answerDisplay: entry.word,
             answerLetters: cebLetters,
           });
@@ -2301,6 +2359,7 @@
           fromLang: "Cebuano",
           toLang: "English",
           promptText: entry.word,
+          promptNotes: [],
           answerDisplay: singleEn.display,
           answerLetters: singleEn.letters,
         });
@@ -2312,6 +2371,7 @@
             fromLang: "Cebuano",
             toLang: "Tagalog",
             promptText: entry.word,
+            promptNotes: [],
             answerDisplay: singleTl.display,
             answerLetters: singleTl.letters,
           });
@@ -2321,6 +2381,7 @@
         fromLang: "English",
         toLang: "Cebuano",
         promptText: compactMeaning(entry.enClean),
+        promptNotes: enNotes,
         answerDisplay: entry.word,
         answerLetters: cebLetters || "CEB",
       };
@@ -2522,7 +2583,11 @@
       document.getElementById("scScore").textContent = String(score);
       document.getElementById("scStreak").textContent = `${streak}×`;
       document.getElementById("scMeta").innerHTML = renderDirPill(round.fromLang, round.toLang);
-      document.getElementById("scClue").textContent = round.promptText;
+      document.getElementById("scClue").innerHTML = renderGameMeaningHtml(round.promptText, round.promptNotes, {
+        lang: round.fromLang,
+        maxPills: 2,
+        centered: true,
+      });
       buildTilesDom();
     }
 
@@ -2775,18 +2840,28 @@
       const q = pickRandomDirection(entry);
 
       document.getElementById("sbDir").innerHTML = renderDirPill(q.fromLang, q.toLang);
-      document.getElementById("sbPrompt").textContent = q.promptText;
+      document.getElementById("sbPrompt").innerHTML = renderGameMeaningHtml(q.promptText, q.promptNotes, {
+        lang: q.fromLang,
+        maxPills: 2,
+      });
 
       const dists = pickChoiceDistractors(entry, pool, 3, q.toLang);
       currentChoices = shuffle([
-        { label: q.answerText, correct: true },
-        ...dists.map((d) => ({ label: d.text, correct: false })),
+        { label: q.answerText, notes: q.answerNotes, correct: true },
+        ...dists.map((d) => ({ label: d.text, notes: d.notes, correct: false })),
       ]);
 
+      const hasMeaningChoices = q.toLang !== "Cebuano";
+      const btnHeightCls = hasMeaningChoices ? "game-choice-meaning py-2" : "game-choice-word py-3";
       choicesEl.innerHTML = currentChoices.map((c, idx) => `
-        <button type="button" data-idx="${idx}" class="duo-btn surface-card text-left px-4 py-3.5 rounded-2xl border-2 border-slate-200 border-b-4 hover:border-orange-400 bg-white font-bold text-sm flex items-center gap-2.5 min-h-[52px]">
+        <button type="button" data-idx="${idx}" class="duo-btn surface-card text-left px-4 ${btnHeightCls} rounded-2xl border-2 border-slate-200 border-b-4 hover:border-orange-400 bg-white font-bold text-sm flex items-center gap-2.5 min-w-0">
           <span class="w-6 h-6 rounded-lg border border-slate-300 text-[11px] font-black flex items-center justify-center shrink-0 opacity-70">${idx + 1}</span>
-          <span class="leading-snug">${esc(c.label)}</span>
+          <span class="min-w-0 flex-1 overflow-hidden">
+            ${hasMeaningChoices
+              ? renderGameMeaningHtml(c.label, c.notes, { lang: q.toLang, compact: true, maxPills: 1, textClass: "block leading-tight line-clamp-2 break-words" })
+              : `<span class="block leading-snug truncate">${esc(c.label)}</span>`
+            }
+          </span>
         </button>
       `).join("");
     }
@@ -2917,18 +2992,27 @@
       const q = pickRandomDirection(entry);
       const wantTrue = pool.length < 2 || Math.random() < 0.5;
       let shown = q.answerText;
+      let shownNotes = q.answerNotes;
       let isTrue = true;
       if (!wantTrue) {
         const d = pickChoiceDistractors(entry, pool, 1, q.toLang)[0];
-        if (d) { shown = d.text; isTrue = false; }
+        if (d) { shown = d.text; shownNotes = d.notes; isTrue = false; }
       }
       curQ = { entry, promptText: q.promptText, actual: q.answerText, shown, isTrue, fromLang: q.fromLang, toLang: q.toLang };
       cardTime = Math.max(2.9, 5.2 - Math.min(2.2, streak * 0.16));
       cardRemaining = cardTime;
 
       document.getElementById("tfPos").innerHTML = renderDirPill(q.fromLang, q.toLang);
-      document.getElementById("tfWord").textContent = q.promptText;
-      document.getElementById("tfMeaning").textContent = shown;
+      document.getElementById("tfWord").innerHTML = renderGameMeaningHtml(q.promptText, q.promptNotes, {
+        lang: q.fromLang,
+        maxPills: 2,
+        centered: true,
+      });
+      document.getElementById("tfMeaning").innerHTML = renderGameMeaningHtml(shown, shownNotes, {
+        lang: q.toLang,
+        maxPills: 2,
+        centered: true,
+      });
       barEl.style.transform = "scaleX(1)";
     }
 
