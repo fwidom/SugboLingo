@@ -778,10 +778,37 @@
       ],
       perc: ["K", "H", "R", "H", "", "R", "K", "H", "K", "H", "R", "H", "K", "R", "H", "R"],
     },
+    lesson_festive: {
+      id: "lesson_festive",
+      title: "Sinulog Streak Fiesta",
+      mood: "Festive Torchlight Celebration",
+      bpm: 136,
+      stepsPerBeat: 2,
+      filterHz: 2650,
+      tropicalShimmer: true,
+      leadWave: "triangle",
+      bassWave: "triangle",
+      chordWave: "sine",
+      leadGain: 0.072,
+      bassGain: 0.076,
+      chordGain: 0.042,
+      // Joyful D major Sinulog fiesta fanfare melody
+      lead:    [74, 78, 81, null, 86, 85, 81, 78, 79, 83, 86, null, 85, 81, 88, 86],
+      altLead: [86, 88, 90, null, 86, 85, 81, 83, 86, null, 85, 83, 81, 85, 88, 86],
+      bass:    [50, null, 57, null, 50, 54, 57, null, 43, null, 50, null, 45, 49, 52, 57],
+      chords: [
+        [62, 66, 69], null, [66, 69, 74], null,
+        [62, 66, 69], null, [66, 69, 74], null,
+        [67, 71, 74], null, [67, 71, 74], null,
+        [69, 73, 76], null, [69, 73, 76], null,
+      ],
+      perc: ["K", "H", "R", "H", "K", "R", "S", "H", "K", "H", "R", "H", "K", "R", "S", "R"],
+    },
   };
 
   let desiredMusicId = null;
   let activeMusicId = null;
+  let musicPaused = false;
   let musicTimer = null;
   let musicBus = null;
   let musicFilter = null;
@@ -1330,6 +1357,7 @@
         scramble: 12.0,
         sentence_builder: 12.2,
         pirate_victory: 13.2,
+        lesson_festive: 13.8,
         true_false: 11.4,
         memory_flip: 9.4,
         speed_blitz: 10.6,
@@ -1394,6 +1422,7 @@
   function startMusic(gameId) {
     if (!MUSIC_TRACKS[gameId]) return false;
     desiredMusicId = gameId;
+    musicPaused = false;
     if (activeMusicId === gameId && musicTimer) {
       if (audioCtx && audioCtx.state === "suspended") {
         audioCtx.resume().catch(() => {});
@@ -1405,7 +1434,20 @@
 
   function stopMusic() {
     desiredMusicId = null;
+    musicPaused = false;
     stopMusicLoopOnly();
+  }
+
+  function pauseMusic() {
+    musicPaused = true;
+    stopMusicLoopOnly();
+  }
+
+  function resumeMusic() {
+    musicPaused = false;
+    if (desiredMusicId && musicEnabled && soundCheckFn() && !document.hidden) {
+      beginMusicPlayback(desiredMusicId);
+    }
   }
 
   function isMusicEnabled() {
@@ -1416,7 +1458,7 @@
     musicEnabled = Boolean(enabled);
     if (!musicEnabled) {
       stopMusicLoopOnly();
-    } else if (desiredMusicId && soundCheckFn()) {
+    } else if (desiredMusicId && soundCheckFn() && !musicPaused) {
       beginMusicPlayback(desiredMusicId);
     }
     return musicEnabled;
@@ -1431,7 +1473,7 @@
       stopMusicLoopOnly();
       teardownOceanNodes();
     } else {
-      if (desiredMusicId && musicEnabled && !activeMusicId) {
+      if (desiredMusicId && musicEnabled && !activeMusicId && !musicPaused) {
         beginMusicPlayback(desiredMusicId);
       }
       if (oceanWanted && ambienceEnabled && !oceanActive) {
@@ -1457,7 +1499,7 @@
     if (!soundCheckFn()) return;
     if (audioCtx && audioCtx.state === "suspended") {
       audioCtx.resume().then(() => {
-        if (desiredMusicId && musicEnabled && soundCheckFn() && !document.hidden) {
+        if (desiredMusicId && musicEnabled && soundCheckFn() && !document.hidden && !musicPaused) {
           if (!activeMusicId) {
             beginMusicPlayback(desiredMusicId);
           } else {
@@ -1469,7 +1511,7 @@
         }
       }).catch(() => {});
     } else if (!audioCtx && !document.hidden) {
-      if (desiredMusicId && musicEnabled) {
+      if (desiredMusicId && musicEnabled && !musicPaused) {
         beginMusicPlayback(desiredMusicId);
       }
       if (oceanWanted && ambienceEnabled && !oceanActive) {
@@ -1487,7 +1529,7 @@
         stopMusicLoopOnly();
         teardownOceanNodes();
       } else {
-        if (desiredMusicId && musicEnabled && soundCheckFn()) {
+        if (desiredMusicId && musicEnabled && soundCheckFn() && !musicPaused) {
           beginMusicPlayback(desiredMusicId);
         }
         if (oceanWanted && ambienceEnabled && soundCheckFn()) {
@@ -1503,6 +1545,30 @@
     }
   }
 
+  function streakIgnite() {
+    if (!soundCheckFn()) return;
+    const ac = ensureAudio();
+    if (!ac) return;
+    try {
+      const now = ac.currentTime;
+      const notes = [587.33, 739.99, 880.0, 1174.66, 1479.98];
+      notes.forEach((freq, i) => {
+        const osc = ac.createOscillator();
+        const g = ac.createGain();
+        osc.type = i >= 3 ? "triangle" : "sine";
+        const t = now + i * 0.068;
+        osc.frequency.setValueAtTime(freq, t);
+        g.gain.setValueAtTime(0.0001, t);
+        g.gain.linearRampToValueAtTime(0.12, t + 0.018);
+        g.gain.exponentialRampToValueAtTime(0.0001, t + 0.34);
+        osc.connect(g);
+        g.connect(masterOut || ac.destination);
+        osc.start(t);
+        osc.stop(t + 0.36);
+      });
+    } catch (_) {}
+  }
+
   window.SugboFX = {
     configure,
     click,
@@ -1515,6 +1581,7 @@
     splash,
     laser,
     fanfare,
+    streakIgnite,
     gameOver,
     seagull,
     boatBell,
@@ -1536,6 +1603,8 @@
     pulse,
     startMusic,
     stopMusic,
+    pauseMusic,
+    resumeMusic,
     isMusicEnabled,
     setMusicEnabled,
     toggleMusic,

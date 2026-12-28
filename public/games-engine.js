@@ -81,9 +81,14 @@
   let checkpointContext = null; // { gameId, containerEl, lessonWords, checkpointNumber, lessonNum, onComplete }
   let keydownHandler = null;
   let resizeHandler = null;
+  let pauseKeydownHandler = null;
+  let visibilityPauseHandler = null;
   let rafId = null;
   let intervalId = null;
-  let timeoutIds = [];
+  let managedTimeouts = [];
+  let managedIntervals = [];
+  let isPaused = false;
+  let gameEnded = false;
   let gameScores = loadGameScores();
 
   function loadGameScores() {
@@ -103,13 +108,640 @@
     } catch (_) {}
   }
 
+  const MASCOT_MOOD_CLASSES = [
+    "mood-idle",
+    "mood-happy",
+    "mood-cheer",
+    "mood-oops",
+    "mood-rest",
+    "mood-hurt",
+    "mood-taunt",
+    "mood-defeated",
+  ];
+  const MASCOT_POS_ALL = ["left", "left-mid", "center", "right-mid", "right"];
+  const MASCOT_POS_WIDE = ["left", "center", "right"];
+  const MASCOT_POS_CLASSES = MASCOT_POS_ALL.map((p) => `sl-mascot-pos-${p}`);
+  const mascotLastPosByScope = new Map();
+  const mascotResetTimers = new WeakMap();
+  const mascotEnterTimers = new WeakMap();
+  let mascotUidSeq = 0;
+
+  function getCompanionPawsEl(el) {
+    if (!el || !el.id) return null;
+    const scope = el.parentElement || document;
+    return scope.querySelector(`[data-paws-for="${el.id}"]`);
+  }
+
+  function playMascotEntrance(target) {
+    const el = typeof target === "string" ? document.getElementById(target) : target;
+    if (!el || !el.classList) return;
+    const pawsEl = getCompanionPawsEl(el);
+    const prevTimer = mascotEnterTimers.get(el);
+    if (prevTimer) {
+      clearTimeout(prevTimer);
+      mascotEnterTimers.delete(el);
+    }
+    const hostEl = el.closest && el.closest(".sl-mascot-host");
+    const targets = pawsEl ? [el, pawsEl] : [el];
+    targets.forEach((node) => node.classList.remove("is-entering"));
+    if (hostEl) hostEl.classList.remove("is-mascot-entering");
+    void el.offsetWidth;
+    targets.forEach((node) => node.classList.add("is-entering"));
+    if (hostEl) hostEl.classList.add("is-mascot-entering");
+    const t = setTimeout(() => {
+      mascotEnterTimers.delete(el);
+      if (!el.isConnected) return;
+      const latestPaws = getCompanionPawsEl(el);
+      (latestPaws ? [el, latestPaws] : [el]).forEach((node) => node.classList.remove("is-entering"));
+      if (hostEl && hostEl.isConnected) hostEl.classList.remove("is-mascot-entering");
+    }, 1150);
+    mascotEnterTimers.set(el, t);
+  }
+
+  function pickMascotPosition(scopeKey = "hud", allowedPositions = MASCOT_POS_ALL) {
+    const list = Array.isArray(allowedPositions) && allowedPositions.length
+      ? allowedPositions
+      : MASCOT_POS_ALL;
+    const prev = mascotLastPosByScope.get(scopeKey);
+    const candidates = list.length > 1 ? list.filter((p) => p !== prev) : list;
+    const chosen = candidates[Math.floor(Math.random() * candidates.length)] || list[0];
+    mascotLastPosByScope.set(scopeKey, chosen);
+    return chosen;
+  }
+
+  function applyMascotPosition(target, pos = "center") {
+    const el = typeof target === "string" ? document.getElementById(target) : target;
+    if (!el || !el.classList) return;
+    const safePos = MASCOT_POS_ALL.includes(pos) ? pos : "center";
+    const pawsEl = getCompanionPawsEl(el);
+    [el, pawsEl].forEach((node) => {
+      if (!node || !node.classList) return;
+      MASCOT_POS_CLASSES.forEach((cls) => node.classList.remove(cls));
+      node.classList.add(`sl-mascot-pos-${safePos}`);
+      node.dataset.mascotPos = safePos;
+    });
+  }
+
+  function ensureMascotClearance(target, containerEl) {
+    const el = typeof target === "string" ? document.getElementById(target) : target;
+    if (!el || !el.isConnected || el.classList.contains("hidden")) return;
+    requestAnimationFrame(() => {
+      if (!el.isConnected || el.classList.contains("hidden")) return;
+      if (window.scrollY > 8) return;
+      const rect = el.getBoundingClientRect();
+      if (!rect || rect.width < 10 || rect.height < 10) return;
+      // Top ~14% of viewBox (-16..2 out of 111.5) is hop headroom; check actual visual crown/hat top + 6px bounce cushion
+      const visualTop = rect.top + rect.height * 0.14 - 6;
+      const blockers = [
+        document.getElementById("brandCapsuleWrap"),
+        document.getElementById("headerRightPill"),
+        document.getElementById("sessionTopBar"),
+      ];
+      let maxBlockerBottom = 0;
+      blockers.forEach((blk) => {
+        if (!blk || !blk.isConnected || blk.classList.contains("hidden")) return;
+        const br = blk.getBoundingClientRect();
+        if (br.width < 4 || br.height < 4) return;
+        const overlapsX = rect.right > br.left - 8 && rect.left < br.right + 8;
+        if (!overlapsX) return;
+        const fireExtra = blk.id === "headerRightPill" && blk.classList.contains("streak-on-fire") ? 6 : 2;
+        if (br.bottom + fireExtra > maxBlockerBottom) {
+          maxBlockerBottom = br.bottom + fireExtra;
+        }
+      });
+      if (maxBlockerBottom > 0 && visualTop < maxBlockerBottom + 4) {
+        const needed = Math.min(56, Math.ceil(maxBlockerBottom + 4 - visualTop));
+        const host = containerEl || el.closest(".sl-mascot-clearance-root") || el.parentElement;
+        if (host && needed > 0) {
+          const useMargin = el.parentElement === host && !host.classList.contains("sl-mascot-clearance-root");
+          const cs = window.getComputedStyle(host);
+          if (useMargin) {
+            const curMargin = parseFloat(cs.marginTop) || 0;
+            host.style.marginTop = `${Math.round(curMargin + needed)}px`;
+          } else {
+            const curPad = parseFloat(cs.paddingTop) || 0;
+            host.style.paddingTop = `${Math.round(curPad + needed)}px`;
+          }
+        }
+      }
+    });
+  }
+
+  function triggerMascotMood(target, mood = "idle", durationMs = 0) {
+    const el = typeof target === "string" ? document.getElementById(target) : target;
+    if (!el || !el.classList) return;
+    const pawsEl = getCompanionPawsEl(el);
+    const prevTimer = mascotResetTimers.get(el);
+    if (prevTimer) {
+      clearTimeout(prevTimer);
+      mascotResetTimers.delete(el);
+    }
+    const targets = pawsEl ? [el, pawsEl] : [el];
+    targets.forEach((node) => MASCOT_MOOD_CLASSES.forEach((cls) => node.classList.remove(cls)));
+    // Force reflow on repeating transient moods so the reaction animation replays cleanly
+    if (mood !== "idle" && mood !== "rest") {
+      void el.offsetWidth;
+    }
+    targets.forEach((node) => node.classList.add(`mood-${mood}`));
+    if (durationMs > 0) {
+      const t = setTimeout(() => {
+        mascotResetTimers.delete(el);
+        if (!el.isConnected) return;
+        if (el.id === "gameHudMascot" && (isPaused || gameEnded)) return;
+        const latestPaws = getCompanionPawsEl(el);
+        const resetTargets = latestPaws ? [el, latestPaws] : [el];
+        resetTargets.forEach((node) => {
+          MASCOT_MOOD_CLASSES.forEach((cls) => node.classList.remove(cls));
+          node.classList.add("mood-idle");
+        });
+      }, durationMs);
+      mascotResetTimers.set(el, t);
+    }
+  }
+
+  function reactGameHudMascot(eventType) {
+    if (gameEnded || isPaused) return;
+    const el = document.getElementById("gameHudMascot");
+    if (!el) return;
+    const isPirate = el.dataset.mascot === "pirate";
+    if (eventType === "combo") {
+      triggerMascotMood(el, isPirate ? "hurt" : "cheer", 1100);
+    } else if (eventType === "correct") {
+      triggerMascotMood(el, isPirate ? "hurt" : "happy", 760);
+    } else if (eventType === "wrong") {
+      triggerMascotMood(el, isPirate ? "taunt" : "oops", 840);
+    }
+  }
+
+  function renderTarsierMascotSvg(uid) {
+    const u = uid || `t${++mascotUidSeq}`;
+    return `
+      <svg viewBox="20 -16 136 111.5" class="sl-mascot-svg sl-mascot-back-svg" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+        <defs>
+          <clipPath id="slMascotRimClip_${u}">
+            <rect x="-80" y="-140" width="336" height="235.5" />
+          </clipPath>
+          <clipPath id="slTarsierEyeL_${u}">
+            <circle cx="74" cy="70" r="10.2" />
+          </clipPath>
+          <clipPath id="slTarsierEyeR_${u}">
+            <circle cx="102" cy="70" r="10.2" />
+          </clipPath>
+        </defs>
+        <g clip-path="url(#slMascotRimClip_${u})">
+        <g class="sl-mascot-peek-enter">
+        <g class="sl-mascot-actor">
+          <!-- Playful curled tarsier tail rising naturally from behind the card's top edge -->
+          <g class="sl-tarsier-tail" stroke="#3d1817" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M68 100 C52 100 37 94 33 83 C30 74 37 66 45 69 C50 71 50 78 45 80 C41 81 38 78 40 74 C41.5 72 44.5 73 44 75.5 C46 75 45 72.5 42.5 72 C38.5 71.5 36.5 76 38.5 81 C42 89 55 93 68 92 Z" fill="#bf895a" />
+            <path d="M40 71 C44 67 51 70 49 76 C47.5 80 42 80 40.5 76 Z" fill="#9c653a" stroke-width="2.1" />
+          </g>
+
+          <g class="sl-mascot-body-bob">
+            <!-- Extended Cozy Tarsier Shoulders & Warm Cream Chest tucked seamlessly behind the card rim -->
+            <g stroke="#3d1817" stroke-width="2.7" stroke-linejoin="round" stroke-linecap="round">
+              <path d="M61 116 L62 94 C62 86 68 82 77 83 L99 83 C108 82 114 86 114 94 L115 116 Z" fill="#ad774b" />
+              <path d="M67 84 C65 94 67 108 68 116 L108 116 C109 108 111 94 109 84 Z" fill="#bf895a" />
+              <path d="M75 85 C74 96 76 108 77 116 L99 116 C100 108 102 96 101 85 Z" fill="#f1d1a8" stroke="none" />
+            </g>
+
+            <!-- Full Logo-Faithful Tarsier Head (Sinulog Headdress, Ears, Mask, Dynamic Expressions) -->
+            <g class="sl-tarsier-head">
+              <!-- 7 Notched Sinulog Crown Feathers (exact match to logo, login & island map) -->
+              <g class="sl-tarsier-crown" stroke="#3d1817" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round">
+                <path d="M64 49 C53 45 45 40 41 32 C47 31 53 33 58 36 L55 39 L61 38 C65 41 68 44 70 48 Z" fill="#49ac54" />
+                <path d="M47 35 L64 46" fill="none" stroke="#227a34" stroke-width="1.4" />
+                <path d="M112 49 C123 45 131 40 135 32 C129 31 123 33 118 36 L121 39 L115 38 C111 41 108 44 106 48 Z" fill="#45b053" />
+                <path d="M129 35 L112 46" fill="none" stroke="#227a34" stroke-width="1.4" />
+                <path d="M70 47 C60 39 54 29 52 19 C58 20 63 24 67 28 L64 31 L69 31 C73 35 75 40 76 45 Z" fill="#fb921c" />
+                <path d="M57 24 L72 44" fill="none" stroke="#d4610e" stroke-width="1.4" />
+                <path d="M106 47 C116 39 122 29 124 19 C118 20 113 24 109 28 L112 31 L107 31 C103 35 101 40 100 45 Z" fill="#fa911a" />
+                <path d="M119 24 L104 44" fill="none" stroke="#d4610e" stroke-width="1.4" />
+                <path d="M77 45 C70 33 66 20 67 9 C73 12 78 19 81 27 L78 30 L82 31 C84 36 85 40 85 44 Z" fill="#f8d618" />
+                <path d="M71 15 L81 42" fill="none" stroke="#db9a08" stroke-width="1.4" />
+                <path d="M99 45 C106 33 110 20 109 9 C103 12 98 19 95 27 L98 30 L94 31 C92 36 91 40 91 44 Z" fill="#35abdd" />
+                <path d="M105 15 L95 42" fill="none" stroke="#1875ae" stroke-width="1.4" />
+                <path d="M83 44 C81 34 80 23 82 14 L85 16 L84 11 C85 7 86.5 4 88 2 C89.5 4 91 7 92 11 L91 16 L94 14 C96 23 95 34 93 44 Z" fill="#f1423d" />
+                <path d="M88 7 L88 42" fill="none" stroke="#b81b2a" stroke-width="1.6" />
+              </g>
+
+              <!-- Big Rounded Tarsier Ears -->
+              <g class="sl-tarsier-ear-l" stroke="#3d1817" stroke-width="2.4" stroke-linejoin="round" stroke-linecap="round">
+                <path d="M61 52 C52 45 40 45 39 51 C38 59 45 69 57 70 Z" fill="#dab38c" />
+                <path d="M59 55 C52 49 43 49 42 54 C41 60 47 66 56 67 Z" fill="#e7946d" stroke-width="1.8" />
+                <path d="M55 57 C52 56.5 50 58 52 60 C53 61.5 55 61 56.5 61" fill="#bf895a" stroke-width="1.6" />
+              </g>
+              <g class="sl-tarsier-ear-r" stroke="#3d1817" stroke-width="2.4" stroke-linejoin="round" stroke-linecap="round">
+                <path d="M115 52 C124 45 136 45 137 51 C138 59 131 69 119 70 Z" fill="#dab38c" />
+                <path d="M117 55 C124 49 133 49 134 54 C135 60 129 66 120 67 Z" fill="#e7946d" stroke-width="1.8" />
+                <path d="M121 57 C124 56.5 126 58 124 60 C123 61.5 121 61 119.5 61" fill="#bf895a" stroke-width="1.6" />
+              </g>
+
+              <!-- Side Hanging Ear Tassel Feathers -->
+              <g stroke="#3d1817" stroke-width="2" stroke-linejoin="round" stroke-linecap="round">
+                <path d="M56 61 C50 68 46 77 45 87 C51 84 55 77 58 67 Z" fill="#f1423d" />
+                <path d="M58 62 C54 70 52 79 54 88 C58 84 60 77 61 67 Z" fill="#f8d618" />
+                <path d="M120 61 C126 68 130 77 131 87 C125 84 121 77 118 67 Z" fill="#49ac54" />
+                <path d="M118 62 C122 70 124 79 122 88 C118 84 116 77 115 67 Z" fill="#35abdd" />
+              </g>
+
+              <!-- Rounded Caramel Head & Heart-Shaped Cream Mask -->
+              <ellipse cx="88" cy="72" rx="31" ry="25.5" fill="#bf895a" stroke="#3d1817" stroke-width="2.6" />
+              <path d="M61 76 C60 62 68 53 79 54 C83 55 86 58 88 61 C90 58 93 55 97 54 C108 53 116 62 115 76 C113 88 102 94 88 94 C74 94 63 88 61 76 Z" fill="#f1d1a8" />
+
+              <!-- Geometric Sinulog Headband -->
+              <g stroke="#3d1817" stroke-width="2" stroke-linejoin="round" stroke-linecap="round">
+                <path d="M58 53 Q88 39 118 53 L119 59 Q88 46 57 59 Z" fill="#35abdd" />
+                <polygon points="60,54 67,50 66,57" fill="#f1423d" stroke-width="1.4" />
+                <polygon points="67,50 75,47 73,54" fill="#fb921c" stroke-width="1.4" />
+                <polygon points="75,47 82,45 81,52" fill="#49ac54" stroke-width="1.4" />
+                <polygon points="81,52 88,44 95,52" fill="#f1423d" stroke-width="1.5" />
+                <polygon points="84.5,51 88,47 91.5,51" fill="#fdd617" stroke-width="1.2" />
+                <polygon points="94,45 101,47 95,52" fill="#49ac54" stroke-width="1.4" />
+                <polygon points="101,47 109,50 103,54" fill="#fb921c" stroke-width="1.4" />
+                <polygon points="109,50 116,54 110,57" fill="#f1423d" stroke-width="1.4" />
+                <path d="M58 53 Q88 39 118 53" fill="none" stroke="#3d1817" stroke-width="2.2" />
+                <path d="M57 59 Q88 46 119 59" fill="none" stroke="#3d1817" stroke-width="2.2" />
+                <ellipse cx="58" cy="58" rx="3" ry="4.8" fill="#fdd617" stroke="#3d1817" stroke-width="2" />
+                <ellipse cx="118" cy="58" rx="3" ry="4.8" fill="#fdd617" stroke="#3d1817" stroke-width="2" />
+              </g>
+
+              <!-- Soft Rosy Blushes -->
+              <g class="sl-tarsier-blush" fill="#f27d72">
+                <ellipse cx="65" cy="80" rx="5.2" ry="3.1" />
+                <ellipse cx="111" cy="80" rx="5.2" ry="3.1" />
+              </g>
+
+              <!-- AWAKE EYES (Idle & Oops) -->
+              <g class="sl-tarsier-eyes-awake">
+                <circle cx="74" cy="70" r="10.8" fill="#ab622c" stroke="#3d1817" stroke-width="2.5" />
+                <g clip-path="url(#slTarsierEyeL_${u})">
+                  <g class="sl-tarsier-pupils">
+                    <circle cx="74" cy="70" r="7" fill="#3d1817" />
+                    <circle cx="71.4" cy="66.8" r="2.2" fill="#ffffff" />
+                  </g>
+                  <g class="sl-mascot-eyelid">
+                    <rect x="61" y="56" width="26" height="26" fill="#bf895a" />
+                    <path d="M62 80 Q74 84 86 80" fill="none" stroke="#3d1817" stroke-width="2.4" stroke-linecap="round" />
+                  </g>
+                </g>
+                <circle cx="74" cy="70" r="10.8" fill="none" stroke="#3d1817" stroke-width="2.5" />
+
+                <circle cx="102" cy="70" r="10.8" fill="#ab622c" stroke="#3d1817" stroke-width="2.5" />
+                <g clip-path="url(#slTarsierEyeR_${u})">
+                  <g class="sl-tarsier-pupils">
+                    <circle cx="102" cy="70" r="7" fill="#3d1817" />
+                    <circle cx="99.4" cy="66.8" r="2.2" fill="#ffffff" />
+                  </g>
+                  <g class="sl-mascot-eyelid">
+                    <rect x="89" y="56" width="26" height="26" fill="#bf895a" />
+                    <path d="M90 80 Q102 84 114 80" fill="none" stroke="#3d1817" stroke-width="2.4" stroke-linecap="round" />
+                  </g>
+                </g>
+                <circle cx="102" cy="70" r="10.8" fill="none" stroke="#3d1817" stroke-width="2.5" />
+              </g>
+
+              <!-- HAPPY SMILING EYES (^ ^) -->
+              <g class="sl-tarsier-eyes-happy">
+                <circle cx="74" cy="70" r="10.6" fill="#e8c398" stroke="#3d1817" stroke-width="2.2" />
+                <path d="M67 72 Q74 63.5 81 72" fill="none" stroke="#3d1817" stroke-width="2.9" stroke-linecap="round" />
+                <circle cx="102" cy="70" r="10.6" fill="#e8c398" stroke="#3d1817" stroke-width="2.2" />
+                <path d="M95 72 Q102 63.5 109 72" fill="none" stroke="#3d1817" stroke-width="2.9" stroke-linecap="round" />
+              </g>
+
+              <!-- RESTING / PAUSED EYES (u u) -->
+              <g class="sl-tarsier-eyes-rest">
+                <circle cx="74" cy="70" r="10.6" fill="#d9ad80" stroke="#3d1817" stroke-width="2.2" />
+                <path d="M67 69 Q74 76 81 69" fill="none" stroke="#3d1817" stroke-width="2.7" stroke-linecap="round" />
+                <circle cx="102" cy="70" r="10.6" fill="#d9ad80" stroke="#3d1817" stroke-width="2.2" />
+                <path d="M95 69 Q102 76 109 69" fill="none" stroke="#3d1817" stroke-width="2.7" stroke-linecap="round" />
+              </g>
+
+              <!-- Cute Logo Nose -->
+              <g>
+                <ellipse cx="88" cy="78.5" rx="4.2" ry="2.7" fill="#c07348" stroke="#3d1817" stroke-width="1.6" />
+                <circle cx="86.6" cy="78.5" r="0.85" fill="#3d1817" />
+                <circle cx="89.4" cy="78.5" r="0.85" fill="#3d1817" />
+              </g>
+
+              <!-- Default Logo Smile -->
+              <g class="sl-tarsier-mouth-idle" fill="none" stroke="#3d1817" stroke-width="2.2" stroke-linecap="round">
+                <path d="M79 84.5 Q88 90.5 97 84.5" />
+                <path d="M78 83.4 L80.2 85.4" stroke-width="1.8" />
+                <path d="M98 83.4 L95.8 85.4" stroke-width="1.8" />
+              </g>
+
+              <!-- Wide Joyful Smile -->
+              <g class="sl-tarsier-mouth-happy">
+                <path d="M78 83.5 Q88 93.2 98 83.5 Q88 85.5 78 83.5 Z" fill="#5e1f1b" stroke="#3d1817" stroke-width="2" stroke-linejoin="round" />
+                <path d="M83 88.2 Q88 91.2 93 88.2 Q88 87.2 83 88.2 Z" fill="#f07278" />
+              </g>
+
+              <!-- Encouraging Gentle "o" Mouth (Oops) -->
+              <g class="sl-tarsier-mouth-oops">
+                <ellipse cx="88" cy="86.5" rx="3.4" ry="3.2" fill="#6b3428" stroke="#3d1817" stroke-width="1.8" />
+              </g>
+
+              <!-- Soft Resting Breath Mouth (Paused) -->
+              <g class="sl-tarsier-mouth-rest">
+                <path d="M83 86 Q88 89 93 86" fill="none" stroke="#3d1817" stroke-width="2.1" stroke-linecap="round" />
+              </g>
+            </g>
+
+            <!-- Tiny Sleep Zzz while Paused -->
+            <g class="sl-mascot-zzz" fill="#ffffff" stroke="#3d1817" stroke-width="1.4" paint-order="stroke" font-family="'Plus Jakarta Sans', sans-serif" font-weight="900">
+              <text class="sl-zzz-1" x="124" y="42" font-size="11">z</text>
+              <text class="sl-zzz-2" x="133" y="31" font-size="13">Z</text>
+            </g>
+          </g>
+        </g>
+        </g>
+        </g>
+      </svg>
+    `;
+  }
+
+  function renderTarsierPawsSvg() {
+    return `
+      <svg viewBox="20 87 136 22" class="sl-mascot-svg sl-mascot-paws-svg" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+        <g class="sl-mascot-paws-enter">
+        <g class="sl-mascot-paws-grip">
+          <!-- Left Paw Gripping Over Top Edge (Login-Tarsier Cel Style) -->
+          <g class="sl-mascot-paw-l">
+            <ellipse cx="67.5" cy="103.8" rx="9.4" ry="2.2" fill="rgba(61, 24, 23, 0.14)" />
+            <g fill="#e79e75" stroke="#3d1817" stroke-width="2.15" stroke-linejoin="round" stroke-linecap="round">
+              <path d="M58.4 95.8 C58.4 91.2 62.6 90.2 67.5 90.2 C72.4 90.2 76.6 91.2 76.6 95.8 C76.6 97.6 74.8 98.4 72.8 98.4 L62.2 98.4 C60.2 98.4 58.4 97.6 58.4 95.8 Z" />
+              <rect x="58.2" y="94.8" width="4.2" height="8.6" rx="2.1" />
+              <rect x="62.9" y="95.2" width="4.4" height="9.4" rx="2.2" />
+              <rect x="67.7" y="95.2" width="4.4" height="9.4" rx="2.2" />
+              <rect x="72.5" y="94.8" width="4.2" height="8.4" rx="2.1" />
+            </g>
+          </g>
+          <!-- Right Paw Gripping Over Top Edge -->
+          <g class="sl-mascot-paw-r">
+            <ellipse cx="108.5" cy="103.8" rx="9.4" ry="2.2" fill="rgba(61, 24, 23, 0.14)" />
+            <g fill="#e79e75" stroke="#3d1817" stroke-width="2.15" stroke-linejoin="round" stroke-linecap="round">
+              <path d="M99.4 95.8 C99.4 91.2 103.6 90.2 108.5 90.2 C113.4 90.2 117.6 91.2 117.6 95.8 C117.6 97.6 115.8 98.4 113.8 98.4 L103.2 98.4 C101.2 98.4 99.4 97.6 99.4 95.8 Z" />
+              <rect x="99.3" y="94.8" width="4.2" height="8.4" rx="2.1" />
+              <rect x="103.9" y="95.2" width="4.4" height="9.4" rx="2.2" />
+              <rect x="108.7" y="95.2" width="4.4" height="9.4" rx="2.2" />
+              <rect x="113.6" y="94.8" width="4.2" height="8.6" rx="2.1" />
+            </g>
+          </g>
+        </g>
+        </g>
+      </svg>
+    `;
+  }
+
+  function renderPirateMascotSvg(uid) {
+    const u = uid || `p${++mascotUidSeq}`;
+    return `
+      <svg viewBox="20 -16 136 111.5" class="sl-mascot-svg sl-mascot-back-svg" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+        <defs>
+          <clipPath id="slMascotRimClip_${u}">
+            <rect x="-80" y="-140" width="336" height="235.5" />
+          </clipPath>
+          <clipPath id="slPirateEyeR_${u}">
+            <circle cx="101.5" cy="68.5" r="9.6" />
+          </clipPath>
+        </defs>
+        <g clip-path="url(#slMascotRimClip_${u})">
+        <g class="sl-mascot-peek-enter">
+        <g class="sl-mascot-actor">
+          <g class="sl-mascot-body-bob">
+            <!-- Flapping Crimson Bandana Tail on Right -->
+            <g class="sl-pirate-bandana-tail" stroke="#3d1817" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round">
+              <path d="M115 53.5 C124 50.5 134 53.5 140 60.5 C133 62.5 126 61.5 118 59.5 Z" fill="#dc2626" />
+              <path d="M116 56.5 C124 59.5 131 65.5 134 72.5 C126 71.5 120 67.5 115 61.5 Z" fill="#b91c1c" />
+            </g>
+
+            <!-- Extended Captain's Crimson Coat Shoulders & Gold Epaulets tucked seamlessly behind card rim -->
+            <g stroke="#3d1817" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round">
+              <path d="M56.5 118 L57.5 93 C57.5 83.5 66 78.5 78 79.5 L98 79.5 C110 78.5 118.5 83.5 118.5 93 L119.5 118 Z" fill="#991b2e" />
+              <!-- Subtle Coat Lapel Highlights -->
+              <path d="M72 82.5 L83 96 L74.5 96.5 Z" fill="#b91c34" stroke-width="1.8" />
+              <path d="M104 82.5 L93 96 L101.5 96.5 Z" fill="#b91c34" stroke-width="1.8" />
+              <!-- Fuller Gold Captain Epaulets perched cleanly on shoulders -->
+              <path d="M56.5 88.5 C57.5 81 65 78.5 73 81 L70.5 89.5 C65 88.2 60 88.5 56.5 88.5 Z" fill="#f5b82e" stroke-width="2.1" />
+              <path d="M119.5 88.5 C118.5 81 111 78.5 103 81 L105.5 89.5 C111 88.2 116 88.5 119.5 88.5 Z" fill="#f5b82e" stroke-width="2.1" />
+              <!-- Cream Ruffled Shirt Collar & Gold Clasp -->
+              <path d="M77 82 L88 94.5 L99 82 Z" fill="#fef3c7" stroke-width="2" />
+              <circle cx="88" cy="93.5" r="2.8" fill="#f5b82e" stroke-width="1.8" />
+            </g>
+
+            <!-- Pirate Captain Head -->
+            <g class="sl-pirate-head">
+              <!-- Cute Rounded Ears + Bobbing Gold Hoop Earring -->
+              <g stroke="#3d1817" stroke-width="2.3" stroke-linejoin="round" stroke-linecap="round">
+                <circle cx="57" cy="68.5" r="6.8" fill="#eab68a" />
+                <path d="M55.5 66.7 Q58.5 68.5 55.5 70.5" fill="none" stroke="#c9895b" stroke-width="1.6" />
+                <circle cx="119" cy="68.5" r="6.8" fill="#eab68a" />
+                <path d="M120.5 66.7 Q117.5 68.5 120.5 70.5" fill="none" stroke="#c9895b" stroke-width="1.6" />
+              </g>
+              <g class="sl-pirate-earring">
+                <circle cx="121" cy="77" r="4.6" fill="none" stroke="#3d1817" stroke-width="3.6" />
+                <circle cx="121" cy="77" r="4.6" fill="none" stroke="#fbbf24" stroke-width="2.1" />
+              </g>
+
+              <!-- Warm Expressive Rounded Cartoon Face -->
+              <ellipse cx="88" cy="69.5" rx="30" ry="24.5" fill="#eab68a" stroke="#3d1817" stroke-width="2.6" />
+              <!-- Subtle warm comic cheek glow -->
+              <g class="sl-pirate-blush" fill="#e77f71">
+                <ellipse cx="66" cy="78" rx="4.8" ry="2.8" />
+                <ellipse cx="110" cy="78" rx="4.8" ry="2.8" />
+              </g>
+
+              <!-- Eyepatch Strap tucked cleanly UNDER the crimson bandana -->
+              <g stroke-linecap="round">
+                <path d="M58.5 61.5 L92 52" fill="none" stroke="#261b25" stroke-width="3.2" />
+              </g>
+
+              <!-- Crimson Pirate Bandana tied across brow (sits cleanly OVER the eyepatch strap) -->
+              <g stroke="#3d1817" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round">
+                <path d="M58 57.5 Q88 45.5 118 57.5 L117 49.5 Q88 37.5 59 49.5 Z" fill="#dc2626" />
+                <path d="M62 52.5 Q88 42.5 114 52.5" fill="none" stroke="#f87171" stroke-width="1.7" opacity="0.72" />
+                <circle cx="116" cy="54.5" r="3.6" fill="#dc2626" />
+              </g>
+
+              <!-- Glossy Left Eyepatch -->
+              <g stroke="#3d1817" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round">
+                <path d="M63.5 60.5 C63.5 58.2 84 58.2 84 60.5 L84 69.2 C84 76.8 78.5 79.8 73.8 79.8 C69 79.8 63.5 76.8 63.5 69.2 Z" fill="#261b25" />
+                <path d="M67.2 63.8 Q71 61.8 76.2 62.8" fill="none" stroke="#645066" stroke-width="1.8" />
+              </g>
+
+              <!-- Expressive Right Eye: Awake (Idle / Taunt / Hurt) -->
+              <g class="sl-pirate-eye-awake">
+                <circle cx="101.5" cy="68.5" r="10.2" fill="#fffdf7" stroke="#3d1817" stroke-width="2.4" />
+                <g clip-path="url(#slPirateEyeR_${u})">
+                  <g class="sl-pirate-pupil">
+                    <circle cx="100.5" cy="68.5" r="6.2" fill="#d97706" />
+                    <circle cx="100.5" cy="68.5" r="3.9" fill="#3d1817" />
+                    <circle cx="98.3" cy="65.9" r="1.9" fill="#ffffff" />
+                  </g>
+                  <g class="sl-mascot-eyelid">
+                    <rect x="89" y="54.5" width="25" height="25" fill="#eab68a" />
+                    <path d="M90 77.5 Q101.5 81.5 113 77.5" fill="none" stroke="#3d1817" stroke-width="2.4" stroke-linecap="round" />
+                  </g>
+                </g>
+                <circle cx="101.5" cy="68.5" r="10.2" fill="none" stroke="#3d1817" stroke-width="2.4" />
+              </g>
+
+              <!-- Right Eye: Comically Defeated Squint (>< when player beats him!) -->
+              <g class="sl-pirate-eye-defeated">
+                <circle cx="101.5" cy="68.5" r="10" fill="#f3cda8" stroke="#3d1817" stroke-width="2.2" />
+                <path d="M96 64.5 L104 68.5 L96 72.5" fill="none" stroke="#3d1817" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round" />
+              </g>
+
+              <!-- Right Eye: Resting / Paused Sneaky Squint -->
+              <g class="sl-pirate-eye-rest">
+                <circle cx="101.5" cy="68.5" r="10" fill="#e5b185" stroke="#3d1817" stroke-width="2.2" />
+                <path d="M94.5 68.5 Q101.5 73 108.5 68.5" fill="none" stroke="#3d1817" stroke-width="2.6" stroke-linecap="round" />
+              </g>
+
+              <!-- Super Expressive Mischievous Eyebrow over Right Eye -->
+              <g class="sl-pirate-brow">
+                <path d="M92 58 Q102 54 112 56.5" fill="none" stroke="#3d1817" stroke-width="3.6" stroke-linecap="round" />
+              </g>
+
+              <!-- Cute Cartoon Nose -->
+              <path d="M85.5 73 C85.5 78 90.8 78 91.2 74" fill="#d89265" stroke="#3d1817" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" />
+
+              <!-- Dynamic Pirate Mouths (under handlebar mustache) -->
+              <!-- Idle: Cheeky Pirate Smirk with 1 cute shiny cartoon tooth -->
+              <g class="sl-pirate-mouth-idle">
+                <path d="M80 85 Q89 90 98 83" fill="none" stroke="#3d1817" stroke-width="2.3" stroke-linecap="round" />
+                <path d="M90.5 85.7 L94.2 84.5 L93.2 87.7 Z" fill="#ffffff" stroke="#3d1817" stroke-width="1.3" stroke-linejoin="round" />
+              </g>
+              <!-- Taunt: Playful Mischievous Rogue Laugh -->
+              <g class="sl-pirate-mouth-taunt">
+                <path d="M78 83 Q88 93 99 82.3 Q88 84.7 78 83 Z" fill="#5e1f1b" stroke="#3d1817" stroke-width="2" stroke-linejoin="round" />
+                <path d="M81 83.9 Q88 85.7 95.5 83.6 L94.5 86.7 Q88 87.9 82 86.6 Z" fill="#ffffff" stroke="#3d1817" stroke-width="1.1" />
+              </g>
+              <!-- Hurt: Funny Comic Grumble / Startled Grimace -->
+              <g class="sl-pirate-mouth-hurt">
+                <path d="M80 87 Q84 83.5 88 87 Q92 83.5 96 87" fill="none" stroke="#3d1817" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" />
+              </g>
+              <!-- Defeated: Funny Pouting "Argh!" Wobble -->
+              <g class="sl-pirate-mouth-defeated">
+                <path d="M81 88 Q88 83 95 88" fill="none" stroke="#3d1817" stroke-width="2.5" stroke-linecap="round" />
+              </g>
+
+              <!-- Curled Handlebar Pirate Mustache & Neat Goatee -->
+              <g class="sl-pirate-stache" stroke="#3d1817" stroke-width="2" stroke-linejoin="round" stroke-linecap="round">
+                <path d="M88 79 C83 77 75 78.5 71 82.5 C68 85.5 64 83.5 65 80.5 C66 78.5 68.5 79 68.5 80.7 C69.5 81.7 71.5 80.5 73 78.5 C76.5 75 83.5 75 88 78 Z" fill="#3d1817" />
+                <path d="M88 79 C93 77 101 78.5 105 82.5 C108 85.5 112 83.5 111 80.5 C110 78.5 107.5 79 107.5 80.7 C106.5 81.7 104.5 80.5 103 78.5 C99.5 75 92.5 75 88 78 Z" fill="#3d1817" />
+                <path d="M84.5 91.2 L88 95.1 L91.5 91.2 Q88 92.4 84.5 91.2 Z" fill="#3d1817" stroke-width="1.6" />
+              </g>
+
+              <!-- Oversized Plush Pirate Captain Bicorne Hat + Feather Plume + Friendly Mini-Skull -->
+              <g class="sl-pirate-hat" stroke="#3d1817" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round">
+                <g class="sl-pirate-plume">
+                  <path d="M62 27.5 C50 18.5 43 8.5 47 0.5 C55 2.5 64 9.5 69 20.5 L65 23.5 L71 24.5 C73 28.5 72 32.5 69 35.5 Z" fill="#ef4444" stroke-width="2.2" />
+                  <path d="M51 6.5 Q59 16.5 66 30.5" fill="none" stroke="#fca5a5" stroke-width="1.6" />
+                </g>
+                <path d="M40 47.5 C44 30.5 58 15.5 88 13.5 C118 15.5 132 30.5 136 47.5 C120 41.5 105 38.5 88 38.5 C71 38.5 56 41.5 40 47.5 Z" fill="#2d2236" />
+                <path d="M55 34.5 C64 23.5 76 19.5 88 18.5 C100 19.5 112 23.5 121 34.5" fill="none" stroke="#473757" stroke-width="2.4" />
+                <path d="M41 47 Q88 35.5 135 47" fill="none" stroke="#f5b82e" stroke-width="4.2" />
+                <path d="M40 47.5 Q88 36 136 47.5" fill="none" stroke="#3d1817" stroke-width="2.2" />
+                <g>
+                  <path d="M78 34.5 L98 26.5 M78 26.5 L98 34.5" stroke="#fef3c7" stroke-width="2.8" stroke-linecap="round" />
+                  <path d="M78 34.5 L98 26.5 M78 26.5 L98 34.5" stroke="#3d1817" stroke-width="1.1" stroke-linecap="round" opacity="0.35" />
+                  <circle cx="88" cy="28.5" r="6.4" fill="#fef9ef" stroke="#3d1817" stroke-width="1.9" />
+                  <rect x="84.5" y="32.5" width="7" height="3.2" rx="1.2" fill="#fef9ef" stroke="#3d1817" stroke-width="1.6" />
+                  <circle cx="85.8" cy="28.3" r="1.45" fill="#3d1817" stroke="none" />
+                  <circle cx="90.2" cy="28.3" r="1.45" fill="#3d1817" stroke="none" />
+                  <circle cx="85.4" cy="27.7" r="0.45" fill="#ffffff" stroke="none" />
+                  <circle cx="89.8" cy="27.7" r="0.45" fill="#ffffff" stroke="none" />
+                </g>
+              </g>
+            </g>
+          </g>
+        </g>
+        </g>
+        </g>
+      </svg>
+    `;
+  }
+
+  function renderPiratePawsSvg() {
+    return `
+      <svg viewBox="20 87 136 22" class="sl-mascot-svg sl-mascot-paws-svg" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+        <g class="sl-mascot-paws-enter">
+        <g class="sl-mascot-paws-grip">
+          <!-- Left Fingerless-Gloved Pirate Hand Gripping Over Top Edge -->
+          <g class="sl-mascot-paw-l">
+            <ellipse cx="67.5" cy="103.8" rx="9.8" ry="2.2" fill="rgba(10, 4, 8, 0.24)" />
+            <g stroke="#3d1817" stroke-width="2.15" stroke-linejoin="round" stroke-linecap="round">
+              <rect x="58.2" y="95" width="4.2" height="8.6" rx="2.1" fill="#eab68a" />
+              <rect x="62.9" y="95.4" width="4.4" height="9.4" rx="2.2" fill="#eab68a" />
+              <rect x="67.7" y="95.4" width="4.4" height="9.4" rx="2.2" fill="#eab68a" />
+              <rect x="72.5" y="95" width="4.2" height="8.4" rx="2.1" fill="#eab68a" />
+              <path d="M57.6 95.6 C57.6 90.8 62.2 89.8 67.5 89.8 C72.8 89.8 77.4 90.8 77.4 95.6 C77.4 97.3 75.8 98 73.8 98 L61.2 98 C59.2 98 57.6 97.3 57.6 95.6 Z" fill="#4c3152" />
+              <path d="M60.6 92.2 Q67.5 91.2 74.4 92.2" fill="none" stroke="#f5b82e" stroke-width="1.35" opacity="0.9" />
+              <circle cx="62.4" cy="94.9" r="1.25" fill="#f5b82e" stroke="none" />
+            </g>
+          </g>
+          <!-- Right Fingerless-Gloved Pirate Hand Gripping Over Top Edge -->
+          <g class="sl-mascot-paw-r">
+            <ellipse cx="108.5" cy="103.8" rx="9.8" ry="2.2" fill="rgba(10, 4, 8, 0.24)" />
+            <g stroke="#3d1817" stroke-width="2.15" stroke-linejoin="round" stroke-linecap="round">
+              <rect x="99.3" y="95" width="4.2" height="8.4" rx="2.1" fill="#eab68a" />
+              <rect x="103.9" y="95.4" width="4.4" height="9.4" rx="2.2" fill="#eab68a" />
+              <rect x="108.7" y="95.4" width="4.4" height="9.4" rx="2.2" fill="#eab68a" />
+              <rect x="113.6" y="95" width="4.2" height="8.6" rx="2.1" fill="#eab68a" />
+              <path d="M98.6 95.6 C98.6 90.8 103.2 89.8 108.5 89.8 C113.8 89.8 118.4 90.8 118.4 95.6 C118.4 97.3 116.8 98 114.8 98 L102.2 98 C100.2 98 98.6 97.3 98.6 95.6 Z" fill="#4c3152" />
+              <path d="M101.6 92.2 Q108.5 91.2 115.4 92.2" fill="none" stroke="#f5b82e" stroke-width="1.35" opacity="0.9" />
+              <circle cx="113.6" cy="94.9" r="1.25" fill="#f5b82e" stroke="none" />
+            </g>
+          </g>
+        </g>
+        </g>
+      </svg>
+    `;
+  }
+
+  function renderMascotSvg(kind, uid) {
+    return kind === "pirate" ? renderPirateMascotSvg(uid) : renderTarsierMascotSvg(uid);
+  }
+
+  function renderMascotPawsSvg(kind) {
+    return kind === "pirate" ? renderPiratePawsSvg() : renderTarsierPawsSvg();
+  }
+
   function fx() {
-    return window.SugboFX || {
+    const raw = window.SugboFX || {
       click() {}, pop() {}, correct() {}, wrong() {}, comboMilestone() {},
       tick() {}, whoosh() {}, splash() {}, laser() {}, fanfare() {}, gameOver() {},
       burst() {}, confetti() {}, floatingText() {}, screenFlash() {}, shake() {}, pulse() {},
       startMusic() {}, stopMusic() {}, isMusicEnabled() { return true; },
       toggleMusic() { return true; }, getMusicTrackInfo() { return null; },
+    };
+    return {
+      click: (...a) => raw.click && raw.click(...a),
+      pop: (...a) => raw.pop && raw.pop(...a),
+      correct: (...a) => { reactGameHudMascot("correct"); return raw.correct && raw.correct(...a); },
+      wrong: (...a) => { reactGameHudMascot("wrong"); return raw.wrong && raw.wrong(...a); },
+      comboMilestone: (...a) => { reactGameHudMascot("combo"); return raw.comboMilestone && raw.comboMilestone(...a); },
+      tick: (...a) => raw.tick && raw.tick(...a),
+      whoosh: (...a) => raw.whoosh && raw.whoosh(...a),
+      splash: (...a) => { reactGameHudMascot("correct"); return raw.splash && raw.splash(...a); },
+      laser: (...a) => { reactGameHudMascot("correct"); return raw.laser && raw.laser(...a); },
+      fanfare: (...a) => raw.fanfare && raw.fanfare(...a),
+      gameOver: (...a) => raw.gameOver && raw.gameOver(...a),
+      burst: (...a) => raw.burst && raw.burst(...a),
+      confetti: (...a) => raw.confetti && raw.confetti(...a),
+      floatingText: (...a) => raw.floatingText && raw.floatingText(...a),
+      screenFlash: (...a) => raw.screenFlash && raw.screenFlash(...a),
+      shake: (...a) => raw.shake && raw.shake(...a),
+      pulse: (...a) => raw.pulse && raw.pulse(...a),
+      startMusic: (...a) => raw.startMusic && raw.startMusic(...a),
+      stopMusic: (...a) => raw.stopMusic && raw.stopMusic(...a),
+      pauseMusic: (...a) => raw.pauseMusic && raw.pauseMusic(...a),
+      resumeMusic: (...a) => raw.resumeMusic && raw.resumeMusic(...a),
+      isMusicEnabled: (...a) => (raw.isMusicEnabled ? raw.isMusicEnabled(...a) : true),
+      toggleMusic: (...a) => (raw.toggleMusic ? raw.toggleMusic(...a) : true),
+      getMusicTrackInfo: (...a) => (raw.getMusicTrackInfo ? raw.getMusicTrackInfo(...a) : null),
     };
   }
 
@@ -436,8 +1068,15 @@
       clearInterval(intervalId);
       intervalId = null;
     }
-    timeoutIds.forEach((id) => clearTimeout(id));
-    timeoutIds = [];
+    managedTimeouts.forEach((entry) => {
+      if (entry.id !== null) clearTimeout(entry.id);
+    });
+    managedTimeouts = [];
+    managedIntervals.forEach((entry) => {
+      if (entry.timeoutId !== null) clearTimeout(entry.timeoutId);
+      if (entry.intervalId !== null) clearInterval(entry.intervalId);
+    });
+    managedIntervals = [];
     if (keydownHandler) {
       window.removeEventListener("keydown", keydownHandler);
       keydownHandler = null;
@@ -446,15 +1085,265 @@
       window.removeEventListener("resize", resizeHandler);
       resizeHandler = null;
     }
+    if (pauseKeydownHandler) {
+      window.removeEventListener("keydown", pauseKeydownHandler);
+      pauseKeydownHandler = null;
+    }
+    if (visibilityPauseHandler) {
+      document.removeEventListener("visibilitychange", visibilityPauseHandler);
+      visibilityPauseHandler = null;
+    }
+    isPaused = false;
+    gameEnded = false;
+  }
+
+  function scheduleTimeoutEntry(entry) {
+    entry.startedAt = performance.now();
+    entry.id = setTimeout(() => {
+      managedTimeouts = managedTimeouts.filter((x) => x !== entry);
+      entry.id = null;
+      entry.fn();
+    }, Math.max(0, entry.remaining));
   }
 
   function addTimeout(fn, ms) {
-    const id = setTimeout(() => {
-      timeoutIds = timeoutIds.filter((x) => x !== id);
-      fn();
-    }, ms);
-    timeoutIds.push(id);
-    return id;
+    const entry = { id: null, fn, remaining: Math.max(0, Number(ms) || 0), startedAt: performance.now() };
+    managedTimeouts.push(entry);
+    if (!isPaused) {
+      scheduleTimeoutEntry(entry);
+    }
+    return entry;
+  }
+
+  function startIntervalEntry(entry) {
+    entry.startedAt = performance.now();
+    const waitMs = Math.max(0, entry.remaining);
+    entry.timeoutId = setTimeout(() => {
+      entry.timeoutId = null;
+      if (isPaused || gameEnded) return;
+      entry.remaining = entry.delay;
+      entry.startedAt = performance.now();
+      entry.fn();
+      if (!isPaused && !gameEnded && managedIntervals.includes(entry)) {
+        entry.intervalId = setInterval(() => {
+          if (isPaused || gameEnded) return;
+          entry.startedAt = performance.now();
+          entry.remaining = entry.delay;
+          entry.fn();
+        }, entry.delay);
+      }
+    }, waitMs);
+  }
+
+  function addInterval(fn, ms) {
+    const delay = Math.max(16, Number(ms) || 1000);
+    const entry = {
+      timeoutId: null,
+      intervalId: null,
+      fn,
+      delay,
+      remaining: delay,
+      startedAt: performance.now(),
+    };
+    managedIntervals.push(entry);
+    if (!isPaused) {
+      startIntervalEntry(entry);
+    }
+    return entry;
+  }
+
+  function setGameKeydownHandler(fn) {
+    if (keydownHandler) {
+      window.removeEventListener("keydown", keydownHandler);
+      keydownHandler = null;
+    }
+    keydownHandler = (e) => {
+      if (isPaused || gameEnded) return;
+      fn(e);
+    };
+    window.addEventListener("keydown", keydownHandler);
+  }
+
+  function syncPauseHeaderBtn() {
+    const pauseBtn = document.getElementById("headerGamePauseBtn");
+    if (!pauseBtn) return;
+    const canPause = Boolean(activeGame && !gameEnded);
+    pauseBtn.classList.toggle("hidden", !canPause);
+    pauseBtn.classList.toggle("is-paused", Boolean(isPaused && canPause));
+    pauseBtn.setAttribute("aria-label", isPaused ? "Resume Game" : "Pause Game");
+    pauseBtn.setAttribute("title", isPaused ? "Resume (Esc)" : "Pause (Esc)");
+    pauseBtn.innerHTML = `<i data-lucide="${isPaused ? "play" : "pause"}" class="w-3.5 h-3.5 sm:w-4 sm:h-4"></i>`;
+    hydrateIconsIn(pauseBtn);
+  }
+
+  function renderPauseCard() {
+    const pauseCard = document.getElementById("gamePauseCard");
+    if (!pauseCard) return;
+    const meta = getGameMeta(activeGame);
+    const isCheckpoint = Boolean(checkpointContext);
+    const backLabel = isCheckpoint ? "Back to Checkpoint" : "Back to Games";
+    pauseCard.innerHTML = `
+      <div class="w-16 h-16 mx-auto rounded-3xl bg-amber-100 text-amber-600 flex items-center justify-center game-icon-box">
+        <i data-lucide="pause" class="w-8 h-8"></i>
+      </div>
+      <div class="space-y-1">
+        <div class="text-[11px] font-extrabold uppercase tracking-wider text-amber-600">Paused</div>
+        <h2 class="word-headword text-2xl font-black">${esc(meta ? meta.title : "Game Paused")}</h2>
+        <p class="word-sub text-xs sm:text-sm">Take a breather — your timer and progress are safely frozen.</p>
+      </div>
+      <div class="flex flex-col sm:flex-row flex-wrap justify-center gap-2.5 pt-2 max-w-md mx-auto">
+        <button type="button" id="gameResumeBtn" class="duo-btn w-full sm:w-auto px-6 py-3.5 rounded-2xl bg-[#58cc02] hover:bg-[#4ec000] text-white font-extrabold text-sm uppercase tracking-wide border-b-4 border-[#46a302] inline-flex items-center justify-center gap-2 min-h-[48px]">
+          <i data-lucide="play" class="w-4 h-4"></i>
+          <span>Resume Game</span>
+        </button>
+        <button type="button" id="gamePauseRestartBtn" class="surface-card w-full sm:w-auto px-5 py-3.5 rounded-2xl border-2 border-slate-200 font-extrabold text-sm hover:border-amber-400 inline-flex items-center justify-center gap-1.5 min-h-[48px]">
+          <i data-lucide="rotate-ccw" class="w-4 h-4"></i>
+          <span>Restart</span>
+        </button>
+        <button type="button" id="gamePauseBackBtn" class="surface-card w-full sm:w-auto px-5 py-3.5 rounded-2xl border-2 border-slate-200 font-extrabold text-sm word-sub hover:border-slate-300 inline-flex items-center justify-center gap-1.5 min-h-[48px]">
+          <i data-lucide="arrow-left" class="w-4 h-4"></i>
+          <span>${esc(backLabel)}</span>
+        </button>
+      </div>
+    `;
+    hydrateIconsIn(pauseCard);
+
+    const resumeBtn = document.getElementById("gameResumeBtn");
+    if (resumeBtn) {
+      resumeBtn.addEventListener("click", () => resumeGame());
+    }
+    const restartBtn = document.getElementById("gamePauseRestartBtn");
+    if (restartBtn) {
+      restartBtn.addEventListener("click", (e) => {
+        fx().click();
+        const origin = extractOriginFromEvent(e, e.currentTarget);
+        if (checkpointContext) {
+          launchCheckpointGame(Object.assign({}, checkpointContext, { origin }));
+        } else if (activeGame) {
+          launchGame(activeGame, origin);
+        }
+      });
+    }
+    const backBtn = document.getElementById("gamePauseBackBtn");
+    if (backBtn) {
+      backBtn.addEventListener("click", () => {
+        fx().click();
+        if (checkpointContext) {
+          const onBack = checkpointContext.onBack;
+          stopActiveGame();
+          if (typeof onBack === "function") onBack();
+        } else {
+          renderHub();
+        }
+      });
+    }
+  }
+
+  function pauseGame(opts = {}) {
+    if (!activeGame || gameEnded || isPaused) return false;
+    isPaused = true;
+    const now = performance.now();
+
+    managedTimeouts.forEach((entry) => {
+      if (entry.id !== null) {
+        clearTimeout(entry.id);
+        entry.id = null;
+        entry.remaining = Math.max(0, entry.remaining - (now - entry.startedAt));
+      }
+    });
+    managedIntervals.forEach((entry) => {
+      if (entry.timeoutId !== null) {
+        clearTimeout(entry.timeoutId);
+        entry.timeoutId = null;
+        entry.remaining = Math.max(0, entry.remaining - (now - entry.startedAt));
+      }
+      if (entry.intervalId !== null) {
+        clearInterval(entry.intervalId);
+        entry.intervalId = null;
+        entry.remaining = Math.max(0, entry.delay - (now - entry.startedAt));
+      }
+    });
+
+    if (typeof fx().pauseMusic === "function") fx().pauseMusic();
+    if (!opts.silent) fx().click();
+
+    const playfield = document.getElementById("gamePlayfield");
+    const pauseCard = document.getElementById("gamePauseCard");
+    if (playfield) playfield.classList.add("hidden");
+    if (pauseCard) {
+      renderPauseCard();
+      pauseCard.classList.remove("hidden");
+    }
+    document.body.dataset.gameState = "paused";
+    syncPauseHeaderBtn();
+    triggerMascotMood("gameHudMascot", "rest", 0);
+    return true;
+  }
+
+  function resumeGame(opts = {}) {
+    if (!activeGame || gameEnded || !isPaused) return false;
+    isPaused = false;
+
+    const playfield = document.getElementById("gamePlayfield");
+    const pauseCard = document.getElementById("gamePauseCard");
+    if (pauseCard) pauseCard.classList.add("hidden");
+    if (playfield) playfield.classList.remove("hidden");
+
+    managedTimeouts.slice().forEach((entry) => {
+      if (entry.id === null && managedTimeouts.includes(entry)) {
+        scheduleTimeoutEntry(entry);
+      }
+    });
+    managedIntervals.slice().forEach((entry) => {
+      if (entry.timeoutId === null && entry.intervalId === null && managedIntervals.includes(entry)) {
+        startIntervalEntry(entry);
+      }
+    });
+
+    if (typeof fx().resumeMusic === "function") fx().resumeMusic();
+    if (!opts.silent) fx().click();
+
+    document.body.dataset.gameState = "playing";
+    syncPauseHeaderBtn();
+    triggerMascotMood("gameHudMascot", "idle", 0);
+    return true;
+  }
+
+  function togglePauseGame(opts = {}) {
+    if (isPaused) return resumeGame(opts);
+    return pauseGame(opts);
+  }
+
+  function attachPauseListeners() {
+    if (pauseKeydownHandler) {
+      window.removeEventListener("keydown", pauseKeydownHandler);
+      pauseKeydownHandler = null;
+    }
+    if (visibilityPauseHandler) {
+      document.removeEventListener("visibilitychange", visibilityPauseHandler);
+      visibilityPauseHandler = null;
+    }
+
+    pauseKeydownHandler = (e) => {
+      if (!activeGame || gameEnded) return;
+      if (e.key !== "Escape") return;
+      // Don't hijack Escape if an app modal (such as Restart Lesson or Grammar Guide) is open
+      const modalIds = ["restartLessonModal", "grammarGuideModal", "cardModal", "cloudModal", "culturalModal"];
+      for (const id of modalIds) {
+        const m = document.getElementById(id);
+        if (m && !m.classList.contains("hidden")) return;
+      }
+      e.preventDefault();
+      togglePauseGame();
+    };
+    window.addEventListener("keydown", pauseKeydownHandler);
+
+    visibilityPauseHandler = () => {
+      if (document.hidden && activeGame && !gameEnded && !isPaused) {
+        pauseGame({ silent: true });
+      }
+    };
+    document.addEventListener("visibilitychange", visibilityPauseHandler);
   }
 
   function setActiveState(isPlaying) {
@@ -988,6 +1877,13 @@
       });
     }
 
+    const pauseBtn = document.getElementById("headerGamePauseBtn");
+    if (pauseBtn) {
+      pauseBtn.addEventListener("click", () => {
+        togglePauseGame();
+      });
+    }
+
     const restartBtn = document.getElementById("headerGameRestartBtn");
     if (restartBtn) {
       restartBtn.addEventListener("click", (e) => {
@@ -1007,6 +1903,7 @@
     const groupEl = document.getElementById("headerGameGroup");
     if (!groupEl) return;
     groupEl.classList.remove("hidden");
+    syncPauseHeaderBtn();
     hydrateIconsIn(groupEl);
   }
 
@@ -1031,11 +1928,24 @@
     if (!stageEl) return;
     stageEl.classList.remove("hidden");
 
+    const isPirateMode = Boolean(checkpointContext && checkpointContext.keepPirateTheme);
+    const mascotKind = isPirateMode ? "pirate" : "tarsier";
+    const mascotPos = pickMascotPosition("game_hud", MASCOT_POS_ALL);
+    const mascotUid = `hud_${meta.id}_${++mascotUidSeq}`;
+
     stageEl.innerHTML = `
-      <div class="max-w-3xl mx-auto space-y-3 sm:space-y-4 fade-in" id="activeGameRoot" data-game="${meta.id}" data-checkpoint="${isCheckpoint ? "1" : "0"}">
-        <!-- Unified Compact Game Stats Bar -->
-        <div class="surface-card game-panel-card bg-white rounded-2xl border-2 ${isCheckpoint ? "border-emerald-300" : "border-slate-200"} px-3.5 py-2.5 sm:px-5 sm:py-3 flex items-center justify-around sm:justify-evenly gap-3 sm:gap-6" id="gameHudStats">
-          ${statsHtml}
+      <div class="sl-mascot-clearance-root max-w-3xl mx-auto pt-[58px] sm:pt-[66px] space-y-3 sm:space-y-4 fade-in" id="activeGameRoot" data-game="${meta.id}" data-checkpoint="${isCheckpoint ? "1" : "0"}">
+        <!-- Unified Compact Game Stats Bar with Two-Layer Perched Mascot (Body Behind Rim + Paws Gripping Front) -->
+        <div class="sl-mascot-host relative isolate" id="gameHudWrap">
+          <div id="gameHudMascot" class="sl-mascot sl-mascot-back sl-mascot-hud sl-mascot-${mascotKind} sl-mascot-pos-${mascotPos} mood-idle" data-mascot="${mascotKind}" data-mascot-pos="${mascotPos}" aria-hidden="true">
+            ${renderMascotSvg(mascotKind, mascotUid)}
+          </div>
+          <div class="relative z-[2] surface-card game-panel-card bg-white rounded-2xl border-2 ${isCheckpoint ? "border-emerald-300" : "border-slate-200"} px-3.5 py-2.5 sm:px-5 sm:py-3 flex items-center justify-around sm:justify-evenly gap-3 sm:gap-6" id="gameHudStats">
+            ${statsHtml}
+          </div>
+          <div class="sl-mascot sl-mascot-front sl-mascot-hud sl-mascot-${mascotKind} sl-mascot-pos-${mascotPos} mood-idle" data-paws-for="gameHudMascot" data-mascot="${mascotKind}" data-mascot-pos="${mascotPos}" aria-hidden="true">
+            ${renderMascotPawsSvg(mascotKind)}
+          </div>
         </div>
 
         <!-- Game Playfield -->
@@ -1043,20 +1953,41 @@
           ${bodyHtml}
         </div>
 
+        <!-- Pause Overlay Card (covers gameplay so players cannot peek while paused) -->
+        <div id="gamePauseCard" class="hidden surface-card game-panel-card bg-white rounded-3xl border-2 border-amber-300 p-6 sm:p-7 text-center space-y-4 fade-in"></div>
+
         <!-- End Summary Overlay (hidden until win / game over) -->
         <div id="gameResultCard" class="hidden surface-card game-panel-card bg-white rounded-3xl border-2 border-emerald-200 p-6 sm:p-7 text-center space-y-4 fade-in"></div>
       </div>
     `;
 
+    attachPauseListeners();
     showHeaderGameControls();
     hydrateIconsIn(stageEl);
+    playMascotEntrance("gameHudMascot");
+    ensureMascotClearance("gameHudMascot", document.getElementById("activeGameRoot"));
   }
 
   function finishGame({ gameId, victory, score, metricLabel, metricValue, xpEarned, subtitle }) {
     cleanupTimers();
+    gameEnded = true;
+    isPaused = false;
+    syncPauseHeaderBtn();
+    const pauseCard = document.getElementById("gamePauseCard");
+    if (pauseCard) pauseCard.classList.add("hidden");
     const keepPirateMusic = Boolean(checkpointContext && checkpointContext.keepPirateTheme);
     if (!keepPirateMusic && typeof fx().stopMusic === "function") fx().stopMusic();
     document.body.dataset.gameState = "gameover";
+
+    const hudMascotEl = document.getElementById("gameHudMascot");
+    if (hudMascotEl) {
+      const isPirate = hudMascotEl.dataset.mascot === "pirate";
+      if (isPirate) {
+        triggerMascotMood(hudMascotEl, victory ? "defeated" : "taunt", 0);
+      } else {
+        triggerMascotMood(hudMascotEl, victory ? "cheer" : "happy", 0);
+      }
+    }
 
     const isCheckpoint = Boolean(checkpointContext);
     const isReviewFinale = Boolean(checkpointContext && checkpointContext.isReviewFinale);
@@ -1241,8 +2172,8 @@
     const dirPillEl = document.getElementById("fwDirPill");
     let cachedArenaH = arenaEl.clientHeight || 320;
     resizeHandler = () => {
-      if (arenaEl && arenaEl.isConnected) {
-        cachedArenaH = arenaEl.clientHeight || 320;
+      if (arenaEl && arenaEl.isConnected && arenaEl.clientHeight > 0) {
+        cachedArenaH = arenaEl.clientHeight;
       }
     };
     window.addEventListener("resize", resizeHandler, { passive: true });
@@ -1407,17 +2338,21 @@
       handleChoice(Number(btn.dataset.idx), btn);
     });
 
-    keydownHandler = (e) => {
+    setGameKeydownHandler((e) => {
       if (["1", "2", "3", "4"].includes(e.key)) {
         const idx = Number(e.key) - 1;
         const btn = choicesEl.querySelector(`button[data-idx="${idx}"]`);
         handleChoice(idx, btn);
       }
-    };
-    window.addEventListener("keydown", keydownHandler);
+    });
 
     function tick(ts) {
       if (ended || !arenaEl.isConnected) return;
+      if (isPaused) {
+        lastTs = ts;
+        rafId = requestAnimationFrame(tick);
+        return;
+      }
       const rawDt = Math.min(0.05, Math.max(0.001, (ts - lastTs) / 1000));
       lastTs = ts;
 
@@ -1931,7 +2866,7 @@
       renderAll();
     });
 
-    keydownHandler = (e) => {
+    setGameKeydownHandler((e) => {
       if (e.ctrlKey || e.metaKey || e.altKey) return;
       if (/^[a-zA-Z]$/.test(e.key)) {
         e.preventDefault();
@@ -1940,8 +2875,7 @@
         e.preventDefault();
         backspaceLetter();
       }
-    };
-    window.addEventListener("keydown", keydownHandler);
+    });
     renderAll();
   }
 
@@ -2784,12 +3718,9 @@
       loadRound();
     });
 
-    keydownHandler = (e) => {
+    setGameKeydownHandler((e) => {
       if (locked || solvedRound || e.ctrlKey || e.metaKey || e.altKey) return;
-      if (e.key === "Escape" && selectedId !== null) {
-        selectedId = null;
-        updateTileClasses();
-      } else if (e.key === "ArrowLeft" || e.key === "ArrowRight") {
+      if (e.key === "ArrowLeft" || e.key === "ArrowRight") {
         if (selectedId === null) {
           const first = tiles.find((t) => !t.hinted);
           if (first) { selectedId = first.id; updateTileClasses(); }
@@ -2805,8 +3736,7 @@
           swapTileIndices(curIdx, nextIdx);
         }
       }
-    };
-    window.addEventListener("keydown", keydownHandler);
+    });
     loadRound();
   }
 
@@ -2911,15 +3841,15 @@
       if (btn) answer(Number(btn.dataset.idx), btn);
     });
 
-    keydownHandler = (e) => {
+    setGameKeydownHandler((e) => {
       if (["1", "2", "3", "4"].includes(e.key)) {
         const idx = Number(e.key) - 1;
         answer(idx, choicesEl.querySelector(`button[data-idx="${idx}"]`));
       }
-    };
-    window.addEventListener("keydown", keydownHandler);
+    });
 
-    intervalId = setInterval(() => {
+    addInterval(() => {
+      if (ended) return;
       timeLeft--;
       const tEl = document.getElementById("sbTime");
       const bEl = document.getElementById("sbBar");
@@ -3090,14 +4020,18 @@
     document.getElementById("tfTrueBtn").addEventListener("click", (e) => submit(true, e.currentTarget));
     document.getElementById("tfFalseBtn").addEventListener("click", (e) => submit(false, e.currentTarget));
 
-    keydownHandler = (e) => {
+    setGameKeydownHandler((e) => {
       if (e.key === "t" || e.key === "T" || e.key === "ArrowLeft") submit(true, document.getElementById("tfTrueBtn"));
       if (e.key === "f" || e.key === "F" || e.key === "ArrowRight") submit(false, document.getElementById("tfFalseBtn"));
-    };
-    window.addEventListener("keydown", keydownHandler);
+    });
 
     function tick(ts) {
       if (ended || !barEl.isConnected) return;
+      if (isPaused) {
+        lastTs = ts;
+        rafId = requestAnimationFrame(tick);
+        return;
+      }
       const dt = Math.min(0.05, Math.max(0.001, (ts - lastTs) / 1000));
       lastTs = ts;
       if (!paused && curQ) {
@@ -3308,13 +4242,12 @@
       nextBtn.addEventListener("click", proceedNext);
     }
 
-    keydownHandler = (e) => {
+    setGameKeydownHandler((e) => {
       if (locked && e.key === "Enter") {
         e.preventDefault();
         proceedNext();
       }
-    };
-    window.addEventListener("keydown", keydownHandler);
+    });
 
     bankEl.addEventListener("click", (e) => {
       if (locked) return;
@@ -3455,8 +4388,19 @@
     launchGame,
     launchCheckpointGame,
     stopActiveGame,
+    pauseGame,
+    resumeGame,
+    togglePauseGame,
+    isPaused: () => isPaused,
     deactivateGameTheme,
     renderGameLogoSvg,
+    renderMascotSvg,
+    renderMascotPawsSvg,
+    triggerMascotMood,
+    playMascotEntrance,
+    pickMascotPosition,
+    applyMascotPosition,
+    ensureMascotClearance,
     getCatalog: () => GAME_CATALOG,
     getGameMeta,
     getEligibleCheckpointGames,
