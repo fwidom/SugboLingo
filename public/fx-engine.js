@@ -156,6 +156,21 @@
     tone(ac, "triangle", freq * 1.5, freq * 1.5, 0.015, 0.09, 0.115);
   }
 
+  function tileSlide() {
+    const ac = ensureAudio();
+    if (!ac) return;
+    const jitter = 0.94 + Math.random() * 0.12;
+    tone(ac, "sine", 340 * jitter, 230 * jitter, 0, 0.032, 0.055);
+    noiseBurst(ac, 0, 0.022, 0.024, 720 * jitter);
+  }
+
+  function tileTap() {
+    const ac = ensureAudio();
+    if (!ac) return;
+    const jitter = 0.96 + Math.random() * 0.08;
+    tone(ac, "sine", 420 * jitter, 325 * jitter, 0, 0.04, 0.072);
+  }
+
   function correct(combo) {
     const ac = ensureAudio();
     if (!ac) return;
@@ -1573,6 +1588,8 @@
     configure,
     click,
     pop,
+    tileSlide,
+    tileTap,
     correct,
     wrong,
     comboMilestone,

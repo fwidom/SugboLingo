@@ -454,6 +454,37 @@
               <text class="sl-zzz-2" x="133" y="31" font-size="13">Z</text>
             </g>
           </g>
+
+          <!-- Festive Celebration Sparkles & Mini Confetti (visible only when .is-celebrating is active) -->
+          <g class="sl-tarsier-celebrate-fx" aria-hidden="true" stroke="#3d1817" stroke-width="1.35" stroke-linejoin="round" stroke-linecap="round">
+            <g class="sl-cel-star sl-cel-star-1">
+              <path d="M36 14 L38.2 19.6 L44 21.8 L38.2 24 L36 29.6 L33.8 24 L28 21.8 L33.8 19.6 Z" fill="#fde047" />
+            </g>
+            <g class="sl-cel-star sl-cel-star-2">
+              <path d="M140 12 L142.1 17.4 L147.6 19.5 L142.1 21.6 L140 27 L137.9 21.6 L132.4 19.5 L137.9 17.4 Z" fill="#fde047" />
+            </g>
+            <g class="sl-cel-star sl-cel-star-3">
+              <path d="M107 -11 L108.5 -7.3 L112.2 -5.8 L108.5 -4.3 L107 -0.6 L105.5 -4.3 L101.8 -5.8 L105.5 -7.3 Z" fill="#fef08a" />
+            </g>
+            <g class="sl-cel-confetti sl-cel-c1">
+              <polygon points="51,-6 55,-1 50,3 46,-2" fill="#f1423d" />
+            </g>
+            <g class="sl-cel-confetti sl-cel-c2">
+              <polygon points="124,-7 129,-3 125,2 120,-2" fill="#35abdd" />
+            </g>
+            <g class="sl-cel-confetti sl-cel-c3">
+              <circle cx="32" cy="40" r="3.1" fill="#49ac54" />
+            </g>
+            <g class="sl-cel-confetti sl-cel-c4">
+              <circle cx="144" cy="39" r="3.1" fill="#fb921c" />
+            </g>
+            <g class="sl-cel-confetti sl-cel-c5">
+              <path d="M68 -9 Q72 -13 76 -8" fill="none" stroke="#49ac54" stroke-width="2.6" />
+            </g>
+            <g class="sl-cel-confetti sl-cel-c6">
+              <path d="M132 30 Q138 28 140 34" fill="none" stroke="#f1423d" stroke-width="2.4" />
+            </g>
+          </g>
         </g>
         </g>
         </g>
@@ -711,7 +742,7 @@
 
   function fx() {
     const raw = window.SugboFX || {
-      click() {}, pop() {}, correct() {}, wrong() {}, comboMilestone() {},
+      click() {}, pop() {}, tileSlide() {}, tileTap() {}, correct() {}, wrong() {}, comboMilestone() {},
       tick() {}, whoosh() {}, splash() {}, laser() {}, fanfare() {}, gameOver() {},
       burst() {}, confetti() {}, floatingText() {}, screenFlash() {}, shake() {}, pulse() {},
       startMusic() {}, stopMusic() {}, isMusicEnabled() { return true; },
@@ -720,6 +751,8 @@
     return {
       click: (...a) => raw.click && raw.click(...a),
       pop: (...a) => raw.pop && raw.pop(...a),
+      tileSlide: (...a) => (raw.tileSlide ? raw.tileSlide(...a) : undefined),
+      tileTap: (...a) => (raw.tileTap ? raw.tileTap(...a) : undefined),
       correct: (...a) => { reactGameHudMascot("correct"); return raw.correct && raw.correct(...a); },
       wrong: (...a) => { reactGameHudMascot("wrong"); return raw.wrong && raw.wrong(...a); },
       comboMilestone: (...a) => { reactGameHudMascot("combo"); return raw.comboMilestone && raw.comboMilestone(...a); },
@@ -1968,7 +2001,22 @@
     ensureMascotClearance("gameHudMascot", document.getElementById("activeGameRoot"));
   }
 
-  function finishGame({ gameId, victory, score, metricLabel, metricValue, xpEarned, subtitle }) {
+  function formatGameClock(seconds) {
+    const s = Math.max(0, Math.ceil(Number(seconds) || 0));
+    if (s >= 60) {
+      const m = Math.floor(s / 60);
+      const rem = s % 60;
+      return `${m}:${String(rem).padStart(2, "0")}`;
+    }
+    return `${s}s`;
+  }
+
+  function renderLivesHearts(lives, maxLives = 3) {
+    const alive = Math.max(0, Math.min(maxLives, lives));
+    return "❤️".repeat(alive) + "🖤".repeat(Math.max(0, maxLives - alive));
+  }
+
+  function finishGame({ gameId, victory, lossReason = null, score, metricLabel, metricValue, xpEarned, subtitle }) {
     cleanupTimers();
     gameEnded = true;
     isPaused = false;
@@ -1985,7 +2033,7 @@
       if (isPirate) {
         triggerMascotMood(hudMascotEl, victory ? "defeated" : "taunt", 0);
       } else {
-        triggerMascotMood(hudMascotEl, victory ? "cheer" : "happy", 0);
+        triggerMascotMood(hudMascotEl, victory ? "cheer" : "oops", 0);
       }
     }
 
@@ -1994,7 +2042,7 @@
     const continueBtnText = (checkpointContext && checkpointContext.continueLabel)
       || (isReviewFinale ? "Finish Review →" : "Continue Lesson →");
     const prevBest = gameScores.bests[gameId] || 0;
-    const isNewBest = score > prevBest;
+    const isNewBest = score > prevBest && score > 0;
     if (isNewBest) gameScores.bests[gameId] = score;
     gameScores.played = (gameScores.played || 0) + 1;
     saveGameScores();
@@ -2004,7 +2052,7 @@
       host.awardGameXp(xp);
     }
 
-    if (victory || score >= 60) {
+    if (victory) {
       fx().fanfare();
       fx().confetti(80);
     } else {
@@ -2016,20 +2064,45 @@
     if (playfield) playfield.classList.add("hidden");
     if (!resultEl) return;
 
-    const headingText = isReviewFinale
-      ? (victory ? "Review Challenge Cleared!" : "Review Challenge Complete!")
-      : isCheckpoint
-        ? (victory ? "Checkpoint Cleared!" : "Checkpoint Complete!")
-        : (victory ? "Maayo Kaayo! Victory!" : "Round Complete!");
+    resultEl.classList.toggle("border-emerald-200", Boolean(victory));
+    resultEl.classList.toggle("border-rose-300", !victory);
+
+    const defeatHeading = lossReason === "time"
+      ? "Time's Up!"
+      : lossReason === "lives"
+        ? "Out of Lives!"
+        : lossReason === "moves"
+          ? "Out of Moves!"
+          : "Game Over!";
+
+    const headingText = victory
+      ? (isReviewFinale
+          ? "Review Challenge Cleared!"
+          : isCheckpoint
+            ? "Checkpoint Cleared!"
+            : "Maayo Kaayo! Victory!")
+      : defeatHeading;
+
+    const iconName = victory
+      ? "trophy"
+      : lossReason === "time"
+        ? "timer-off"
+        : lossReason === "lives"
+          ? "heart-crack"
+          : lossReason === "moves"
+            ? "ban"
+            : "circle-x";
+
+    const iconBoxCls = victory ? "bg-amber-100 text-amber-500" : "bg-rose-100 text-rose-600";
 
     resultEl.classList.remove("hidden");
     resultEl.innerHTML = `
-      <div class="w-16 h-16 mx-auto rounded-3xl ${victory ? "bg-amber-100 text-amber-500" : "bg-sky-100 text-sky-600"} flex items-center justify-center game-icon-box">
-        <i data-lucide="${victory ? "trophy" : "flag"}" class="w-9 h-9"></i>
+      <div class="w-16 h-16 mx-auto rounded-3xl ${iconBoxCls} flex items-center justify-center game-icon-box">
+        <i data-lucide="${iconName}" class="w-9 h-9"></i>
       </div>
       <div>
-        <h2 class="word-headword text-2xl font-black">${headingText}</h2>
-        <p class="word-sub text-sm mt-1">${esc(subtitle || "Great vocabulary recall practice!")}</p>
+        <h2 class="word-headword text-2xl font-black ${victory ? "" : "text-rose-600"}">${headingText}</h2>
+        <p class="word-sub text-sm mt-1">${esc(subtitle || (victory ? "Great vocabulary recall practice!" : "Give it another shot!"))}</p>
         ${isNewBest ? `<div class="mt-2 text-xs font-extrabold text-amber-600 uppercase tracking-wider">New Personal Best!</div>` : ""}
       </div>
       <div class="grid grid-cols-3 gap-2.5 max-w-md mx-auto py-1">
@@ -2049,21 +2122,23 @@
       <div class="flex flex-wrap justify-center gap-2.5 pt-2">
         ${
           isCheckpoint
-            ? `
-              <button type="button" id="checkpointContinueBtn" class="duo-btn w-full sm:w-auto px-6 py-3 rounded-2xl bg-[#58cc02] hover:bg-[#4ec000] text-white font-extrabold text-sm uppercase border-b-4 border-[#46a302]">
-                ${esc(continueBtnText)}
-              </button>
-              ${
-                victory
-                  ? ""
-                  : `<button type="button" id="gamePlayAgainBtn" class="surface-card game-outline-btn w-full sm:w-auto px-5 py-3 rounded-2xl border-2 border-slate-200 font-extrabold text-sm hover:border-emerald-400">
-                      Replay Mini-Game
-                    </button>`
-              }
-            `
+            ? (victory
+                ? `
+                  <button type="button" id="checkpointContinueBtn" class="duo-btn w-full sm:w-auto px-6 py-3 rounded-2xl bg-[#58cc02] hover:bg-[#4ec000] text-white font-extrabold text-sm uppercase border-b-4 border-[#46a302]">
+                    ${esc(continueBtnText)}
+                  </button>
+                `
+                : `
+                  <button type="button" id="gamePlayAgainBtn" data-start="true" class="duo-btn w-full sm:w-auto px-6 py-3 rounded-2xl bg-[#58cc02] hover:bg-[#4ec000] text-white font-extrabold text-sm uppercase border-b-4 border-[#46a302]">
+                    Try Again
+                  </button>
+                  <button type="button" id="checkpointContinueBtn" class="surface-card game-outline-btn w-full sm:w-auto px-5 py-3 rounded-2xl border-2 border-slate-200 font-extrabold text-sm hover:border-emerald-400">
+                    ${esc(continueBtnText)}
+                  </button>
+                `)
             : `
               <button type="button" id="gamePlayAgainBtn" data-start="true" class="duo-btn w-full sm:w-auto px-6 py-3 rounded-2xl bg-[#58cc02] hover:bg-[#4ec000] text-white font-extrabold text-sm uppercase border-b-4 border-[#46a302]">
-                Play Again
+                ${victory ? "Play Again" : "Try Again"}
               </button>
               <button type="button" id="gameReturnHubBtn" class="surface-card game-outline-btn w-full sm:w-auto px-5 py-3 rounded-2xl border-2 border-slate-200 font-extrabold text-sm hover:border-emerald-400">
                 All Games
@@ -2395,15 +2470,21 @@
         updateHud();
         if (lives <= 0) {
           ended = true;
+          const won = !isCheckpoint && cleared >= 15;
           addTimeout(() => {
             finishGame({
               gameId: "falling_words",
-              victory: isCheckpoint ? cleared >= Math.ceil(checkpointTarget * 0.5) : cleared >= 15,
+              victory: won,
+              lossReason: won ? null : "lives",
               score,
               metricLabel: "Words Caught",
               metricValue: isCheckpoint ? `${cleared}/${checkpointTarget}` : cleared,
               xpEarned: Math.min(75, 10 + cleared * 3),
-              subtitle: `You caught ${cleared} falling Cebuano words (Best combo ${bestCombo}×, Wave ${wave}).`,
+              subtitle: won
+                ? `You caught ${cleared} falling Cebuano words (Best combo ${bestCombo}×, Wave ${wave}).`
+                : isCheckpoint
+                  ? `All 3 lives lost! You caught ${cleared} of ${checkpointTarget} lesson words.`
+                  : `All 3 lives lost! You caught ${cleared} words (catch 15+ to win, best combo ${bestCombo}×).`,
             });
           }, 420);
           return;
@@ -2598,9 +2679,11 @@
     const meta = GAME_CATALOG.find((g) => g.id === "crossword");
     const isCheckpoint = Boolean(poolInfo.isCheckpoint);
     const cw = generateCrossword(poolInfo.playableWords, isCheckpoint ? 4 : 7);
+    const totalSeconds = isCheckpoint ? 120 : 210;
 
     const statsHtml = `
       <div class="text-center"><div class="text-[10px] font-extrabold uppercase word-sub">Solved</div><div id="cwSolved" class="font-mono-num text-lg font-black text-emerald-600">0 / ${cw.placements.length}</div></div>
+      <div class="text-center"><div class="text-[10px] font-extrabold uppercase word-sub">Time</div><div id="cwTime" class="font-mono-num text-lg font-black text-sky-600">${formatGameClock(totalSeconds)}</div></div>
       <div class="text-center"><div class="text-[10px] font-extrabold uppercase word-sub">Hints</div><div id="cwHints" class="font-mono-num text-lg font-black text-amber-500">0</div></div>
     `;
 
@@ -2614,7 +2697,7 @@
           </div>
           <div class="flex items-center gap-1.5 shrink-0">
             <button type="button" id="cwHintBtn" class="game-hint-btn px-3 py-2 rounded-xl bg-amber-100 hover:bg-amber-200 text-amber-800 text-xs font-extrabold min-h-[40px] flex items-center gap-1">
-              <i data-lucide="lightbulb" class="w-3.5 h-3.5"></i><span>Hint</span>
+              <i data-lucide="lightbulb" class="w-3.5 h-3.5"></i><span>Hint -10s</span>
             </button>
           </div>
         </div>
@@ -2649,11 +2732,42 @@
     let activePlacement = cw.placements[0] || null;
     let activeCell = activePlacement ? { r: activePlacement.row, c: activePlacement.col } : { r: 0, c: 0 };
     let hintsUsed = 0;
+    let timeLeft = totalSeconds;
+    let ended = false;
 
     const gridEl = document.getElementById("cwGrid");
     const kbEl = document.getElementById("cwKeyboard");
     const acrossEl = document.getElementById("cwAcrossList");
     const downEl = document.getElementById("cwDownList");
+
+    function updateClockUi() {
+      const tEl = document.getElementById("cwTime");
+      if (!tEl) return;
+      tEl.textContent = formatGameClock(timeLeft);
+      tEl.classList.toggle("text-rose-500", timeLeft <= 15);
+      tEl.classList.toggle("text-sky-600", timeLeft > 15);
+    }
+
+    function triggerCrosswordTimeout() {
+      if (ended) return;
+      ended = true;
+      fx().wrong();
+      fx().screenFlash("danger");
+      fx().shake(gridEl);
+      const partialScore = Math.max(0, solvedIds.size * 20 - hintsUsed * 5);
+      addTimeout(() => {
+        finishGame({
+          gameId: "crossword",
+          victory: false,
+          lossReason: "time",
+          score: partialScore,
+          metricLabel: "Words Solved",
+          metricValue: `${solvedIds.size}/${cw.placements.length}`,
+          xpEarned: Math.max(5, solvedIds.size * 4),
+          subtitle: `Time ran out! You solved ${solvedIds.size} of ${cw.placements.length} crossword words.`,
+        });
+      }, 360);
+    }
 
     function getCellsOf(p) {
       const out = [];
@@ -2762,8 +2876,9 @@
       }
 
       if (solvedIds.size >= cw.placements.length && cw.placements.length > 0) {
+        ended = true;
         renderAll();
-        const score = Math.max(40, cw.placements.length * 25 - hintsUsed * 5);
+        const score = Math.max(40, cw.placements.length * 25 + Math.floor(timeLeft / 5) - hintsUsed * 5);
         addTimeout(() => {
           finishGame({
             gameId: "crossword",
@@ -2772,14 +2887,14 @@
             metricLabel: "Words Solved",
             metricValue: `${cw.placements.length}/${cw.placements.length}`,
             xpEarned: Math.max(25, cw.placements.length * 8),
-            subtitle: `You completed the Cebuano Crossword with ${hintsUsed} hint${hintsUsed === 1 ? "" : "s"}!`,
+            subtitle: `You completed the Cebuano Crossword with ${formatGameClock(timeLeft)} left and ${hintsUsed} hint${hintsUsed === 1 ? "" : "s"}!`,
           });
         }, 550);
       }
     }
 
     function enterLetter(ch) {
-      if (!activePlacement) return;
+      if (ended || !activePlacement) return;
       userGrid[activeCell.r][activeCell.c] = ch.toUpperCase();
       fx().click();
 
@@ -2794,7 +2909,7 @@
     }
 
     function backspaceLetter() {
-      if (!activePlacement) return;
+      if (ended || !activePlacement) return;
       const cells = getCellsOf(activePlacement);
       const curIdx = cells.findIndex((x) => x.r === activeCell.r && x.c === activeCell.c);
       if (userGrid[activeCell.r][activeCell.c]) {
@@ -2816,6 +2931,7 @@
       `<button type="button" data-key="BACK" class="cw-kb-back px-2.5 h-9 rounded-lg border border-rose-200 bg-rose-50 hover:bg-rose-100 text-rose-700 font-extrabold text-xs">⌫</button>`;
 
     kbEl.addEventListener("click", (e) => {
+      if (ended) return;
       const btn = e.target.closest("button[data-key]");
       if (!btn) return;
       if (btn.dataset.key === "BACK") backspaceLetter();
@@ -2823,6 +2939,7 @@
     });
 
     gridEl.addEventListener("click", (e) => {
+      if (ended) return;
       const btn = e.target.closest("button.cw-cell");
       if (!btn) return;
       const r = Number(btn.dataset.r);
@@ -2839,6 +2956,7 @@
     });
 
     const handleClueClick = (e) => {
+      if (ended) return;
       const btn = e.target.closest("button.cw-clue");
       if (!btn) return;
       const p = cw.placements.find((x) => x.id === btn.dataset.pid);
@@ -2852,8 +2970,9 @@
     acrossEl.addEventListener("click", handleClueClick);
     downEl.addEventListener("click", handleClueClick);
 
-    document.getElementById("cwHintBtn").addEventListener("click", () => {
-      if (!activePlacement) return;
+    const cwHintBtn = document.getElementById("cwHintBtn");
+    cwHintBtn.addEventListener("click", () => {
+      if (ended || !activePlacement) return;
       const cells = getCellsOf(activePlacement);
       const target = cells.find(({ r, c }, idx) => userGrid[r][c] !== activePlacement.answer[idx]);
       if (!target) return;
@@ -2861,13 +2980,19 @@
       userGrid[target.r][target.c] = activePlacement.answer[idx];
       activeCell = cells[Math.min(cells.length - 1, idx + 1)];
       hintsUsed++;
+      timeLeft = Math.max(0, timeLeft - 10);
+      updateClockUi();
       fx().pop(3);
+      fx().floatingText(cwHintBtn, "-10s", "#f59e0b");
       checkCompletedWords();
       renderAll();
+      if (!ended && timeLeft <= 0) {
+        triggerCrosswordTimeout();
+      }
     });
 
     setGameKeydownHandler((e) => {
-      if (e.ctrlKey || e.metaKey || e.altKey) return;
+      if (ended || e.ctrlKey || e.metaKey || e.altKey) return;
       if (/^[a-zA-Z]$/.test(e.key)) {
         e.preventDefault();
         enterLetter(e.key);
@@ -2876,6 +3001,18 @@
         backspaceLetter();
       }
     });
+
+    addInterval(() => {
+      if (ended) return;
+      timeLeft--;
+      updateClockUi();
+      if (timeLeft <= 15 && timeLeft > 0) fx().tick(timeLeft <= 5);
+      if (timeLeft <= 0) {
+        triggerCrosswordTimeout();
+      }
+    }, 1000);
+
+    updateClockUi();
     renderAll();
   }
 
@@ -2948,10 +3085,13 @@
     const meta = GAME_CATALOG.find((g) => g.id === "word_search");
     const isCheckpoint = Boolean(poolInfo.isCheckpoint);
     const ws = generateWordSearch(poolInfo.playableWords, isCheckpoint ? 4 : 6, isCheckpoint ? 8 : 9);
+    const totalSeconds = isCheckpoint ? 90 : 150;
+    const maxLives = isCheckpoint ? 4 : 5;
 
     const statsHtml = `
       <div class="text-center"><div class="text-[10px] font-extrabold uppercase word-sub">Found</div><div id="wsFound" class="font-mono-num text-lg font-black text-emerald-600">0 / ${ws.placements.length}</div></div>
-      <div class="text-center"><div class="text-[10px] font-extrabold uppercase word-sub">Hints</div><div id="wsHints" class="font-mono-num text-lg font-black text-amber-500">0</div></div>
+      <div class="text-center"><div class="text-[10px] font-extrabold uppercase word-sub">Time</div><div id="wsTime" class="font-mono-num text-lg font-black text-violet-600">${formatGameClock(totalSeconds)}</div></div>
+      <div class="text-center"><div class="text-[10px] font-extrabold uppercase word-sub">Lives</div><div id="wsLives" class="font-mono-num text-sm sm:text-base font-black text-rose-500">${renderLivesHearts(maxLives, maxLives)}</div></div>
     `;
 
     const bodyHtml = `
@@ -2959,8 +3099,8 @@
         <div class="lg:col-span-7 surface-card game-panel-card bg-white rounded-3xl border-2 border-slate-200 p-3.5 sm:p-4 space-y-3">
           <div class="flex items-center justify-between gap-2">
             <span class="text-xs font-bold word-sub">Tap first letter, then last letter of a word</span>
-            <button type="button" id="wsHintBtn" class="game-hint-btn px-3 py-1.5 rounded-xl bg-amber-100 hover:bg-amber-200 text-amber-800 text-xs font-extrabold flex items-center gap-1 min-h-[36px]">
-              <i data-lucide="lightbulb" class="w-3.5 h-3.5"></i><span>Hint</span>
+            <button type="button" id="wsHintBtn" class="game-hint-btn px-3 py-1.5 rounded-xl bg-amber-100 hover:bg-amber-200 text-amber-800 text-xs font-extrabold flex items-center gap-1 min-h-[36px] shrink-0">
+              <i data-lucide="lightbulb" class="w-3.5 h-3.5"></i><span>Hint -10s</span>
             </button>
           </div>
           <div id="wsGrid" class="grid gap-1 max-w-[396px] mx-auto select-none" style="grid-template-columns: repeat(${ws.size}, minmax(0, 1fr));"></div>
@@ -2979,9 +3119,40 @@
     let startCell = null;
     let hintedKey = null;
     let hintsUsed = 0;
+    let lives = maxLives;
+    let timeLeft = totalSeconds;
+    let ended = false;
 
     const gridEl = document.getElementById("wsGrid");
     const cluesEl = document.getElementById("wsClues");
+
+    function updateClockUi() {
+      const tEl = document.getElementById("wsTime");
+      if (!tEl) return;
+      tEl.textContent = formatGameClock(timeLeft);
+      tEl.classList.toggle("text-rose-500", timeLeft <= 15);
+      tEl.classList.toggle("text-violet-600", timeLeft > 15);
+    }
+
+    function triggerWordSearchLoss(reason) {
+      if (ended) return;
+      ended = true;
+      const partialScore = Math.max(0, foundRanks.size * 20 - hintsUsed * 5);
+      addTimeout(() => {
+        finishGame({
+          gameId: "word_search",
+          victory: false,
+          lossReason: reason,
+          score: partialScore,
+          metricLabel: "Words Found",
+          metricValue: `${foundRanks.size}/${ws.placements.length}`,
+          xpEarned: Math.max(5, foundRanks.size * 4),
+          subtitle: reason === "lives"
+            ? `Out of lives! You found ${foundRanks.size} of ${ws.placements.length} hidden Cebuano words.`
+            : `Time ran out! You found ${foundRanks.size} of ${ws.placements.length} hidden Cebuano words.`,
+        });
+      }, 420);
+    }
 
     function renderAll() {
       const foundCells = new Set();
@@ -3029,10 +3200,13 @@
       }).join("");
 
       document.getElementById("wsFound").textContent = `${foundRanks.size} / ${ws.placements.length}`;
-      document.getElementById("wsHints").textContent = String(hintsUsed);
+      const lEl = document.getElementById("wsLives");
+      if (lEl) lEl.textContent = renderLivesHearts(lives, maxLives);
+      updateClockUi();
     }
 
     gridEl.addEventListener("click", (e) => {
+      if (ended) return;
       const btn = e.target.closest("button[data-r]");
       if (!btn) return;
       const r = Number(btn.dataset.r);
@@ -3088,7 +3262,8 @@
         fx().floatingText(btn, match.word, "#58cc02");
         renderAll();
         if (foundRanks.size >= ws.placements.length) {
-          const score = Math.max(40, ws.placements.length * 25 - hintsUsed * 5);
+          ended = true;
+          const score = Math.max(40, ws.placements.length * 25 + Math.floor(timeLeft / 4) - hintsUsed * 5);
           addTimeout(() => {
             finishGame({
               gameId: "word_search",
@@ -3097,26 +3272,53 @@
               metricLabel: "Words Found",
               metricValue: `${ws.placements.length}/${ws.placements.length}`,
               xpEarned: Math.max(25, ws.placements.length * 7),
-              subtitle: `You found all ${ws.placements.length} hidden Cebuano words from their meanings!`,
+              subtitle: `You found all ${ws.placements.length} hidden Cebuano words with ${formatGameClock(timeLeft)} left!`,
             });
           }, 500);
         }
       } else {
+        lives--;
         fx().wrong();
         fx().shake(gridEl);
+        fx().screenFlash("danger");
+        fx().floatingText(btn, "-1 ❤️", "#f43f5e");
         startCell = null;
         renderAll();
+        if (lives <= 0) {
+          triggerWordSearchLoss("lives");
+        }
       }
     });
 
-    document.getElementById("wsHintBtn").addEventListener("click", () => {
+    const wsHintBtn = document.getElementById("wsHintBtn");
+    wsHintBtn.addEventListener("click", () => {
+      if (ended) return;
       const next = ws.placements.find((p) => !foundRanks.has(p.rank));
       if (!next) return;
       hintedKey = `${next.cells[0].r},${next.cells[0].c}`;
       hintsUsed++;
+      timeLeft = Math.max(0, timeLeft - 10);
       fx().pop(4);
+      fx().floatingText(wsHintBtn, "-10s", "#f59e0b");
       renderAll();
+      if (timeLeft <= 0) {
+        fx().wrong();
+        fx().screenFlash("danger");
+        triggerWordSearchLoss("time");
+      }
     });
+
+    addInterval(() => {
+      if (ended) return;
+      timeLeft--;
+      updateClockUi();
+      if (timeLeft <= 15 && timeLeft > 0) fx().tick(timeLeft <= 5);
+      if (timeLeft <= 0) {
+        fx().wrong();
+        fx().screenFlash("danger");
+        triggerWordSearchLoss("time");
+      }
+    }, 1000);
 
     renderAll();
   }
@@ -3142,10 +3344,13 @@
       })
     );
 
+    const totalSeconds = isCheckpoint ? 60 : 95;
+    const maxMoves = pairCount <= 4 ? 10 : pairCount <= 6 ? 16 : 22;
+
     const statsHtml = `
       <div class="text-center"><div class="text-[10px] font-extrabold uppercase word-sub">Pairs</div><div id="mfPairs" class="font-mono-num text-lg font-black text-emerald-600">0 / ${pairCount}</div></div>
-      <div class="text-center"><div class="text-[10px] font-extrabold uppercase word-sub">Moves</div><div id="mfMoves" class="font-mono-num text-lg font-black text-sky-600">0</div></div>
-      <div class="text-center"><div class="text-[10px] font-extrabold uppercase word-sub">Streak</div><div id="mfStreak" class="font-mono-num text-lg font-black text-amber-500">0×</div></div>
+      <div class="text-center"><div class="text-[10px] font-extrabold uppercase word-sub">Time</div><div id="mfTime" class="font-mono-num text-lg font-black text-amber-500">${formatGameClock(totalSeconds)}</div></div>
+      <div class="text-center"><div class="text-[10px] font-extrabold uppercase word-sub">Moves Left</div><div id="mfMoves" class="font-mono-num text-lg font-black text-sky-600">${maxMoves}</div></div>
     `;
 
     const bodyHtml = `
@@ -3160,13 +3365,31 @@
     const matchedRanks = new Set();
     let flipped = [];
     let locked = false;
+    let ended = false;
     let moves = 0;
+    let timeLeft = totalSeconds;
     let streak = 0;
     let bestStreak = 0;
     let score = 0;
 
     const gridEl = document.getElementById("mfGrid");
     const dirWrapEl = document.getElementById("mfDirWrap");
+
+    function updateClockAndMovesUi() {
+      const movesLeft = Math.max(0, maxMoves - moves);
+      const mEl = document.getElementById("mfMoves");
+      if (mEl) {
+        mEl.textContent = String(movesLeft);
+        mEl.classList.toggle("text-rose-500", movesLeft <= 3);
+        mEl.classList.toggle("text-sky-600", movesLeft > 3);
+      }
+      const tEl = document.getElementById("mfTime");
+      if (tEl) {
+        tEl.textContent = formatGameClock(timeLeft);
+        tEl.classList.toggle("text-rose-500", timeLeft <= 15);
+        tEl.classList.toggle("text-amber-500", timeLeft > 15);
+      }
+    }
 
     function renderGrid() {
       if (dirWrapEl) {
@@ -3206,13 +3429,13 @@
       }).join("");
 
       document.getElementById("mfPairs").textContent = `${matchedRanks.size} / ${pairCount}`;
-      document.getElementById("mfMoves").textContent = String(moves);
-      document.getElementById("mfStreak").textContent = `${streak}×`;
+      updateClockAndMovesUi();
     }
 
     gridEl.addEventListener("click", (e) => {
+      if (ended || locked) return;
       const btn = e.target.closest("button[data-idx]");
-      if (!btn || locked) return;
+      if (!btn) return;
       const idx = Number(btn.dataset.idx);
       if (flipped.includes(idx) || matchedRanks.has(deck[idx].rank)) return;
 
@@ -3237,7 +3460,8 @@
           renderGrid();
 
           if (matchedRanks.size >= pairCount) {
-            const efficiencyBonus = Math.max(0, (pairCount * 2 - moves) * 5);
+            ended = true;
+            const efficiencyBonus = Math.max(0, (maxMoves - moves) * 8);
             const finalScore = score + efficiencyBonus;
             addTimeout(() => {
               finishGame({
@@ -3245,24 +3469,88 @@
                 victory: true,
                 score: finalScore,
                 metricLabel: "Moves",
-                metricValue: moves,
+                metricValue: `${moves}/${maxMoves}`,
                 xpEarned: Math.min(60, 20 + pairCount * 4),
-                subtitle: `Matched all ${pairCount} Cebuano pairs in ${moves} moves (Best streak ${bestStreak}×)!`,
+                subtitle: `Matched all ${pairCount} Cebuano pairs in ${moves} moves with ${formatGameClock(timeLeft)} left (Best streak ${bestStreak}×)!`,
               });
             }, 480);
+          } else if (moves >= maxMoves) {
+            ended = true;
+            locked = true;
+            fx().wrong();
+            fx().screenFlash("danger");
+            fx().shake(gridEl);
+            addTimeout(() => {
+              finishGame({
+                gameId: "memory_flip",
+                victory: false,
+                lossReason: "moves",
+                score,
+                metricLabel: "Pairs Matched",
+                metricValue: `${matchedRanks.size}/${pairCount}`,
+                xpEarned: Math.max(5, matchedRanks.size * 3),
+                subtitle: `Out of moves! You matched ${matchedRanks.size} of ${pairCount} Cebuano pairs.`,
+              });
+            }, 520);
           }
         } else {
           streak = 0;
           locked = true;
+          updateClockAndMovesUi();
           fx().wrong();
-          addTimeout(() => {
-            flipped = [];
-            locked = false;
-            renderGrid();
-          }, 760);
+          if (moves >= maxMoves) {
+            ended = true;
+            fx().screenFlash("danger");
+            fx().shake(gridEl);
+            addTimeout(() => {
+              finishGame({
+                gameId: "memory_flip",
+                victory: false,
+                lossReason: "moves",
+                score,
+                metricLabel: "Pairs Matched",
+                metricValue: `${matchedRanks.size}/${pairCount}`,
+                xpEarned: Math.max(5, matchedRanks.size * 3),
+                subtitle: `Out of moves! You matched ${matchedRanks.size} of ${pairCount} Cebuano pairs.`,
+              });
+            }, 720);
+          } else {
+            addTimeout(() => {
+              if (ended) return;
+              flipped = [];
+              locked = false;
+              renderGrid();
+            }, 760);
+          }
         }
       }
     });
+
+    addInterval(() => {
+      if (ended) return;
+      timeLeft--;
+      updateClockAndMovesUi();
+      if (timeLeft <= 15 && timeLeft > 0) fx().tick(timeLeft <= 5);
+      if (timeLeft <= 0) {
+        ended = true;
+        locked = true;
+        fx().wrong();
+        fx().screenFlash("danger");
+        fx().shake(gridEl);
+        addTimeout(() => {
+          finishGame({
+            gameId: "memory_flip",
+            victory: false,
+            lossReason: "time",
+            score,
+            metricLabel: "Pairs Matched",
+            metricValue: `${matchedRanks.size}/${pairCount}`,
+            xpEarned: Math.max(5, matchedRanks.size * 3),
+            subtitle: `Time ran out! You matched ${matchedRanks.size} of ${pairCount} Cebuano pairs.`,
+          });
+        }, 380);
+      }
+    }, 1000);
 
     renderGrid();
   }
@@ -3336,39 +3624,137 @@
       };
     });
 
+    const maxLives = 3;
     const statsHtml = `
       <div class="text-center"><div class="text-[10px] font-extrabold uppercase word-sub">Round</div><div id="scRound" class="font-mono-num text-lg font-black text-sky-600">1 / ${rounds.length}</div></div>
       <div class="text-center"><div class="text-[10px] font-extrabold uppercase word-sub">Score</div><div id="scScore" class="font-mono-num text-lg font-black text-emerald-600">0</div></div>
-      <div class="text-center"><div class="text-[10px] font-extrabold uppercase word-sub">Streak</div><div id="scStreak" class="font-mono-num text-lg font-black text-amber-500">0×</div></div>
+      <div class="text-center"><div class="text-[10px] font-extrabold uppercase word-sub">Lives</div><div id="scLives" class="font-mono-num text-base font-black text-rose-500">${renderLivesHearts(maxLives, maxLives)}</div></div>
     `;
 
     const bodyHtml = `
       <div id="scCard" class="surface-card game-panel-card bg-white rounded-3xl border-2 border-slate-200 p-5 sm:p-7 space-y-5 text-center">
+        <div class="space-y-1.5">
+          <div class="game-progress-track h-2.5 bg-slate-200 rounded-full overflow-hidden">
+            <div id="scTimerBar" class="h-full w-full bg-teal-500 rounded-full origin-left" style="transform: scaleX(1); will-change: transform;"></div>
+          </div>
+          <div class="flex items-center justify-between text-[11px] font-extrabold">
+            <span id="scStreak" class="font-mono-num text-amber-500">Streak 0×</span>
+            <span id="scClock" class="font-mono-num tabular-nums text-teal-600">20s</span>
+          </div>
+        </div>
         <div class="space-y-2">
           <div id="scMeta" class="flex justify-center"></div>
           <div id="scClue" class="word-headword text-xl sm:text-2xl font-black"></div>
-          <div class="text-[11px] word-sub">Drag letters or tap two tiles to swap</div>
+          <div class="text-[11px] word-sub">Drag letters or tap two tiles to swap before time runs out</div>
         </div>
 
         <!-- Rearrangeable Letter Tiles -->
         <div id="scTiles" class="relative flex flex-wrap justify-center gap-2 py-2 min-h-[60px]"></div>
 
         <div class="flex flex-wrap justify-center gap-2 pt-1">
-          <button type="button" id="scHintBtn" class="game-hint-btn px-4 py-2.5 rounded-xl bg-amber-100 hover:bg-amber-200 text-amber-800 text-xs font-extrabold min-h-[42px]">Hint Letter</button>
-          <button type="button" id="scSkipBtn" class="game-outline-btn px-4 py-2.5 rounded-xl border-2 border-slate-200 text-xs font-bold word-sub hover:border-rose-300 min-h-[42px]">Skip</button>
+          <button type="button" id="scHintBtn" class="game-hint-btn px-4 py-2.5 rounded-xl bg-amber-100 hover:bg-amber-200 text-amber-800 text-xs font-extrabold min-h-[42px]">Hint Letter -4s</button>
+          <button type="button" id="scSkipBtn" class="game-outline-btn px-4 py-2.5 rounded-xl border-2 border-slate-200 text-xs font-bold word-sub hover:border-rose-300 min-h-[42px]">Skip (-1 ❤️)</button>
         </div>
       </div>
     `;
 
     mountGameShell(meta, statsHtml, bodyHtml, poolInfo);
 
-    let rIdx = 0, score = 0, streak = 0, solved = 0;
-    let answer = "", tiles = [], selectedId = null, locked = false, solvedRound = false;
+    let rIdx = 0, score = 0, streak = 0, solved = 0, lives = maxLives;
+    let answer = "", tiles = [], selectedId = null, locked = false, solvedRound = false, ended = false;
+    let wordTime = 20, wordRemaining = 20, lastSecShown = 20, lastTs = performance.now();
     let btnById = new Map();
     let drag = null;
 
     const cardEl = document.getElementById("scCard");
     const tilesEl = document.getElementById("scTiles");
+    const timerBarEl = document.getElementById("scTimerBar");
+    const clockEl = document.getElementById("scClock");
+
+    function updateScrambleHud() {
+      const rEl = document.getElementById("scRound");
+      const sEl = document.getElementById("scScore");
+      const lEl = document.getElementById("scLives");
+      const stEl = document.getElementById("scStreak");
+      if (rEl) rEl.textContent = `${Math.min(rounds.length, rIdx + 1)} / ${rounds.length}`;
+      if (sEl) sEl.textContent = String(score);
+      if (lEl) lEl.textContent = renderLivesHearts(lives, maxLives);
+      if (stEl) stEl.textContent = `Streak ${streak}×`;
+    }
+
+    function updateScrambleClockUi() {
+      const ratio = Math.max(0, Math.min(1, wordRemaining / Math.max(1, wordTime)));
+      if (timerBarEl) {
+        timerBarEl.style.transform = `scaleX(${ratio.toFixed(4)})`;
+        timerBarEl.classList.toggle("bg-rose-500", wordRemaining <= 5);
+        timerBarEl.classList.toggle("bg-teal-500", wordRemaining > 5);
+      }
+      const sec = Math.max(0, Math.ceil(wordRemaining));
+      if (clockEl) {
+        clockEl.textContent = `${sec}s`;
+        clockEl.classList.toggle("text-rose-500", sec <= 5);
+        clockEl.classList.toggle("text-teal-600", sec > 5);
+      }
+      return sec;
+    }
+
+    function cancelActiveDrag() {
+      if (!drag) return;
+      const d = drag;
+      drag = null;
+      try { d.btn.releasePointerCapture(d.pointerId); } catch (_) {}
+      if (d.btn) {
+        d.btn.style.transform = "";
+        d.btn.style.transition = "";
+      }
+    }
+
+    function failCurrentWord(reason) {
+      if (locked || solvedRound || ended) return;
+      cancelActiveDrag();
+      locked = true;
+      selectedId = null;
+      streak = 0;
+      lives--;
+      updateScrambleHud();
+      updateTileClasses();
+      fx().wrong();
+      fx().shake(cardEl);
+      fx().screenFlash("danger");
+      const prefix = reason === "timeout" ? "Time's up!" : "Skipped (-1 ❤️)";
+      fx().floatingText(cardEl, `${prefix} · ${rounds[rIdx].answerDisplay}`, "#f43f5e");
+      if (lives <= 0) {
+        ended = true;
+        addTimeout(() => {
+          finishGame({
+            gameId: "scramble",
+            victory: false,
+            lossReason: "lives",
+            score,
+            metricLabel: "Unscrambled",
+            metricValue: `${solved}/${rounds.length}`,
+            xpEarned: Math.max(5, solved * 4),
+            subtitle: `Out of lives! You unscrambled ${solved} of ${rounds.length} words.`,
+          });
+        }, 720);
+      } else {
+        addTimeout(() => {
+          if (ended) return;
+          rIdx++;
+          loadRound();
+        }, 850);
+      }
+    }
+
+    function getLayoutSlotCenter(btn) {
+      const containerRect = tilesEl.getBoundingClientRect();
+      return {
+        x: containerRect.left + btn.offsetLeft + btn.offsetWidth / 2,
+        y: containerRect.top + btn.offsetTop + btn.offsetHeight / 2,
+        w: btn.offsetWidth,
+        h: btn.offsetHeight,
+      };
+    }
 
     function updateTileClasses() {
       tiles.forEach((t) => {
@@ -3376,7 +3762,7 @@
         if (!btn) return;
         const isDragging = drag && drag.didDrag && drag.tileId === t.id;
         const isSelected = !isDragging && selectedId === t.id;
-        btn.className = `sc-tile duo-btn w-11 h-12 sm:w-12 sm:h-12 rounded-2xl border-2 font-black text-lg flex items-center justify-center transition-[border-color,background-color,box-shadow,color] ${
+        btn.className = `sc-tile w-11 h-12 sm:w-12 sm:h-12 rounded-2xl border-2 font-black text-lg flex items-center justify-center ${
           solvedRound
             ? "sc-tile-solved border-emerald-500 border-b-4 bg-emerald-50 text-emerald-800"
             : t.hinted
@@ -3391,42 +3777,57 @@
       });
     }
 
-    function flipReorderDom(excludeId = null) {
-      const firstRects = new Map();
-      tiles.forEach((t) => {
-        if (t.id === excludeId) return;
-        const btn = btnById.get(t.id);
-        if (btn) firstRects.set(t.id, btn.getBoundingClientRect());
-      });
-
-      tiles.forEach((t) => {
-        const btn = btnById.get(t.id);
-        if (btn) tilesEl.appendChild(btn);
-      });
-
+    function animateTileOffset(btn, fromTransform, toTransform, durationMs) {
       const reduced = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-      if (reduced) return;
+      if (reduced || !btn || typeof btn.animate !== "function") return;
+      try {
+        if (typeof btn.getAnimations === "function") {
+          btn.getAnimations().forEach((a) => a.cancel());
+        }
+        btn.animate(
+          [{ transform: fromTransform }, { transform: toTransform }],
+          { duration: durationMs, easing: "cubic-bezier(0.22, 1, 0.36, 1)" }
+        );
+      } catch (_) {}
+    }
+
+    function flipReorderDom(anchorTileId = null) {
+      // Measure TRUE untransformed layout centers before DOM reorder (immune to active FLIP slides)
+      const oldPos = new Map();
+      tiles.forEach((t) => {
+        if (t.id === anchorTileId) return;
+        const btn = btnById.get(t.id);
+        if (btn) oldPos.set(t.id, { x: btn.offsetLeft, y: btn.offsetTop });
+      });
+
+      // Reorder DOM WITHOUT detaching the dragged anchor button (keeps pointer capture intact on Android Chrome!)
+      const anchorIdx = anchorTileId !== null ? tiles.findIndex((t) => t.id === anchorTileId) : -1;
+      const anchorBtn = anchorIdx !== -1 ? btnById.get(anchorTileId) : null;
+      if (anchorBtn && anchorBtn.parentNode === tilesEl) {
+        for (let i = 0; i < anchorIdx; i++) {
+          const b = btnById.get(tiles[i].id);
+          if (b && b !== anchorBtn) tilesEl.insertBefore(b, anchorBtn);
+        }
+        for (let i = anchorIdx + 1; i < tiles.length; i++) {
+          const b = btnById.get(tiles[i].id);
+          if (b && b !== anchorBtn) tilesEl.appendChild(b);
+        }
+      } else {
+        tiles.forEach((t) => {
+          const btn = btnById.get(t.id);
+          if (btn) tilesEl.appendChild(btn);
+        });
+      }
 
       tiles.forEach((t) => {
-        if (t.id === excludeId) return;
+        if (t.id === anchorTileId) return;
         const btn = btnById.get(t.id);
-        const oldR = firstRects.get(t.id);
-        if (!btn || !oldR) return;
-        const newR = btn.getBoundingClientRect();
-        const dx = oldR.left - newR.left;
-        const dy = oldR.top - newR.top;
+        const prev = oldPos.get(t.id);
+        if (!btn || !prev) return;
+        const dx = prev.x - btn.offsetLeft;
+        const dy = prev.y - btn.offsetTop;
         if (Math.abs(dx) < 0.5 && Math.abs(dy) < 0.5) return;
-        btn.style.transition = "none";
-        btn.style.transform = `translate3d(${dx.toFixed(1)}px, ${dy.toFixed(1)}px, 0)`;
-        btn.getBoundingClientRect();
-        btn.style.transition = "transform 180ms cubic-bezier(0.22, 1, 0.36, 1)";
-        btn.style.transform = "translate3d(0, 0, 0)";
-        const clearAnim = () => {
-          btn.style.transition = "";
-          btn.style.transform = "";
-          btn.removeEventListener("transitionend", clearAnim);
-        };
-        btn.addEventListener("transitionend", clearAnim);
+        animateTileOffset(btn, `translate3d(${dx.toFixed(1)}px, ${dy.toFixed(1)}px, 0)`, "translate3d(0, 0, 0)", 165);
       });
     }
 
@@ -3434,6 +3835,7 @@
       if (locked || solvedRound) return false;
       const attempt = tiles.map((t) => t.ch).join("");
       if (attempt === answer) {
+        cancelActiveDrag();
         locked = true;
         solvedRound = true;
         selectedId = null;
@@ -3441,8 +3843,7 @@
         solved++;
         const pts = 15 + streak * 3;
         score += pts;
-        document.getElementById("scScore").textContent = String(score);
-        document.getElementById("scStreak").textContent = `${streak}×`;
+        updateScrambleHud();
         updateTileClasses();
         fx().correct(streak);
         fx().burst(tilesEl, "#14b8a6", 20);
@@ -3461,7 +3862,7 @@
       tiles[j] = tmp;
       flipReorderDom();
       updateTileClasses();
-      fx().pop(2);
+      fx().tileTap();
       checkSolved();
     }
 
@@ -3472,11 +3873,11 @@
 
       if (selectedId === null) {
         selectedId = tileId;
-        fx().pop(1);
+        fx().tileTap();
         updateTileClasses();
       } else if (selectedId === tileId) {
         selectedId = null;
-        fx().click();
+        fx().tileSlide();
         updateTileClasses();
       } else {
         const prevIdx = tiles.findIndex((t) => t.id === selectedId);
@@ -3504,10 +3905,14 @@
     }
 
     function loadRound() {
+      if (ended) return;
       if (rIdx >= rounds.length) {
+        ended = true;
+        const won = solved >= Math.ceil(rounds.length * 0.6);
         finishGame({
           gameId: "scramble",
-          victory: solved >= Math.ceil(rounds.length * 0.6),
+          victory: won,
+          lossReason: won ? null : "lives",
           score,
           metricLabel: "Unscrambled",
           metricValue: `${solved}/${rounds.length}`,
@@ -3516,21 +3921,23 @@
         });
         return;
       }
+      cancelActiveDrag();
       locked = false;
       solvedRound = false;
       selectedId = null;
-      drag = null;
       const round = rounds[rIdx];
       answer = round.answerLetters;
+      wordTime = Math.max(18, Math.min(36, 12 + answer.length * 3));
+      wordRemaining = wordTime;
+      lastSecShown = Math.ceil(wordTime);
       let letters = shuffle(answer.split(""));
       if (new Set(letters).size > 1 && letters.join("") === answer) {
         letters = [...letters.slice(1), letters[0]];
       }
       tiles = letters.map((ch, i) => ({ id: i, ch, hinted: false }));
 
-      document.getElementById("scRound").textContent = `${rIdx + 1} / ${rounds.length}`;
-      document.getElementById("scScore").textContent = String(score);
-      document.getElementById("scStreak").textContent = `${streak}×`;
+      updateScrambleHud();
+      updateScrambleClockUi();
       document.getElementById("scMeta").innerHTML = renderDirPill(round.fromLang, round.toLang);
       document.getElementById("scClue").innerHTML = renderGameMeaningHtml(round.promptText, round.promptNotes, {
         lang: round.fromLang,
@@ -3540,62 +3947,91 @@
     }
 
     tilesEl.addEventListener("pointerdown", (e) => {
-      if (locked || solvedRound || (e.button !== undefined && e.button !== 0)) return;
+      if (locked || solvedRound || ended || (e.button !== undefined && e.button !== 0)) return;
       const btn = e.target.closest("button[data-tile-id]");
       if (!btn) return;
       const tileId = Number(btn.dataset.tileId);
       const tile = tiles.find((t) => t.id === tileId);
       if (!tile || tile.hinted) return;
 
-      const rect = btn.getBoundingClientRect();
-      const slotCenterX = rect.left + rect.width / 2;
-      const slotCenterY = rect.top + rect.height / 2;
+      if (drag) cancelActiveDrag();
+      if (typeof btn.getAnimations === "function") {
+        btn.getAnimations().forEach((a) => a.cancel());
+      }
+      const center = getLayoutSlotCenter(btn);
       drag = {
         tileId,
         btn,
         pointerId: e.pointerId,
         startX: e.clientX,
         startY: e.clientY,
-        grabOffsetX: e.clientX - slotCenterX,
-        grabOffsetY: e.clientY - slotCenterY,
-        slotCenterX,
-        slotCenterY,
+        grabOffsetX: e.clientX - center.x,
+        grabOffsetY: e.clientY - center.y,
+        lastTx: 0,
+        lastTy: 0,
+        lastSwapAt: 0,
         didDrag: false,
       };
       try { btn.setPointerCapture(e.pointerId); } catch (_) {}
     });
 
     tilesEl.addEventListener("pointermove", (e) => {
-      if (!drag || e.pointerId !== drag.pointerId || locked || solvedRound) return;
+      if (!drag || e.pointerId !== drag.pointerId || locked || solvedRound || ended) return;
       const dist = Math.hypot(e.clientX - drag.startX, e.clientY - drag.startY);
       if (!drag.didDrag) {
-        if (dist <= 7) return;
+        if (dist <= 6) return;
         drag.didDrag = true;
         selectedId = null;
-        drag.btn.style.transition = "none";
+        fx().tileTap();
         updateTileClasses();
       }
 
-      const tx = (e.clientX - drag.grabOffsetX) - drag.slotCenterX;
-      const ty = (e.clientY - drag.grabOffsetY) - drag.slotCenterY;
-      drag.btn.style.transform = `translate3d(${tx.toFixed(1)}px, ${ty.toFixed(1)}px, 0) scale(1.08)`;
+      // Compute dragged tile's current resting layout center without touching DOM transforms
+      const applyDragTransform = () => {
+        const slot = getLayoutSlotCenter(drag.btn);
+        const tx = (e.clientX - drag.grabOffsetX) - slot.x;
+        const ty = (e.clientY - drag.grabOffsetY) - slot.y;
+        drag.lastTx = tx;
+        drag.lastTy = ty;
+        drag.btn.style.transform = `translate3d(${tx.toFixed(1)}px, ${ty.toFixed(1)}px, 0) scale(1.07)`;
+      };
 
-      // Check if dragged pointer entered another unlocked tile's slot
+      applyDragTransform();
+
+      // Hit-test against static resting slot centers (immune to active FLIP slide animations!)
+      const now = performance.now();
+      if (now - drag.lastSwapAt < 75) return;
+
+      const dragCenterX = e.clientX - drag.grabOffsetX;
+      const dragCenterY = e.clientY - drag.grabOffsetY;
       const curIdx = tiles.findIndex((t) => t.id === drag.tileId);
+      let minTop = Infinity;
+      let maxTop = -Infinity;
+      tiles.forEach((t) => {
+        const b = btnById.get(t.id);
+        if (!b) return;
+        if (b.offsetTop < minTop) minTop = b.offsetTop;
+        if (b.offsetTop > maxTop) maxTop = b.offsetTop;
+      });
+      const isMultiRow = maxTop - minTop > 12;
       let targetIdx = -1;
       let bestDist = Infinity;
+
       for (let i = 0; i < tiles.length; i++) {
         if (i === curIdx || tiles[i].hinted) continue;
         const otherBtn = btnById.get(tiles[i].id);
         if (!otherBtn) continue;
-        const r = otherBtn.getBoundingClientRect();
-        const cx = r.left + r.width / 2;
-        const cy = r.top + r.height / 2;
-        const d = Math.hypot(e.clientX - cx, e.clientY - cy);
-        const threshold = Math.max(r.width, r.height) * 0.62;
-        if (d < threshold && d < bestDist) {
-          bestDist = d;
-          targetIdx = i;
+        const slot = getLayoutSlotCenter(otherBtn);
+        const dx = Math.abs(dragCenterX - slot.x);
+        const dy = Math.abs(dragCenterY - slot.y);
+        const maxDy = isMultiRow ? slot.h * 0.65 : slot.h * 1.9;
+        // Require pointer center to enter clearly inside the neighbor's slot footprint (prevents jitter/ping-pong)
+        if (dx <= slot.w * 0.48 && dy <= maxDy) {
+          const d = isMultiRow ? Math.hypot(dx, dy) : dx;
+          if (d < bestDist) {
+            bestDist = d;
+            targetIdx = i;
+          }
         }
       }
 
@@ -3613,17 +4049,10 @@
           unlockedTiles.splice(uTo, 0, moved);
           unlockedIndices.forEach((k, i) => { tiles[k] = unlockedTiles[i]; });
 
+          drag.lastSwapAt = now;
           flipReorderDom(drag.tileId);
-
-          // Re-measure dragged button's new layout slot so it stays locked under the pointer
-          drag.btn.style.transform = "";
-          const newR = drag.btn.getBoundingClientRect();
-          drag.slotCenterX = newR.left + newR.width / 2;
-          drag.slotCenterY = newR.top + newR.height / 2;
-          const ntx = (e.clientX - drag.grabOffsetX) - drag.slotCenterX;
-          const nty = (e.clientY - drag.grabOffsetY) - drag.slotCenterY;
-          drag.btn.style.transform = `translate3d(${ntx.toFixed(1)}px, ${nty.toFixed(1)}px, 0) scale(1.08)`;
-          fx().click();
+          applyDragTransform();
+          fx().tileSlide();
         }
       }
     });
@@ -3635,27 +4064,33 @@
       try { finished.btn.releasePointerCapture(e.pointerId); } catch (_) {}
 
       if (finished.didDrag) {
-        finished.btn.style.transition = "transform 160ms cubic-bezier(0.22, 1, 0.36, 1)";
-        finished.btn.style.transform = "translate3d(0, 0, 0)";
-        const clearDone = () => {
-          finished.btn.style.transition = "";
-          finished.btn.style.transform = "";
-          finished.btn.removeEventListener("transitionend", clearDone);
-        };
-        finished.btn.addEventListener("transitionend", clearDone);
+        const fromTx = finished.lastTx || 0;
+        const fromTy = finished.lastTy || 0;
+        finished.btn.style.transform = "";
         updateTileClasses();
-        fx().pop(2);
-        checkSolved();
+        animateTileOffset(
+          finished.btn,
+          `translate3d(${fromTx.toFixed(1)}px, ${fromTy.toFixed(1)}px, 0) scale(1.07)`,
+          "translate3d(0, 0, 0) scale(1)",
+          150
+        );
+        if (!checkSolved()) {
+          fx().tileTap();
+        }
       } else {
+        finished.btn.style.transform = "";
         handleTileTap(finished.tileId);
       }
     }
 
     tilesEl.addEventListener("pointerup", finishPointer);
     tilesEl.addEventListener("pointercancel", finishPointer);
+    tilesEl.addEventListener("lostpointercapture", finishPointer);
 
-    document.getElementById("scHintBtn").addEventListener("click", () => {
-      if (locked || solvedRound) return;
+    const scHintBtn = document.getElementById("scHintBtn");
+    scHintBtn.addEventListener("click", () => {
+      if (locked || solvedRound || ended) return;
+      cancelActiveDrag();
       selectedId = null;
       // Find first position not yet matching answer (or not hinted yet)
       let targetPos = -1;
@@ -3672,12 +4107,22 @@
       }
       if (targetPos === -1) return;
 
+      const applyHintPenalty = () => {
+        wordRemaining = Math.max(0, wordRemaining - 4);
+        lastSecShown = updateScrambleClockUi();
+        fx().floatingText(scHintBtn, "-4s", "#f59e0b");
+        const didSolve = checkSolved();
+        if (!didSolve && wordRemaining <= 0) {
+          failCurrentWord("timeout");
+        }
+      };
+
       const needCh = answer[targetPos];
       if (tiles[targetPos].ch === needCh) {
         tiles[targetPos].hinted = true;
         updateTileClasses();
-        fx().pop(4);
-        checkSolved();
+        fx().tileTap();
+        applyHintPenalty();
         return;
       }
 
@@ -3705,21 +4150,16 @@
       tiles[targetPos].hinted = true;
       flipReorderDom();
       updateTileClasses();
-      fx().pop(4);
-      checkSolved();
+      fx().tileTap();
+      applyHintPenalty();
     });
 
     document.getElementById("scSkipBtn").addEventListener("click", () => {
-      if (locked) return;
-      streak = 0;
-      fx().wrong();
-      fx().floatingText(cardEl, `Answer: ${rounds[rIdx].answerDisplay}`, "#f43f5e");
-      rIdx++;
-      loadRound();
+      failCurrentWord("skip");
     });
 
     setGameKeydownHandler((e) => {
-      if (locked || solvedRound || e.ctrlKey || e.metaKey || e.altKey) return;
+      if (locked || solvedRound || ended || e.ctrlKey || e.metaKey || e.altKey) return;
       if (e.key === "ArrowLeft" || e.key === "ArrowRight") {
         if (selectedId === null) {
           const first = tiles.find((t) => !t.hinted);
@@ -3737,7 +4177,33 @@
         }
       }
     });
+
+    function tick(ts) {
+      if (ended || !cardEl.isConnected) return;
+      if (isPaused) {
+        lastTs = ts;
+        rafId = requestAnimationFrame(tick);
+        return;
+      }
+      const dt = Math.min(0.05, Math.max(0.001, (ts - lastTs) / 1000));
+      lastTs = ts;
+      if (!locked && !solvedRound) {
+        wordRemaining -= dt;
+        const sec = updateScrambleClockUi();
+        if (sec < lastSecShown) {
+          lastSecShown = sec;
+          if (sec <= 5 && sec > 0) fx().tick(sec <= 3);
+        }
+        if (wordRemaining <= 0) {
+          failCurrentWord("timeout");
+        }
+      }
+      rafId = requestAnimationFrame(tick);
+    }
+
     loadRound();
+    lastTs = performance.now();
+    rafId = requestAnimationFrame(tick);
   }
 
   // =========================================================================
@@ -3748,11 +4214,13 @@
     const pool = poolInfo.playableWords;
     const isCheckpoint = Boolean(poolInfo.isCheckpoint);
     const totalSeconds = isCheckpoint ? 25 : 60;
+    const goalTarget = isCheckpoint ? 6 : 12;
+    const maxLives = isCheckpoint ? 3 : 4;
 
     const statsHtml = `
       <div class="text-center"><div class="text-[10px] font-extrabold uppercase word-sub">Time</div><div id="sbTime" class="font-mono-num text-lg font-black text-rose-500">${totalSeconds}s</div></div>
       <div class="text-center"><div class="text-[10px] font-extrabold uppercase word-sub">Score</div><div id="sbScore" class="font-mono-num text-lg font-black text-emerald-600">0</div></div>
-      <div class="text-center"><div class="text-[10px] font-extrabold uppercase word-sub">Streak</div><div id="sbStreak" class="font-mono-num text-lg font-black text-amber-500">0×</div></div>
+      <div class="text-center"><div class="text-[10px] font-extrabold uppercase word-sub">Lives</div><div id="sbLives" class="font-mono-num text-sm sm:text-base font-black text-rose-500">${renderLivesHearts(maxLives, maxLives)}</div></div>
     `;
 
     const bodyHtml = `
@@ -3760,9 +4228,13 @@
         <div class="game-progress-track h-2.5 bg-slate-200 rounded-full overflow-hidden">
           <div id="sbBar" class="h-full w-full bg-orange-500 rounded-full origin-left transition-transform duration-300" style="transform: scaleX(1)"></div>
         </div>
-        <div class="flex items-center justify-between gap-2 text-xs">
+        <div class="flex items-center justify-between gap-2 text-xs flex-wrap">
           <div id="sbDir"></div>
-          <span id="sbFever" class="hidden font-black uppercase tracking-wider text-amber-500">🔥 2× FEVER MODE</span>
+          <div class="flex items-center gap-2 shrink-0">
+            <span id="sbGoal" class="font-mono-num font-extrabold word-sub">Goal 0 / ${goalTarget}</span>
+            <span id="sbStreak" class="font-mono-num font-black text-amber-500">0×</span>
+            <span id="sbFever" class="hidden font-black uppercase tracking-wider text-amber-500">🔥 2× FEVER</span>
+          </div>
         </div>
         <div id="sbPrompt" class="word-headword text-2xl sm:text-3xl font-black py-1 break-words"></div>
         <div id="sbChoices" class="grid grid-cols-1 sm:grid-cols-2 gap-2.5"></div>
@@ -3771,7 +4243,7 @@
 
     mountGameShell(meta, statsHtml, bodyHtml, poolInfo);
 
-    let timeLeft = totalSeconds, score = 0, streak = 0, bestStreak = 0, correctCount = 0;
+    let timeLeft = totalSeconds, score = 0, streak = 0, bestStreak = 0, correctCount = 0, lives = maxLives;
     let currentChoices = [];
     let ended = false;
 
@@ -3825,14 +4297,38 @@
         if (streak === 5 || streak === 10) fx().comboMilestone(streak);
       } else {
         streak = 0;
+        lives--;
         fx().wrong();
         fx().shake(cardEl);
         fx().screenFlash("danger");
+        fx().floatingText(btnEl || cardEl, "-1 ❤️", "#f43f5e");
       }
       document.getElementById("sbScore").textContent = String(score);
+      document.getElementById("sbLives").textContent = renderLivesHearts(lives, maxLives);
       document.getElementById("sbStreak").textContent = `${streak}×`;
+      const gEl = document.getElementById("sbGoal");
+      if (gEl) {
+        gEl.textContent = `Goal ${correctCount} / ${goalTarget}`;
+        gEl.classList.toggle("text-emerald-600", correctCount >= goalTarget);
+      }
       document.getElementById("sbFever").classList.toggle("hidden", streak < 5);
       cardEl.classList.toggle("border-amber-400", streak >= 5);
+      if (lives <= 0) {
+        ended = true;
+        addTimeout(() => {
+          finishGame({
+            gameId: "speed_blitz",
+            victory: false,
+            lossReason: "lives",
+            score,
+            metricLabel: "Correct",
+            metricValue: `${correctCount}/${goalTarget}`,
+            xpEarned: Math.max(5, Math.min(40, correctCount * 2)),
+            subtitle: `Out of lives! You answered ${correctCount} of ${goalTarget} target questions (Best streak ${bestStreak}×).`,
+          });
+        }, 380);
+        return;
+      }
       nextQuestion();
     }
 
@@ -3858,14 +4354,18 @@
       if (timeLeft <= 10 && timeLeft > 0) fx().tick(timeLeft <= 5);
       if (timeLeft <= 0) {
         ended = true;
+        const won = correctCount >= goalTarget;
         finishGame({
           gameId: "speed_blitz",
-          victory: isCheckpoint ? correctCount >= 6 : correctCount >= 12,
+          victory: won,
+          lossReason: won ? null : "time",
           score,
           metricLabel: "Correct",
-          metricValue: correctCount,
+          metricValue: `${correctCount}/${goalTarget}`,
           xpEarned: Math.min(80, 10 + correctCount * 2),
-          subtitle: `You answered ${correctCount} recall questions in ${totalSeconds} seconds (Best streak ${bestStreak}×)!`,
+          subtitle: won
+            ? `You answered ${correctCount} recall questions in ${totalSeconds} seconds (Best streak ${bestStreak}×)!`
+            : `Time ran out! You reached ${correctCount} of ${goalTarget} correct answers needed to win.`,
         });
       }
     }, 1000);
@@ -4000,15 +4500,21 @@
         updateHud();
         if (lives <= 0) {
           ended = true;
+          const won = !isCheckpoint && score >= 120;
           addTimeout(() => {
             finishGame({
               gameId: "true_false",
-              victory: score >= 120,
+              victory: won,
+              lossReason: won ? null : "lives",
               score,
-              metricLabel: "Best Streak",
-              metricValue: `${bestStreak}×`,
+              metricLabel: isCheckpoint ? "Verified" : "Best Streak",
+              metricValue: isCheckpoint ? `${correctCount}/${checkpointTarget}` : `${bestStreak}×`,
               xpEarned: Math.min(65, 10 + Math.floor(score / 6)),
-              subtitle: `You hit a ${bestStreak}× verification streak!`,
+              subtitle: won
+                ? `You hit a ${bestStreak}× verification streak!`
+                : isCheckpoint
+                  ? `Out of lives! You verified ${correctCount} of ${checkpointTarget} flash cards.`
+                  : `Out of lives! You hit a ${bestStreak}× streak (score 120+ to win).`,
             });
           }, 700);
         } else {
@@ -4088,9 +4594,13 @@
       if (rounds.length >= maxRounds) break;
     }
 
+    const totalSeconds = isCheckpoint ? 75 : 150;
+    const maxLives = 3;
+
     const statsHtml = `
       <div class="text-center"><div class="text-[10px] font-extrabold uppercase word-sub">Sentence</div><div id="sntRound" class="font-mono-num text-lg font-black text-cyan-600">1 / ${rounds.length}</div></div>
-      <div class="text-center"><div class="text-[10px] font-extrabold uppercase word-sub">Score</div><div id="sntScore" class="font-mono-num text-lg font-black text-emerald-600">0</div></div>
+      <div class="text-center"><div class="text-[10px] font-extrabold uppercase word-sub">Time</div><div id="sntTime" class="font-mono-num text-lg font-black text-emerald-600">${formatGameClock(totalSeconds)}</div></div>
+      <div class="text-center"><div class="text-[10px] font-extrabold uppercase word-sub">Lives</div><div id="sntLives" class="font-mono-num text-base font-black text-rose-500">${renderLivesHearts(maxLives, maxLives)}</div></div>
     `;
 
     const bodyHtml = `
@@ -4110,7 +4620,7 @@
 
         <div class="flex flex-wrap items-center gap-2 pt-1">
           <button type="button" id="sntNextBtn" class="hidden duo-btn px-5 py-3 rounded-2xl bg-[#58cc02] hover:bg-[#4ec000] text-white font-extrabold text-xs uppercase border-b-4 border-[#46a302]">Next →</button>
-          <button type="button" id="sntHintBtn" class="game-hint-btn px-4 py-3 rounded-2xl bg-amber-100 hover:bg-amber-200 text-amber-800 font-extrabold text-xs">Next Word Hint</button>
+          <button type="button" id="sntHintBtn" class="game-hint-btn px-4 py-3 rounded-2xl bg-amber-100 hover:bg-amber-200 text-amber-800 font-extrabold text-xs">Next Word Hint -8s</button>
           <button type="button" id="sntClearBtn" class="game-outline-btn px-4 py-3 rounded-2xl border-2 border-slate-200 font-bold text-xs">Clear</button>
         </div>
       </div>
@@ -4131,7 +4641,8 @@
       return;
     }
 
-    let rIdx = 0, score = 0, solved = 0, locked = false;
+    let rIdx = 0, score = 0, solved = 0, locked = false, ended = false;
+    let lives = maxLives, timeLeft = totalSeconds;
     let bank = [], placed = [];
     const ansEl = document.getElementById("sntAnswer");
     const bankEl = document.getElementById("sntBank");
@@ -4140,6 +4651,48 @@
     const nextBtn = document.getElementById("sntNextBtn");
     const hintBtn = document.getElementById("sntHintBtn");
     const clearBtn = document.getElementById("sntClearBtn");
+
+    function updateSentenceHud() {
+      const rEl = document.getElementById("sntRound");
+      const tEl = document.getElementById("sntTime");
+      const lEl = document.getElementById("sntLives");
+      if (rEl) rEl.textContent = `${Math.min(rounds.length, rIdx + 1)} / ${rounds.length}`;
+      if (tEl) {
+        tEl.textContent = formatGameClock(timeLeft);
+        tEl.classList.toggle("text-rose-500", timeLeft <= 15);
+        tEl.classList.toggle("text-emerald-600", timeLeft > 15);
+      }
+      if (lEl) lEl.textContent = renderLivesHearts(lives, maxLives);
+    }
+
+    function triggerSentenceLoss(reason, expectedText) {
+      if (ended) return;
+      ended = true;
+      locked = true;
+      if (reason === "time") {
+        fx().wrong();
+        fx().screenFlash("danger");
+        fx().shake(cardEl);
+      }
+      if (statusEl && expectedText) {
+        statusEl.className = "text-xs font-extrabold text-rose-500";
+        statusEl.textContent = `${reason === "lives" ? "Out of lives!" : "Time's up!"} Correct: ${expectedText}`;
+      }
+      addTimeout(() => {
+        finishGame({
+          gameId: "sentence_builder",
+          victory: false,
+          lossReason: reason,
+          score,
+          metricLabel: "Built",
+          metricValue: `${solved}/${rounds.length}`,
+          xpEarned: Math.max(5, solved * 5),
+          subtitle: reason === "lives"
+            ? `Out of lives! You built ${solved} of ${rounds.length} sentences.`
+            : `Time ran out! You built ${solved} of ${rounds.length} sentences.`,
+        });
+      }, reason === "lives" ? 850 : 420);
+    }
 
     function clearStatus() {
       ansEl.classList.remove("snt-drop-correct", "snt-drop-wrong");
@@ -4153,15 +4706,17 @@
     }
 
     function loadRound() {
+      if (ended) return;
       if (rIdx >= rounds.length) {
+        ended = true;
         finishGame({
           gameId: "sentence_builder",
-          victory: solved >= Math.ceil(rounds.length * 0.6),
-          score,
+          victory: true,
+          score: score + Math.floor(timeLeft / 3),
           metricLabel: "Built",
           metricValue: `${solved}/${rounds.length}`,
           xpEarned: Math.max(20, solved * 7),
-          subtitle: `You built ${solved} of ${rounds.length} sentences!`,
+          subtitle: `You built all ${solved} sentences with ${formatGameClock(timeLeft)} left!`,
         });
         return;
       }
@@ -4170,8 +4725,7 @@
       bank = r.shuf.map((tok, i) => ({ id: i, tok, used: false }));
       placed = [];
       clearStatus();
-      document.getElementById("sntRound").textContent = `${rIdx + 1} / ${rounds.length}`;
-      document.getElementById("sntScore").textContent = String(score);
+      updateSentenceHud();
       document.getElementById("sntMeta").innerHTML = renderDirPill(r.fromLang, r.toLang);
       document.getElementById("sntPrompt").textContent = r.promptText;
       renderChips();
@@ -4190,7 +4744,7 @@
     }
 
     function evaluateSentenceIfComplete() {
-      if (locked) return;
+      if (locked || ended) return;
       const r = rounds[rIdx];
       if (!r || placed.length < r.tokens.length) {
         clearStatus();
@@ -4202,7 +4756,6 @@
         locked = true;
         solved++;
         score += 25;
-        document.getElementById("sntScore").textContent = String(score);
         ansEl.classList.remove("snt-drop-wrong");
         ansEl.classList.add("snt-drop-correct");
         if (statusEl) {
@@ -4219,20 +4772,25 @@
         fx().burst(ansEl, "#22c55e", 22);
         fx().floatingText(ansEl, "+25 · Maayo!", "#22c55e");
       } else {
+        lives--;
+        updateSentenceHud();
         ansEl.classList.remove("snt-drop-correct");
         ansEl.classList.add("snt-drop-wrong");
-        if (statusEl) {
-          statusEl.className = "text-xs font-extrabold text-rose-500";
-          statusEl.textContent = "Check word order — tap a word above to remove it";
-        }
         fx().wrong();
         fx().shake(ansEl);
-        fx().floatingText(cardEl, "Check word order!", "#f43f5e");
+        fx().screenFlash("danger");
+        fx().floatingText(ansEl, "-1 ❤️", "#f43f5e");
+        if (lives <= 0) {
+          triggerSentenceLoss("lives", expected);
+        } else if (statusEl) {
+          statusEl.className = "text-xs font-extrabold text-rose-500";
+          statusEl.textContent = "Wrong word order (-1 ❤️) — tap a word above to fix it";
+        }
       }
     }
 
     function proceedNext() {
-      if (!locked) return;
+      if (!locked || ended) return;
       fx().click();
       rIdx++;
       loadRound();
@@ -4243,14 +4801,14 @@
     }
 
     setGameKeydownHandler((e) => {
-      if (locked && e.key === "Enter") {
+      if (locked && !ended && e.key === "Enter") {
         e.preventDefault();
         proceedNext();
       }
     });
 
     bankEl.addEventListener("click", (e) => {
-      if (locked) return;
+      if (locked || ended) return;
       const btn = e.target.closest("button[data-bank-id]");
       if (!btn) return;
       const t = bank.find((x) => x.id === Number(btn.dataset.bankId) && !x.used);
@@ -4263,7 +4821,7 @@
     });
 
     ansEl.addEventListener("click", (e) => {
-      if (locked) return;
+      if (locked || ended) return;
       const btn = e.target.closest("button[data-placed-idx]");
       if (!btn) return;
       const rem = placed.splice(Number(btn.dataset.placedIdx), 1)[0];
@@ -4274,7 +4832,7 @@
     });
 
     document.getElementById("sntClearBtn").addEventListener("click", () => {
-      if (locked) return;
+      if (locked || ended) return;
       placed.forEach((t) => { t.used = false; });
       placed = [];
       clearStatus();
@@ -4282,8 +4840,8 @@
       renderChips();
     });
 
-    document.getElementById("sntHintBtn").addEventListener("click", () => {
-      if (locked) return;
+    hintBtn.addEventListener("click", () => {
+      if (locked || ended) return;
       const expected = rounds[rIdx].tokens;
       let ok = 0;
       while (ok < placed.length && placed[ok].tok === expected[ok]) ok++;
@@ -4295,12 +4853,29 @@
         if (t) {
           t.used = true;
           placed.push(t);
+          timeLeft = Math.max(0, timeLeft - 8);
+          updateSentenceHud();
           fx().pop(3);
+          fx().floatingText(hintBtn, "-8s", "#f59e0b");
           renderChips();
           evaluateSentenceIfComplete();
+          if (!locked && !ended && timeLeft <= 0) {
+            triggerSentenceLoss("time", expected.join(" "));
+          }
         }
       }
     });
+
+    addInterval(() => {
+      if (ended || locked) return;
+      timeLeft--;
+      updateSentenceHud();
+      if (timeLeft <= 15 && timeLeft > 0) fx().tick(timeLeft <= 5);
+      if (timeLeft <= 0) {
+        const r = rounds[rIdx];
+        triggerSentenceLoss("time", r ? r.tokens.join(" ") : "");
+      }
+    }, 1000);
 
     loadRound();
   }
