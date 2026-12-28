@@ -1,4 +1,4 @@
-const SHELL_CACHE = 'sugbolingo-shell-v85';
+const SHELL_CACHE = 'sugbolingo-shell-v86';
 const ASSETS_CACHE = 'sugbolingo-assets-v1';
 
 const PRECACHE_URLS = [
@@ -9,12 +9,12 @@ const PRECACHE_URLS = [
   '/archipelago-map.js?v=47',
   '/games-engine.js?v=29',
   '/manifest.webmanifest',
-  '/favicon.ico?v=16',
-  '/sugbolingo-logo.png?v=16',
-  '/pwa-192x192.png?v=16',
+  '/favicon.ico?v=17',
+  '/sugbolingo-logo.png?v=17',
+  '/pwa-192x192.png?v=17',
   '/pwa-512x512.png',
   '/pwa-maskable-512x512.png',
-  '/apple-touch-icon.png?v=16',
+  '/apple-touch-icon.png?v=17',
 ];
 
 const BYPASS_HOSTS = [
