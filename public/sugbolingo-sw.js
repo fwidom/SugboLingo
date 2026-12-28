@@ -1,4 +1,4 @@
-const SHELL_CACHE = 'sugbolingo-shell-v76';
+const SHELL_CACHE = 'sugbolingo-shell-v85';
 const ASSETS_CACHE = 'sugbolingo-assets-v1';
 
 const PRECACHE_URLS = [
@@ -6,7 +6,7 @@ const PRECACHE_URLS = [
   '/fx-engine.js?v=31',
   '/grammar-data.js?v=2',
   '/archipelago-data.js?v=30',
-  '/archipelago-map.js?v=44',
+  '/archipelago-map.js?v=47',
   '/games-engine.js?v=29',
   '/manifest.webmanifest',
   '/favicon.ico?v=16',
@@ -39,6 +39,9 @@ function shouldBypassRequest(url, method) {
   if (url.protocol !== 'http:' && url.protocol !== 'https:') return true;
   if (url.pathname.startsWith('/__/auth/')) return true;
   if (BYPASS_HOSTS.includes(url.hostname)) return true;
+  if (url.hostname.endsWith('.googleapis.com') && url.hostname !== 'fonts.googleapis.com') {
+    return true;
+  }
   if (url.hostname.endsWith('.firebaseapp.com') || url.hostname.endsWith('.firebaseio.com')) {
     return true;
   }

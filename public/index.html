@@ -1502,9 +1502,6 @@
     #pirateLobbyBackBtn:hover {
       background-color: rgba(127, 29, 29, 0.88);
     }
-    #pirateLobbySummary {
-      color: #fca5a5;
-    }
     body.pirate-game-active .game-panel-card,
     body.pirate-game-active #gameResultCard {
       background-color: rgba(22, 12, 16, 0.94);
@@ -2782,6 +2779,438 @@
       background: linear-gradient(135deg, rgba(49, 46, 129, 0.34), rgba(30, 41, 59, 0.72));
       border-color: rgba(129, 140, 248, 0.32);
     }
+
+    /* =========================================================================
+     * LOGIN PLACARD & ANIMATED PEEKING TARSIER MASCOT (FAITHFUL TO LOGO)
+     * ========================================================================= */
+    #authGate {
+      background-color: #70cd02;
+      background-image: radial-gradient(circle at 50% 22%, #7ae004 0%, #70cd02 58%, #64ba00 100%);
+    }
+    .auth-placard-card {
+      background-color: #ffffff;
+      border-color: rgba(61, 24, 23, 0.14);
+      box-shadow: 0 24px 48px -14px rgba(24, 72, 0, 0.36), 0 6px 16px -6px rgba(24, 72, 0, 0.18);
+    }
+    .auth-feat-icon {
+      width: 1.75rem;
+      height: 1.75rem;
+      border-radius: 0.625rem;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+      margin-top: 0.05rem;
+    }
+    .auth-placard-stage {
+      padding-top: 170px;
+    }
+    .tarsier-peek-head {
+      position: absolute;
+      top: 0;
+      left: 50%;
+      width: 244px;
+      height: 189px;
+      transform: translateX(-50%);
+      z-index: 10;
+      will-change: transform;
+    }
+    .tarsier-paws-overlay {
+      position: absolute;
+      top: -15px;
+      left: 50%;
+      width: 262px;
+      height: 38px;
+      transform: translateX(-50%);
+      z-index: 30;
+      overflow: visible;
+    }
+    @media (min-width: 640px) {
+      .auth-placard-stage {
+        padding-top: 188px;
+      }
+      .tarsier-peek-head {
+        width: 270px;
+        height: 209px;
+      }
+      .tarsier-paws-overlay {
+        top: -16px;
+        width: 286px;
+        height: 41px;
+      }
+    }
+    .tarsier-head-motion {
+      transform-origin: 256px 268px;
+      animation: tarsierPeekBob 4.6s ease-in-out infinite;
+    }
+    .tarsier-peek-head.is-excited .tarsier-head-motion {
+      animation: tarsierExcitedHop 0.65s cubic-bezier(0.22, 1, 0.36, 1) 1;
+    }
+    .tarsier-crown-sway {
+      transform-origin: 256px 168px;
+      animation: tarsierCrownSway 4.6s ease-in-out infinite;
+    }
+    .tarsier-ear-l {
+      transform-origin: 162px 206px;
+      animation: tarsierEarTwitchL 5.9s ease-in-out infinite;
+    }
+    .tarsier-ear-r {
+      transform-origin: 350px 206px;
+      animation: tarsierEarTwitchR 7.1s ease-in-out infinite;
+    }
+    .tarsier-pupil-group {
+      animation: tarsierPupilLook 8.4s ease-in-out infinite;
+    }
+    .tarsier-eyelid-top {
+      transform: translateY(-74px);
+      animation: tarsierBlink 5.4s ease-in-out infinite;
+    }
+    .tarsier-paw-l {
+      transform-origin: 64px 20px;
+      animation: tarsierPawShiftL 4.6s ease-in-out infinite;
+    }
+    .tarsier-paw-r {
+      transform-origin: 256px 20px;
+      animation: tarsierPawShiftR 4.6s ease-in-out infinite;
+    }
+
+    @keyframes tarsierPeekBob {
+      0%, 100% { transform: translate3d(0, 1.5px, 0) rotate(0deg); }
+      28% { transform: translate3d(0, -4.5px, 0) rotate(-1.2deg); }
+      56% { transform: translate3d(0, 0.5px, 0) rotate(0.4deg); }
+      80% { transform: translate3d(0, -3px, 0) rotate(1.3deg); }
+    }
+    @keyframes tarsierExcitedHop {
+      0% { transform: translate3d(0, 0, 0) scale(1); }
+      32% { transform: translate3d(0, -12px, 0) rotate(-2.2deg) scale(1.03); }
+      62% { transform: translate3d(0, 2px, 0) rotate(1.6deg) scale(0.99); }
+      84% { transform: translate3d(0, -5px, 0) rotate(-0.8deg) scale(1.01); }
+      100% { transform: translate3d(0, 0, 0) scale(1); }
+    }
+    @keyframes tarsierCrownSway {
+      0%, 100% { transform: rotate(0deg); }
+      30% { transform: rotate(-1.6deg); }
+      75% { transform: rotate(1.6deg); }
+    }
+    @keyframes tarsierEarTwitchL {
+      0%, 72%, 100% { transform: rotate(0deg); }
+      76% { transform: rotate(-6.5deg); }
+      80% { transform: rotate(2deg); }
+      84% { transform: rotate(-4deg); }
+      89% { transform: rotate(0deg); }
+    }
+    @keyframes tarsierEarTwitchR {
+      0%, 44%, 100% { transform: rotate(0deg); }
+      48% { transform: rotate(6.5deg); }
+      52% { transform: rotate(-1.8deg); }
+      56% { transform: rotate(3.8deg); }
+      61% { transform: rotate(0deg); }
+    }
+    @keyframes tarsierPupilLook {
+      0%, 18%, 100% { transform: translate3d(0px, 0px, 0); }
+      24%, 36% { transform: translate3d(4.6px, -0.8px, 0); }
+      42%, 56% { transform: translate3d(0px, 3.8px, 0); }
+      64%, 78% { transform: translate3d(-4.6px, -0.6px, 0); }
+      86%, 94% { transform: translate3d(0px, 0px, 0); }
+    }
+    @keyframes tarsierBlink {
+      0%, 26%, 32%, 72%, 76.5%, 79%, 84%, 100% { transform: translateY(-74px); }
+      29% { transform: translateY(0px); }
+      74.5% { transform: translateY(0px); }
+      81.5% { transform: translateY(0px); }
+    }
+    @keyframes tarsierPawShiftL {
+      0%, 100% { transform: translate3d(0, 0, 0) rotate(0deg); }
+      50% { transform: translate3d(0, 1px, 0) rotate(-1.2deg); }
+    }
+    @keyframes tarsierPawShiftR {
+      0%, 100% { transform: translate3d(0, 0, 0) rotate(0deg); }
+      50% { transform: translate3d(0, 1px, 0) rotate(1.2deg); }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      .tarsier-head-motion,
+      .tarsier-crown-sway,
+      .tarsier-ear-l,
+      .tarsier-ear-r,
+      .tarsier-pupil-group,
+      .tarsier-eyelid-top,
+      .tarsier-paw-l,
+      .tarsier-paw-r {
+        animation: none !important;
+      }
+      .tarsier-eyelid-top {
+        transform: translateY(-74px) !important;
+      }
+    }
+
+    /* =========================================================================
+     * MAIN ISLAND MAP: DYNAMIC LIVING TARSIER CLINGING ONTO ISLAND PROGRESS BAR
+     * ========================================================================= */
+    :root {
+      --map-progress-top: 4.3rem;
+    }
+    @media (min-width: 640px) {
+      :root {
+        --map-progress-top: 4.65rem;
+      }
+    }
+    body:not(.on-learn-map) #mapTarsierBranchBtn {
+      display: none !important;
+    }
+    body.on-learn-map #brandCapsuleWrap {
+      display: none !important;
+    }
+    body.on-learn-map #appHeaderInner {
+      align-items: flex-start;
+      justify-content: flex-end;
+    }
+    #mapTarsierBranchBtn {
+      position: fixed;
+      top: calc(env(safe-area-inset-top, 0px) + var(--map-progress-top) - 66px);
+      left: 18px;
+      width: 89px;
+      height: 74px;
+      z-index: 32;
+      padding: 0;
+      border: 0;
+      background: transparent;
+      filter: drop-shadow(0 5px 9px rgba(4, 24, 48, 0.34));
+      transition: transform 0.2s cubic-bezier(0.22, 1, 0.36, 1), filter 0.2s ease;
+      -webkit-tap-highlight-color: transparent;
+    }
+    #mapTarsierBranchBtn:hover {
+      filter: drop-shadow(0 7px 13px rgba(4, 24, 48, 0.44));
+    }
+    #mapTarsierBranchBtn:active {
+      transform: scale(0.95);
+    }
+    @media (min-width: 640px) {
+      #mapTarsierBranchBtn {
+        top: calc(env(safe-area-inset-top, 0px) + var(--map-progress-top) - 73px);
+        left: 34px;
+        width: 98px;
+        height: 82px;
+      }
+    }
+    .map-branch-spring {
+      transform-origin: 88px 98px;
+      will-change: transform;
+    }
+    #mapTarsierBranchBtn.is-landing .map-branch-spring {
+      animation: mapPerchLandBounce 0.68s cubic-bezier(0.22, 1, 0.36, 1) 1;
+    }
+    #mapTarsierBranchBtn.is-tapped .map-branch-spring {
+      animation: mapPerchTapBounce 0.42s cubic-bezier(0.22, 1, 0.36, 1) 1;
+    }
+    #archIslandProgressBar.is-tarsier-landed {
+      animation: mapProgressBarDip 0.48s cubic-bezier(0.22, 1, 0.36, 1) 1;
+    }
+    .map-tarsier-actor {
+      transition: opacity 0.14s ease;
+    }
+    #mapTarsierBranchBtn.is-awaiting-jump .map-tarsier-actor {
+      opacity: 0;
+    }
+    .map-tarsier-body-bob {
+      transform-origin: 88px 98px;
+      animation: mapTarsierBreathe 4.2s ease-in-out infinite;
+    }
+    .map-tarsier-head {
+      transform-origin: 88px 80px;
+      transition: transform 0.45s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    .map-tarsier-crown {
+      transform-origin: 88px 46px;
+      animation: mapTarsierCrownSway 4.8s ease-in-out infinite;
+    }
+    .map-tarsier-ear-l {
+      transform-origin: 60px 62px;
+      animation: mapTarsierEarL 6.3s ease-in-out infinite;
+    }
+    .map-tarsier-ear-r {
+      transform-origin: 116px 62px;
+      animation: mapTarsierEarR 7.4s ease-in-out infinite;
+    }
+    .map-tarsier-tail {
+      transform-origin: 67px 94px;
+      animation: mapTarsierTailWag 3.8s ease-in-out infinite;
+    }
+    .map-tarsier-pupils {
+      animation: mapTarsierPupilGlance 8.6s ease-in-out infinite;
+    }
+    .map-tarsier-eyelid {
+      transform: translateY(-28px);
+      animation: mapTarsierBlink 5.1s ease-in-out infinite;
+    }
+
+    /* Mood states: idle | smile | sleep | curious */
+    .map-tarsier-eyes-smile,
+    .map-tarsier-eyes-sleep,
+    .map-tarsier-mouth-happy,
+    .map-tarsier-mouth-sleep,
+    .map-tarsier-blush,
+    .map-tarsier-zzz {
+      opacity: 0;
+      transition: opacity 0.28s ease;
+      pointer-events: none;
+    }
+    .map-tarsier-eyes-awake,
+    .map-tarsier-mouth-idle {
+      opacity: 1;
+      transition: opacity 0.28s ease;
+    }
+
+    /* Smiling Mood */
+    #mapTarsierBranchBtn.mood-smile .map-tarsier-eyes-awake,
+    #mapTarsierBranchBtn.mood-smile .map-tarsier-mouth-idle {
+      opacity: 0;
+    }
+    #mapTarsierBranchBtn.mood-smile .map-tarsier-eyes-smile,
+    #mapTarsierBranchBtn.mood-smile .map-tarsier-mouth-happy,
+    #mapTarsierBranchBtn.mood-smile .map-tarsier-blush {
+      opacity: 1;
+    }
+    #mapTarsierBranchBtn.mood-smile .map-tarsier-tail {
+      animation-duration: 1.5s;
+    }
+    #mapTarsierBranchBtn.mood-smile .map-tarsier-head {
+      transform: translate3d(0, -1.5px, 0) rotate(-3deg);
+    }
+
+    /* Sleeping Mood */
+    #mapTarsierBranchBtn.mood-sleep .map-tarsier-eyes-awake,
+    #mapTarsierBranchBtn.mood-sleep .map-tarsier-mouth-idle {
+      opacity: 0;
+    }
+    #mapTarsierBranchBtn.mood-sleep .map-tarsier-eyes-sleep,
+    #mapTarsierBranchBtn.mood-sleep .map-tarsier-mouth-sleep,
+    #mapTarsierBranchBtn.mood-sleep .map-tarsier-zzz {
+      opacity: 1;
+    }
+    #mapTarsierBranchBtn.mood-sleep .map-tarsier-head {
+      transform: translate3d(1px, 3.5px, 0) rotate(7deg);
+    }
+    #mapTarsierBranchBtn.mood-sleep .map-tarsier-body-bob {
+      animation-duration: 6.2s;
+    }
+    #mapTarsierBranchBtn.mood-sleep .map-tarsier-tail {
+      animation-duration: 7.4s;
+    }
+
+    /* Curious Head-Tilt Mood */
+    #mapTarsierBranchBtn.mood-curious .map-tarsier-head {
+      transform: translate3d(0, -1px, 0) rotate(-7.5deg);
+    }
+
+    /* Floating Sleep Zzzs */
+    .map-zzz-1 { animation: mapZzzFloat 2.8s ease-out 0s infinite; }
+    .map-zzz-2 { animation: mapZzzFloat 2.8s ease-out 0.9s infinite; }
+    .map-zzz-3 { animation: mapZzzFloat 2.8s ease-out 1.8s infinite; }
+
+    @keyframes mapPerchLandBounce {
+      0% { transform: translate3d(0, 0, 0) scale(1, 1); }
+      22% { transform: translate3d(0, 3px, 0) scale(1.1, 0.88); }
+      48% { transform: translate3d(0, -3px, 0) scale(0.95, 1.07); }
+      72% { transform: translate3d(0, 1px, 0) scale(1.03, 0.97); }
+      100% { transform: translate3d(0, 0, 0) scale(1, 1); }
+    }
+    @keyframes mapPerchTapBounce {
+      0% { transform: translate3d(0, 0, 0) scale(1, 1); }
+      30% { transform: translate3d(0, -5px, 0) scale(0.96, 1.06); }
+      65% { transform: translate3d(0, 1.5px, 0) scale(1.04, 0.96); }
+      100% { transform: translate3d(0, 0, 0) scale(1, 1); }
+    }
+    @keyframes mapProgressBarDip {
+      0% { transform: translate3d(0, 0, 0); }
+      32% { transform: translate3d(0, 2.5px, 0); }
+      68% { transform: translate3d(0, -0.8px, 0); }
+      100% { transform: translate3d(0, 0, 0); }
+    }
+    @keyframes mapTarsierBreathe {
+      0%, 100% { transform: translate3d(0, 0, 0) scaleY(1); }
+      50% { transform: translate3d(0, 1.2px, 0) scaleY(0.985); }
+    }
+    @keyframes mapTarsierCrownSway {
+      0%, 100% { transform: rotate(0deg); }
+      40% { transform: rotate(-1.8deg); }
+      80% { transform: rotate(1.6deg); }
+    }
+    @keyframes mapTarsierEarL {
+      0%, 74%, 100% { transform: rotate(0deg); }
+      78% { transform: rotate(-8deg); }
+      82% { transform: rotate(2deg); }
+      86% { transform: rotate(-5deg); }
+      91% { transform: rotate(0deg); }
+    }
+    @keyframes mapTarsierEarR {
+      0%, 42%, 100% { transform: rotate(0deg); }
+      46% { transform: rotate(8deg); }
+      50% { transform: rotate(-2deg); }
+      54% { transform: rotate(4.5deg); }
+      59% { transform: rotate(0deg); }
+    }
+    @keyframes mapTarsierTailWag {
+      0%, 100% { transform: rotate(-5deg); }
+      50% { transform: rotate(9deg); }
+    }
+    @keyframes mapTarsierPupilGlance {
+      0%, 20%, 100% { transform: translate3d(0px, 0px, 0); }
+      28%, 42% { transform: translate3d(2.4px, 0.8px, 0); }
+      50%, 62% { transform: translate3d(1.6px, 2.2px, 0); }
+      70%, 82% { transform: translate3d(-1.8px, 0.2px, 0); }
+    }
+    @keyframes mapTarsierBlink {
+      0%, 28%, 34%, 74%, 78.5%, 81%, 86%, 100% { transform: translateY(-28px); }
+      31% { transform: translateY(0px); }
+      76.5% { transform: translateY(0px); }
+      83.5% { transform: translateY(0px); }
+    }
+    @keyframes mapZzzFloat {
+      0% { opacity: 0; transform: translate3d(0px, 4px, 0) scale(0.75); }
+      22% { opacity: 0.95; }
+      75% { opacity: 0.78; }
+      100% { opacity: 0; transform: translate3d(11px, -18px, 0) scale(1.18); }
+    }
+
+    /* Login -> Map Smooth Transition States */
+    #authGate.is-leaving {
+      pointer-events: none;
+      transition: opacity 0.46s cubic-bezier(0.22, 1, 0.36, 1);
+      opacity: 0;
+    }
+    #authGate.is-leaving .auth-placard-card {
+      transition: transform 0.36s cubic-bezier(0.32, 0, 0.67, 0), opacity 0.32s ease;
+      transform: translate3d(0, 34px, 0) scale(0.95);
+      opacity: 0;
+    }
+    #tarsierJumpActor {
+      position: fixed;
+      top: 0;
+      left: 0;
+      z-index: 70;
+      pointer-events: none;
+      will-change: transform, opacity;
+      filter: drop-shadow(0 12px 18px rgba(4, 24, 48, 0.32));
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      .map-tarsier-body-bob,
+      .map-tarsier-crown,
+      .map-tarsier-ear-l,
+      .map-tarsier-ear-r,
+      .map-tarsier-tail,
+      .map-tarsier-pupils,
+      .map-tarsier-eyelid,
+      .map-zzz-1,
+      .map-zzz-2,
+      .map-zzz-3,
+      #archIslandProgressBar.is-tarsier-landed {
+        animation: none !important;
+      }
+      .map-tarsier-eyelid {
+        transform: translateY(-28px) !important;
+      }
+    }
   </style>
 </head>
 <body class="bg-slate-50 text-slate-800 min-h-screen flex flex-col">
@@ -2836,70 +3265,273 @@
   </div>
 
   <!-- LOGIN GATE (PUBLIC GOOGLE SIGN-IN WITH PRIVATE PER-USER CLOUD SYNC) -->
-  <div id="authGate" class="hidden fixed inset-0 z-40 bg-gradient-to-br from-emerald-50 via-white to-sky-50 flex items-start sm:items-center justify-center p-4 overflow-y-auto">
-    <div class="w-full max-w-md my-auto bg-white rounded-3xl border-2 border-slate-200 shadow-xl p-6 sm:p-7 fade-in">
-      <div class="flex items-center gap-3 mb-5">
-        <img src="/sugbolingo-logo.png?v=16" alt="SugboLingo logo" class="w-12 h-12 rounded-2xl object-cover shadow-sm shrink-0 border border-slate-200/80" />
-        <div class="min-w-0">
-          <h1 class="text-2xl font-black tracking-tight text-slate-900">SugboLingo</h1>
-          <p class="text-xs font-semibold text-emerald-600 uppercase tracking-wider">Cebuano SRS Vocabulary Trainer</p>
-        </div>
+  <div id="authGate" class="hidden fixed inset-0 z-40 flex items-center justify-center p-4 sm:p-6 overflow-y-auto">
+    <div class="auth-placard-stage relative w-full max-w-md my-auto fade-in">
+      <!-- Animated Peeking Tarsier Mascot (1:1 faithful to /public/sugbolingo-logo.png) -->
+      <div id="tarsierPeekMascot" class="tarsier-peek-head cursor-pointer select-none" aria-hidden="true" title="SugboLingo Tarsier">
+        <svg viewBox="78 16 356 276" class="w-full h-full overflow-visible" xmlns="http://www.w3.org/2000/svg">
+          <defs>
+            <clipPath id="tarsierEyeClipL">
+              <circle cx="207" cy="246" r="31.5" />
+            </clipPath>
+            <clipPath id="tarsierEyeClipR">
+              <circle cx="305" cy="246" r="31.5" />
+            </clipPath>
+          </defs>
+
+          <g class="tarsier-head-motion">
+            <!-- Vibrant Sinulog Feather Headdress (7 notched plumes matching logo exactly) -->
+            <g class="tarsier-crown-sway" stroke="#3d1817" stroke-width="6.4" stroke-linejoin="round" stroke-linecap="round">
+              <!-- Outer-left emerald feather -->
+              <path d="M178 178 C144 166 118 148 105 123 C122 121 136 124 148 130 L141 138 L156 136 C170 144 182 156 191 171 Z" fill="#49ac54" />
+              <path d="M123 132 L177 167" fill="none" stroke="#227a34" stroke-width="4.4" />
+
+              <!-- Outer-right emerald feather -->
+              <path d="M334 178 C368 166 394 148 407 123 C390 121 376 124 364 130 L371 138 L356 136 C342 144 330 156 321 171 Z" fill="#45b053" />
+              <path d="M389 132 L335 167" fill="none" stroke="#227a34" stroke-width="4.4" />
+
+              <!-- Mid-left tangerine orange feather -->
+              <path d="M196 172 C164 146 144 114 140 81 C156 85 170 95 182 108 L175 117 L189 117 C200 131 208 148 214 166 Z" fill="#fb921c" />
+              <path d="M155 96 L201 160" fill="none" stroke="#d4610e" stroke-width="4.4" />
+
+              <!-- Mid-right tangerine orange feather -->
+              <path d="M316 172 C348 146 368 114 372 81 C356 85 342 95 330 108 L337 117 L323 117 C312 131 304 148 298 166 Z" fill="#fa911a" />
+              <path d="M357 96 L311 160" fill="none" stroke="#d4610e" stroke-width="4.4" />
+
+              <!-- Inner-left golden yellow feather -->
+              <path d="M220 165 C198 128 184 86 187 50 C205 60 220 82 230 108 L223 116 L236 120 C241 134 244 148 245 162 Z" fill="#f8d618" />
+              <path d="M199 69 L232 156" fill="none" stroke="#db9a08" stroke-width="4.4" />
+
+              <!-- Inner-right sky blue feather -->
+              <path d="M292 165 C314 128 328 86 325 50 C307 60 292 82 282 108 L289 116 L276 120 C271 134 268 148 267 162 Z" fill="#35abdd" />
+              <path d="M313 69 L280 156" fill="none" stroke="#1875ae" stroke-width="4.4" />
+
+              <!-- Center tall crimson Sinulog feather (with logo's exact edge notches & dark crimson shaft) -->
+              <path d="M240 162 C233 130 231 94 238 66 L246 73 L242 56 C246 44 251 35 256 28 C261 35 266 44 270 56 L266 72 L274 66 C281 94 279 130 272 162 Z" fill="#f1423d" />
+              <path d="M256 44 L256 156" fill="none" stroke="#b81b2a" stroke-width="5.2" />
+            </g>
+
+            <!-- Big Rounded Tarsier Ears (exact outer #dab38c, inner #e7946d, inner ear fold) -->
+            <g class="tarsier-ear-l" stroke="#3d1817" stroke-width="6.8" stroke-linejoin="round" stroke-linecap="round">
+              <path d="M168 185 C140 162 101 164 98 184 C94 208 118 238 156 244 Z" fill="#dab38c" />
+              <path d="M161 194 C139 175 110 176 108 191 C106 209 124 230 153 234 Z" fill="#e7946d" stroke-width="5" />
+              <!-- Tiny inner ear tuft/fold matching logo -->
+              <path d="M150 202 C141 200 135 205 139 211 C143 216 149 214 154 214" fill="#bf895a" stroke-width="4.8" />
+            </g>
+            <g class="tarsier-ear-r" stroke="#3d1817" stroke-width="6.8" stroke-linejoin="round" stroke-linecap="round">
+              <path d="M344 185 C372 162 411 164 414 184 C418 208 394 238 356 244 Z" fill="#dab38c" />
+              <path d="M351 194 C373 175 402 176 404 191 C406 209 388 230 359 234 Z" fill="#e7946d" stroke-width="5" />
+              <!-- Tiny inner ear tuft/fold matching logo -->
+              <path d="M362 202 C371 200 377 205 373 211 C369 216 363 214 358 214" fill="#bf895a" stroke-width="4.8" />
+            </g>
+
+            <!-- Side Hanging Ear Tassel Feathers (left crimson+yellow, right sky blue+emerald green) -->
+            <g stroke="#3d1817" stroke-width="5.8" stroke-linejoin="round" stroke-linecap="round">
+              <!-- Left outer crimson feather -->
+              <path d="M151 215 C132 238 119 266 116 298 C134 290 147 268 158 234 Z" fill="#f1423d" />
+              <path d="M148 228 L127 284" fill="none" stroke="#b4151d" stroke-width="3.6" />
+              <!-- Left inner golden yellow feather -->
+              <path d="M159 218 C144 244 139 272 144 302 C158 290 166 266 168 232 Z" fill="#f8d618" />
+              <path d="M161 232 L149 286" fill="none" stroke="#d88f00" stroke-width="3.6" />
+
+              <!-- Right outer emerald green feather -->
+              <path d="M361 215 C380 238 393 266 396 298 C378 290 365 268 354 234 Z" fill="#49ac54" />
+              <path d="M364 228 L385 284" fill="none" stroke="#097a3a" stroke-width="3.6" />
+              <!-- Right inner sky blue feather -->
+              <path d="M353 218 C368 244 373 272 368 302 C354 290 346 266 344 232 Z" fill="#35abdd" />
+              <path d="M351 232 L363 286" fill="none" stroke="#1875ae" stroke-width="3.6" />
+            </g>
+
+            <!-- Tarsier Head Dome (exact caramel tan #bf895a, lower face extends behind placard) -->
+            <ellipse cx="256" cy="256" rx="102" ry="82" fill="#bf895a" stroke="#3d1817" stroke-width="7.2" />
+
+            <!-- Soft Warm Cream Heart-Shaped Eye Mask (#f1d1a8 with exact forehead widow's-peak V at y=217) -->
+            <path d="M162 270 C158 224 185 193 222 197 C238 199 249 208 256 218 C263 208 274 199 290 197 C327 193 354 224 350 270 L350 302 L162 302 Z" fill="#f1d1a8" />
+            <!-- Subtle cheek contour lines hugging outer edges of eyes like in the logo -->
+            <path d="M164 252 C164 224 180 202 204 198" fill="none" stroke="#bf895a" stroke-width="6" stroke-linecap="round" />
+            <path d="M348 252 C348 224 332 202 308 198" fill="none" stroke="#bf895a" stroke-width="6" stroke-linecap="round" />
+
+            <!-- Exact Geometric Sinulog Headband (matching every triangle color in logo) -->
+            <g stroke="#3d1817" stroke-width="5.6" stroke-linejoin="round" stroke-linecap="round">
+              <!-- Headband base arch -->
+              <path d="M159 191 Q256 146 353 191 L356 211 Q256 168 156 211 Z" fill="#35abdd" />
+              <!-- Left triangles: red, blue, orange, green -->
+              <polygon points="164,194 184,183 181,203" fill="#f1423d" stroke-width="4" />
+              <polygon points="184,183 206,174 203,195" fill="#35abdd" stroke-width="4" />
+              <polygon points="181,203 203,195 194,186" fill="#fb921c" stroke-width="3.6" />
+              <polygon points="206,174 233,166 226,188" fill="#49ac54" stroke-width="4" />
+              <polygon points="203,195 226,188 214,179" fill="#f8d618" stroke-width="3.6" />
+              <!-- Center crimson triangle with nested golden yellow triangle -->
+              <polygon points="233,166 256,161 279,166 256,186" fill="#49ac54" stroke-width="4" />
+              <polygon points="234,186 256,163 278,186" fill="#f1423d" stroke-width="4.2" />
+              <polygon points="244,184 256,171 268,184" fill="#fdd617" stroke-width="3.2" />
+              <!-- Right triangles: green, blue, orange+yellow, red -->
+              <polygon points="279,166 306,174 286,188" fill="#49ac54" stroke-width="4" />
+              <polygon points="306,174 328,183 309,195" fill="#fb921c" stroke-width="4" />
+              <polygon points="294,187 308,178 313,192" fill="#fdd617" stroke-width="3.4" />
+              <polygon points="328,183 348,194 331,203" fill="#f1423d" stroke-width="4" />
+              <!-- Re-stroke clean top & bottom headband borders -->
+              <path d="M159 191 Q256 146 353 191" fill="none" stroke="#3d1817" stroke-width="6.4" />
+              <path d="M156 211 Q256 168 356 211" fill="none" stroke="#3d1817" stroke-width="6.4" />
+              <!-- Side golden oval tie beads -->
+              <ellipse cx="159" cy="205" rx="9" ry="15" fill="#fdd617" stroke="#3d1817" stroke-width="5.6" />
+              <ellipse cx="353" cy="205" rx="9" ry="15" fill="#fdd617" stroke="#3d1817" stroke-width="5.6" />
+            </g>
+
+            <!-- Left Big Expressive Tarsier Eye (exact cinnamon iris #ab622c, dark pupil #3d1817, single upper-left catchlight) -->
+            <g>
+              <circle cx="207" cy="246" r="33.5" fill="#ab622c" stroke="#3d1817" stroke-width="7.2" />
+              <g clip-path="url(#tarsierEyeClipL)">
+                <g class="tarsier-pupil-group">
+                  <circle cx="207" cy="246" r="22" fill="#3d1817" />
+                  <circle cx="199" cy="236" r="6.3" fill="#ffffff" />
+                </g>
+                <!-- Animated Blinking Upper Eyelid -->
+                <g class="tarsier-eyelid-top">
+                  <rect x="170" y="206" width="74" height="74" fill="#bf895a" />
+                  <path d="M172 276 Q207 286 242 276" fill="none" stroke="#3d1817" stroke-width="6.6" stroke-linecap="round" />
+                </g>
+              </g>
+              <circle cx="207" cy="246" r="33.5" fill="none" stroke="#3d1817" stroke-width="7.2" />
+            </g>
+
+            <!-- Right Big Expressive Tarsier Eye -->
+            <g>
+              <circle cx="305" cy="246" r="33.5" fill="#ab622c" stroke="#3d1817" stroke-width="7.2" />
+              <g clip-path="url(#tarsierEyeClipR)">
+                <g class="tarsier-pupil-group">
+                  <circle cx="305" cy="246" r="22" fill="#3d1817" />
+                  <circle cx="297" cy="236" r="6.3" fill="#ffffff" />
+                </g>
+                <!-- Animated Blinking Upper Eyelid -->
+                <g class="tarsier-eyelid-top">
+                  <rect x="268" y="206" width="74" height="74" fill="#bf895a" />
+                  <path d="M270 276 Q305 286 340 276" fill="none" stroke="#3d1817" stroke-width="6.6" stroke-linecap="round" />
+                </g>
+              </g>
+              <circle cx="305" cy="246" r="33.5" fill="none" stroke="#3d1817" stroke-width="7.2" />
+            </g>
+          </g>
+        </svg>
       </div>
 
-      <p class="text-sm text-slate-600 mb-4 leading-relaxed">
-        Train all <strong>5,000 high-frequency &amp; daily Cebuano words</strong> across 500 lessons with Wolff's Dictionary, Tagalog glosses, sample sentences, mini-games, and SM-2 spaced repetition.
-      </p>
+      <!-- Login Placard Card (Held up by the peeking tarsier) -->
+      <div class="auth-placard-card relative z-20 w-full bg-white rounded-3xl border-2 px-6 pb-6 pt-8 sm:px-8 sm:pb-7 sm:pt-9">
+        <!-- Cute Tarsier Paws Gripping the Top Edge of the Placard (exact logo #e79e75 cel style) -->
+        <svg class="tarsier-paws-overlay pointer-events-none" viewBox="0 0 320 46" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
+          <!-- Left Paw -->
+          <g class="tarsier-paw-l">
+            <ellipse cx="64" cy="31" rx="34" ry="7.5" fill="rgba(61,24,23,0.12)" />
+            <g fill="#e79e75" stroke="#3d1817" stroke-width="4.4" stroke-linejoin="round" stroke-linecap="round">
+              <path d="M35 16 C35 6 49 4 64 4 C79 4 93 6 93 16 C93 21 87 23 82 23 L46 23 C41 23 35 21 35 16 Z" />
+              <rect x="33" y="13" width="13.5" height="22" rx="6.75" />
+              <rect x="48" y="14" width="14" height="24" rx="7" />
+              <rect x="63.5" y="14" width="14" height="24" rx="7" />
+              <rect x="79" y="13" width="13.5" height="21" rx="6.75" />
+            </g>
+          </g>
 
-      <div class="bg-emerald-50 border border-emerald-200 rounded-2xl p-3.5 mb-4 flex items-start gap-2.5">
-        <i data-lucide="shield-check" class="w-5 h-5 text-emerald-600 shrink-0 mt-0.5"></i>
-        <div class="text-xs text-emerald-900 break-words min-w-0">
-          <span class="font-bold">Private Cloud Sync:</span> Sign in with any Google account to save your own XP, streaks, completed lessons, and spaced repetition progress across devices. Only you can access your data.
-        </div>
-      </div>
+          <!-- Right Paw -->
+          <g class="tarsier-paw-r">
+            <ellipse cx="256" cy="31" rx="34" ry="7.5" fill="rgba(61,24,23,0.12)" />
+            <g fill="#e79e75" stroke="#3d1817" stroke-width="4.4" stroke-linejoin="round" stroke-linecap="round">
+              <path d="M227 16 C227 6 241 4 256 4 C271 4 285 6 285 16 C285 21 279 23 274 23 L238 23 C233 23 227 21 227 16 Z" />
+              <rect x="227.5" y="13" width="13.5" height="21" rx="6.75" />
+              <rect x="242.5" y="14" width="14" height="24" rx="7" />
+              <rect x="258" y="14" width="14" height="24" rx="7" />
+              <rect x="273.5" y="13" width="13.5" height="22" rx="6.75" />
+            </g>
+          </g>
+        </svg>
 
-      <!-- Auth Status Alert (Always visible for both Firebase & local fallback) -->
-      <div id="loginError" role="alert" class="hidden mb-3.5 text-xs font-semibold text-rose-700 bg-rose-50 border border-rose-200 rounded-2xl px-3.5 py-2.5 leading-relaxed"></div>
-      <div id="authPendingStatus" class="hidden mb-3.5 text-xs font-semibold text-sky-700 bg-sky-50 border border-sky-200 rounded-2xl px-3.5 py-2.5 flex items-center gap-2">
-        <i data-lucide="loader-2" class="w-4 h-4 animate-spin shrink-0"></i>
-        <span id="authPendingText">Signing in with Google...</span>
-      </div>
+        <!-- Centered Larger App Title -->
+        <h1 class="auth-placard-title text-center text-4xl sm:text-[2.65rem] font-black tracking-tight text-slate-900 leading-none">
+          SugboLingo
+        </h1>
 
-      <!-- Primary Login Flow: Firebase Google Sign-In (visible when Firebase config is set) -->
-      <div id="firebasePrimaryGate" class="hidden space-y-3">
-        <button id="firebaseGateSignInBtn" type="button" class="duo-btn w-full py-3.5 px-4 rounded-2xl bg-[#58cc02] hover:bg-[#4ec000] text-white font-extrabold text-sm uppercase tracking-wide border-b-4 border-[#46a302] flex items-center justify-center gap-2.5 shadow-sm">
-          <svg class="w-5 h-5 bg-white rounded-full p-0.5 shrink-0" viewBox="0 0 24 24" aria-hidden="true">
-            <path fill="#4285F4" d="M23.49 12.27c0-.79-.07-1.54-.2-2.27H12v4.3h6.44a5.5 5.5 0 0 1-2.39 3.61v3h3.87c2.26-2.08 3.57-5.15 3.57-8.64z"/>
-            <path fill="#34A853" d="M12 24c3.24 0 5.95-1.07 7.93-2.91l-3.87-3c-1.07.72-2.45 1.15-4.06 1.15-3.12 0-5.77-2.11-6.71-4.95H1.29v3.1A12 12 0 0 0 12 24z"/>
-            <path fill="#FBBC05" d="M5.29 14.29A7.2 7.2 0 0 1 4.91 12c0-.79.14-1.57.38-2.29v-3.1H1.29A12 12 0 0 0 0 12c0 1.94.46 3.77 1.29 5.39l4-3.1z"/>
-            <path fill="#EA4335" d="M12 4.76c1.76 0 3.34.61 4.58 1.8l3.44-3.44C17.95 1.19 15.24 0 12 0A12 12 0 0 0 1.29 6.61l4 3.1c.94-2.84 3.59-4.95 6.71-4.95z"/>
-          </svg>
-          <span>Sign In with Google</span>
-        </button>
-      </div>
-
-      <!-- Local Fallback Form (ONLY displayed when Firebase is not yet configured) -->
-      <form id="loginForm" class="hidden space-y-3.5">
-        <div>
-          <label for="loginEmail" class="block text-xs font-bold uppercase tracking-wider text-slate-500 mb-1.5">Email Address (Local Preview Mode)</label>
-          <input id="loginEmail" type="email" required autocomplete="email" placeholder="you@example.com" value=""
-            class="w-full px-4 py-3 rounded-xl border-2 border-slate-200 focus:border-[#58cc02] focus:outline-none text-sm font-medium text-slate-800" />
-        </div>
-        <button type="submit" class="duo-btn w-full py-3.5 rounded-2xl bg-[#58cc02] hover:bg-[#4ec000] text-white font-extrabold text-sm uppercase tracking-wide border-b-4 border-[#46a302] flex items-center justify-center gap-2">
-          <i data-lucide="log-in" class="w-4 h-4"></i>
-          Sign In Locally &amp; Start Training
-        </button>
-      </form>
-
-      <!-- In-App Android / Mobile Install Prompt Button (auto-hidden when already installed) -->
-      <button id="gateInstallAppBtn" type="button" class="mt-3 w-full py-2.5 px-4 rounded-2xl border-2 border-emerald-200 bg-emerald-50/70 hover:bg-emerald-100/70 text-emerald-800 font-extrabold text-xs uppercase tracking-wide flex items-center justify-center gap-2 transition">
-        <i data-lucide="smartphone" class="w-4 h-4 shrink-0"></i>
-        <span>Install as Android App</span>
-      </button>
-
-      <div class="mt-4 pt-4 border-t border-slate-100 text-center">
-        <p id="authGateFooterNote" class="text-xs text-slate-500 leading-relaxed">
-          Sign in once — SugboLingo stays signed in automatically on future launches, works offline with all 5,000 words, and syncs with <strong>Cloud Firestore</strong>.
+        <!-- Clean App Description -->
+        <p class="auth-placard-desc mt-3 text-center text-sm sm:text-[15px] text-slate-600 leading-relaxed max-w-[34ch] mx-auto">
+          An interactive Cebuano learning app for English and Tagalog speakers.
         </p>
+
+        <!-- Brief Core Features (4 items) -->
+        <ul class="auth-feature-list mt-5 mb-5 py-4 border-y border-slate-100 space-y-2.5 text-left" aria-label="Main features">
+          <li class="flex items-start gap-3">
+            <span class="auth-feat-icon bg-emerald-50 text-emerald-600">
+              <i data-lucide="book-open" class="w-4 h-4"></i>
+            </span>
+            <p class="min-w-0 text-[13px] leading-snug">
+              <span class="auth-feature-title font-bold text-slate-800">5,000 Words &amp; 500 Lessons</span>
+              <span class="auth-feature-sub text-slate-500"> — English &amp; Tagalog meanings with examples</span>
+            </p>
+          </li>
+          <li class="flex items-start gap-3">
+            <span class="auth-feat-icon bg-sky-50 text-sky-600">
+              <i data-lucide="languages" class="w-4 h-4"></i>
+            </span>
+            <p class="min-w-0 text-[13px] leading-snug">
+              <span class="auth-feature-title font-bold text-slate-800">Guided Cebuano Grammar</span>
+              <span class="auth-feature-sub text-slate-500"> — Built-in rules, root words, and affixes</span>
+            </p>
+          </li>
+          <li class="flex items-start gap-3">
+            <span class="auth-feat-icon bg-amber-50 text-amber-600">
+              <i data-lucide="compass" class="w-4 h-4"></i>
+            </span>
+            <p class="min-w-0 text-[13px] leading-snug">
+              <span class="auth-feature-title font-bold text-slate-800">Island Map &amp; Pirate Reviews</span>
+              <span class="auth-feature-sub text-slate-500"> — Smart spaced repetition across islands</span>
+            </p>
+          </li>
+          <li class="flex items-start gap-3">
+            <span class="auth-feat-icon bg-rose-50 text-rose-600">
+              <i data-lucide="gamepad-2" class="w-4 h-4"></i>
+            </span>
+            <p class="min-w-0 text-[13px] leading-snug">
+              <span class="auth-feature-title font-bold text-slate-800">Mini-Games &amp; Cloud Sync</span>
+              <span class="auth-feature-sub text-slate-500"> — Fun word games with offline &amp; cloud backup</span>
+            </p>
+          </li>
+        </ul>
+
+        <!-- Auth Status Alert (Always visible for both Firebase & local fallback) -->
+        <div id="loginError" role="alert" class="hidden mb-3.5 text-xs font-semibold text-rose-700 bg-rose-50 border border-rose-200 rounded-2xl px-3.5 py-2.5 leading-relaxed"></div>
+        <div id="authPendingStatus" class="hidden mb-3.5 text-xs font-semibold text-sky-700 bg-sky-50 border border-sky-200 rounded-2xl px-3.5 py-2.5 flex items-center gap-2">
+          <i data-lucide="loader-2" class="w-4 h-4 animate-spin shrink-0"></i>
+          <span id="authPendingText">Signing in with Google...</span>
+        </div>
+
+        <!-- Primary Login Flow: Firebase Google Sign-In (visible when Firebase config is set) -->
+        <div id="firebasePrimaryGate" class="hidden space-y-3">
+          <button id="firebaseGateSignInBtn" type="button" class="duo-btn w-full py-3.5 px-4 rounded-2xl bg-[#58cc02] hover:bg-[#4ec000] text-white font-extrabold text-sm uppercase tracking-wide border-b-4 border-[#46a302] flex items-center justify-center gap-2.5 shadow-sm min-h-[48px]">
+            <svg class="w-5 h-5 bg-white rounded-full p-0.5 shrink-0" viewBox="0 0 24 24" aria-hidden="true">
+              <path fill="#4285F4" d="M23.49 12.27c0-.79-.07-1.54-.2-2.27H12v4.3h6.44a5.5 5.5 0 0 1-2.39 3.61v3h3.87c2.26-2.08 3.57-5.15 3.57-8.64z"/>
+              <path fill="#34A853" d="M12 24c3.24 0 5.95-1.07 7.93-2.91l-3.87-3c-1.07.72-2.45 1.15-4.06 1.15-3.12 0-5.77-2.11-6.71-4.95H1.29v3.1A12 12 0 0 0 12 24z"/>
+              <path fill="#FBBC05" d="M5.29 14.29A7.2 7.2 0 0 1 4.91 12c0-.79.14-1.57.38-2.29v-3.1H1.29A12 12 0 0 0 0 12c0 1.94.46 3.77 1.29 5.39l4-3.1z"/>
+              <path fill="#EA4335" d="M12 4.76c1.76 0 3.34.61 4.58 1.8l3.44-3.44C17.95 1.19 15.24 0 12 0A12 12 0 0 0 1.29 6.61l4 3.1c.94-2.84 3.59-4.95 6.71-4.95z"/>
+            </svg>
+            <span>Sign In with Google</span>
+          </button>
+        </div>
+
+        <!-- Local Fallback Form (ONLY displayed when Firebase is not yet configured) -->
+        <form id="loginForm" class="hidden space-y-3.5">
+          <div>
+            <label for="loginEmail" class="block text-xs font-bold uppercase tracking-wider text-slate-500 mb-1.5">Email Address (Local Preview Mode)</label>
+            <input id="loginEmail" type="email" required autocomplete="email" placeholder="you@example.com" value=""
+              class="w-full px-4 py-3 rounded-xl border-2 border-slate-200 focus:border-[#58cc02] focus:outline-none text-sm font-medium text-slate-800" />
+          </div>
+          <button type="submit" class="duo-btn w-full py-3.5 rounded-2xl bg-[#58cc02] hover:bg-[#4ec000] text-white font-extrabold text-sm uppercase tracking-wide border-b-4 border-[#46a302] flex items-center justify-center gap-2 min-h-[48px]">
+            <i data-lucide="log-in" class="w-4 h-4"></i>
+            Sign In Locally &amp; Start Training
+          </button>
+        </form>
+
+        <!-- In-App Android / Mobile Install Prompt Button (auto-hidden when already installed) -->
+        <button id="gateInstallAppBtn" type="button" class="mt-3 w-full py-2.5 px-4 rounded-2xl border-2 border-emerald-200 bg-emerald-50/70 hover:bg-emerald-100/70 text-emerald-800 font-extrabold text-xs uppercase tracking-wide flex items-center justify-center gap-2 transition min-h-[44px]">
+          <i data-lucide="smartphone" class="w-4 h-4 shrink-0"></i>
+          <span>Install as Android App</span>
+        </button>
       </div>
     </div>
   </div>
@@ -2907,13 +3539,218 @@
   <!-- TOP FLOATING iOS LIQUID GLASS NAVIGATION BAR -->
   <header id="appHeader" class="hidden top-nav sticky top-0 z-30 w-full pointer-events-none">
     <div id="appHeaderInner" class="w-full px-2.5 sm:px-5 pt-2.5 pb-1.5 flex items-center justify-between gap-1.5 sm:gap-2 min-w-0">
-      <!-- Left iOS Liquid Glass Capsule: Brand Logo -->
-      <div class="pointer-events-auto liquid-glass-field rounded-full pl-1 pr-2.5 sm:pl-1.5 sm:pr-3.5 py-1 flex items-center min-w-0 shrink-0 min-h-[42px] sm:min-h-[44px]">
+      <!-- Left iOS Liquid Glass Capsule: Brand Logo (Shown on non-map screens) -->
+      <div id="brandCapsuleWrap" class="pointer-events-auto liquid-glass-field rounded-full pl-1 pr-2.5 sm:pl-1.5 sm:pr-3.5 py-1 flex items-center min-w-0 shrink-0 min-h-[42px] sm:min-h-[44px]">
         <button id="brandHomeBtn" type="button" class="cursor-pointer flex items-center gap-1.5 sm:gap-2 min-w-0 shrink-0 rounded-full hover:opacity-90 transition focus:outline-none whitespace-nowrap" aria-label="Open Account" title="Account">
           <img src="/sugbolingo-logo.png?v=16" alt="SugboLingo logo" class="w-7 h-7 sm:w-8 sm:h-8 rounded-full object-cover shadow-sm shrink-0 ring-1 ring-white/50" />
           <span class="font-black text-[13px] sm:text-base tracking-tight truncate">SugboLingo</span>
         </button>
       </div>
+
+      <!-- Main Island Map Only: Animated Logo-Faithful Tarsier Holding Onto the Island Progress Bar (Redirects to Account) -->
+      <button id="mapTarsierBranchBtn" type="button" class="pointer-events-auto cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-white/80 rounded-2xl shrink-0 select-none mood-idle" aria-label="Open Account" title="Account">
+        <svg viewBox="24 0 132 110" class="w-full h-full overflow-visible" xmlns="http://www.w3.org/2000/svg">
+          <defs>
+            <clipPath id="mapTarsierEyeL">
+              <circle cx="74" cy="70" r="10.2" />
+            </clipPath>
+            <clipPath id="mapTarsierEyeR">
+              <circle cx="102" cy="70" r="10.2" />
+            </clipPath>
+          </defs>
+
+          <g class="map-branch-spring">
+            <!-- Logo-Faithful Tarsier Perched & Gripping Right Onto the Top Rim of the Island Progress Bar -->
+            <g class="map-tarsier-actor" id="mapTarsierPerchAnchor">
+              <!-- Playful curled tarsier tail peeking above the progress bar rim on the left -->
+              <g class="map-tarsier-tail" stroke="#3d1817" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M68 97 C53 98 37 94 33 83 C30 74 37 66 45 69 C50 71 50 78 45 80 C41 81 38 78 40 74 C41.5 72 44.5 73 44 75.5 C46 75 45 72.5 42.5 72 C38.5 71.5 36.5 76 38.5 81 C42 89 55 92 68 91 Z" fill="#bf895a" />
+                <path d="M40 71 C44 67 51 70 49 76 C47.5 80 42 80 40.5 76 Z" fill="#9c653a" stroke-width="2.1" />
+              </g>
+
+              <g class="map-tarsier-body-bob">
+                <!-- Subtle rim contact shadow where tarsier rests on the glass progress bar -->
+                <ellipse cx="88" cy="98.5" rx="28" ry="3" fill="rgba(4, 24, 48, 0.24)" />
+
+                <!-- Cozy Tarsier Shoulders, Haunches & Warm Cream Belly resting on top of the bar rim -->
+                <g stroke="#3d1817" stroke-width="2.7" stroke-linejoin="round" stroke-linecap="round">
+                  <path d="M63 98 C61 88 68 82 77 83 L99 83 C108 82 115 88 113 98 Z" fill="#ad774b" />
+                  <path d="M68 83 C66 91 71 98.5 88 98.5 C105 98.5 110 91 108 83 Z" fill="#bf895a" />
+                  <path d="M76 85 C75.5 92 80 97.5 88 97.5 C96 97.5 100.5 92 100 85 Z" fill="#f1d1a8" stroke="none" />
+                </g>
+
+                <!-- Front Peachy-Tan Tarsier Paws gripping RIGHT OVER the top edge of the Island Progress Bar! -->
+                <g fill="#e79e75" stroke="#3d1817" stroke-width="2.25" stroke-linejoin="round" stroke-linecap="round">
+                  <!-- Left clinging hand (4 rounded fingers gripping bar rim) -->
+                  <rect x="60.5" y="92.8" width="4.2" height="11.2" rx="2.1" />
+                  <rect x="64.9" y="93.8" width="4.4" height="12.2" rx="2.2" />
+                  <rect x="69.4" y="93.8" width="4.4" height="12.2" rx="2.2" />
+                  <rect x="73.9" y="92.8" width="4.2" height="10.8" rx="2.1" />
+                  <!-- Right clinging hand (4 rounded fingers gripping bar rim) -->
+                  <rect x="97.9" y="92.8" width="4.2" height="10.8" rx="2.1" />
+                  <rect x="102.2" y="93.8" width="4.4" height="12.2" rx="2.2" />
+                  <rect x="106.7" y="93.8" width="4.4" height="12.2" rx="2.2" />
+                  <rect x="111.3" y="92.8" width="4.2" height="11.2" rx="2.1" />
+                </g>
+
+                <!-- Full Logo-Faithful Tarsier Head (Sinulog Headdress, Ears, Mask, Dynamic Expressions) -->
+                <g class="map-tarsier-head">
+                  <!-- 7 Notched Sinulog Crown Feathers -->
+                  <g class="map-tarsier-crown" stroke="#3d1817" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round">
+                    <!-- Outer-left emerald -->
+                    <path d="M64 49 C53 45 45 40 41 32 C47 31 53 33 58 36 L55 39 L61 38 C65 41 68 44 70 48 Z" fill="#49ac54" />
+                    <path d="M47 35 L64 46" fill="none" stroke="#227a34" stroke-width="1.4" />
+                    <!-- Outer-right emerald -->
+                    <path d="M112 49 C123 45 131 40 135 32 C129 31 123 33 118 36 L121 39 L115 38 C111 41 108 44 106 48 Z" fill="#45b053" />
+                    <path d="M129 35 L112 46" fill="none" stroke="#227a34" stroke-width="1.4" />
+                    <!-- Mid-left tangerine orange -->
+                    <path d="M70 47 C60 39 54 29 52 19 C58 20 63 24 67 28 L64 31 L69 31 C73 35 75 40 76 45 Z" fill="#fb921c" />
+                    <path d="M57 24 L72 44" fill="none" stroke="#d4610e" stroke-width="1.4" />
+                    <!-- Mid-right tangerine orange -->
+                    <path d="M106 47 C116 39 122 29 124 19 C118 20 113 24 109 28 L112 31 L107 31 C103 35 101 40 100 45 Z" fill="#fa911a" />
+                    <path d="M119 24 L104 44" fill="none" stroke="#d4610e" stroke-width="1.4" />
+                    <!-- Inner-left golden yellow -->
+                    <path d="M77 45 C70 33 66 20 67 9 C73 12 78 19 81 27 L78 30 L82 31 C84 36 85 40 85 44 Z" fill="#f8d618" />
+                    <path d="M71 15 L81 42" fill="none" stroke="#db9a08" stroke-width="1.4" />
+                    <!-- Inner-right sky blue -->
+                    <path d="M99 45 C106 33 110 20 109 9 C103 12 98 19 95 27 L98 30 L94 31 C92 36 91 40 91 44 Z" fill="#35abdd" />
+                    <path d="M105 15 L95 42" fill="none" stroke="#1875ae" stroke-width="1.4" />
+                    <!-- Center crimson plume -->
+                    <path d="M83 44 C81 34 80 23 82 14 L85 16 L84 11 C85 7 86.5 4 88 2 C89.5 4 91 7 92 11 L91 16 L94 14 C96 23 95 34 93 44 Z" fill="#f1423d" />
+                    <path d="M88 7 L88 42" fill="none" stroke="#b81b2a" stroke-width="1.6" />
+                  </g>
+
+                  <!-- Big Cute Tarsier Ears -->
+                  <g class="map-tarsier-ear-l" stroke="#3d1817" stroke-width="2.4" stroke-linejoin="round" stroke-linecap="round">
+                    <path d="M61 52 C52 45 40 45 39 51 C38 59 45 69 57 70 Z" fill="#dab38c" />
+                    <path d="M59 55 C52 49 43 49 42 54 C41 60 47 66 56 67 Z" fill="#e7946d" stroke-width="1.8" />
+                    <path d="M55 57 C52 56.5 50 58 52 60 C53 61.5 55 61 56.5 61" fill="#bf895a" stroke-width="1.6" />
+                  </g>
+                  <g class="map-tarsier-ear-r" stroke="#3d1817" stroke-width="2.4" stroke-linejoin="round" stroke-linecap="round">
+                    <path d="M115 52 C124 45 136 45 137 51 C138 59 131 69 119 70 Z" fill="#dab38c" />
+                    <path d="M117 55 C124 49 133 49 134 54 C135 60 129 66 120 67 Z" fill="#e7946d" stroke-width="1.8" />
+                    <path d="M121 57 C124 56.5 126 58 124 60 C123 61.5 121 61 119.5 61" fill="#bf895a" stroke-width="1.6" />
+                  </g>
+
+                  <!-- Side Hanging Ear Tassel Feathers -->
+                  <g stroke="#3d1817" stroke-width="2" stroke-linejoin="round" stroke-linecap="round">
+                    <path d="M56 61 C50 68 46 77 45 87 C51 84 55 77 58 67 Z" fill="#f1423d" />
+                    <path d="M58 62 C54 70 52 79 54 88 C58 84 60 77 61 67 Z" fill="#f8d618" />
+                    <path d="M120 61 C126 68 130 77 131 87 C125 84 121 77 118 67 Z" fill="#49ac54" />
+                    <path d="M118 62 C122 70 124 79 122 88 C118 84 116 77 115 67 Z" fill="#35abdd" />
+                  </g>
+
+                  <!-- Rounded Head & Cream Mask -->
+                  <ellipse cx="88" cy="72" rx="31" ry="25.5" fill="#bf895a" stroke="#3d1817" stroke-width="2.6" />
+                  <path d="M61 76 C60 62 68 53 79 54 C83 55 86 58 88 61 C90 58 93 55 97 54 C108 53 116 62 115 76 C113 88 102 94 88 94 C74 94 63 88 61 76 Z" fill="#f1d1a8" />
+
+                  <!-- Geometric Sinulog Headband -->
+                  <g stroke="#3d1817" stroke-width="2" stroke-linejoin="round" stroke-linecap="round">
+                    <path d="M58 53 Q88 39 118 53 L119 59 Q88 46 57 59 Z" fill="#35abdd" />
+                    <polygon points="60,54 67,50 66,57" fill="#f1423d" stroke-width="1.4" />
+                    <polygon points="67,50 75,47 73,54" fill="#fb921c" stroke-width="1.4" />
+                    <polygon points="75,47 82,45 81,52" fill="#49ac54" stroke-width="1.4" />
+                    <polygon points="81,52 88,44 95,52" fill="#f1423d" stroke-width="1.5" />
+                    <polygon points="84.5,51 88,47 91.5,51" fill="#fdd617" stroke-width="1.2" />
+                    <polygon points="94,45 101,47 95,52" fill="#49ac54" stroke-width="1.4" />
+                    <polygon points="101,47 109,50 103,54" fill="#fb921c" stroke-width="1.4" />
+                    <polygon points="109,50 116,54 110,57" fill="#f1423d" stroke-width="1.4" />
+                    <path d="M58 53 Q88 39 118 53" fill="none" stroke="#3d1817" stroke-width="2.2" />
+                    <path d="M57 59 Q88 46 119 59" fill="none" stroke="#3d1817" stroke-width="2.2" />
+                    <ellipse cx="58" cy="58" rx="3" ry="4.8" fill="#fdd617" stroke="#3d1817" stroke-width="2" />
+                    <ellipse cx="118" cy="58" rx="3" ry="4.8" fill="#fdd617" stroke="#3d1817" stroke-width="2" />
+                  </g>
+
+                  <!-- Soft Rosy Blushes (appear when smiling!) -->
+                  <g class="map-tarsier-blush" fill="#f27d72" opacity="0.55">
+                    <ellipse cx="65" cy="80" rx="5.2" ry="3.1" />
+                    <ellipse cx="111" cy="80" rx="5.2" ry="3.1" />
+                  </g>
+
+                  <!-- AWAKE EYES (Idle & Curious: exact cinnamon iris, espresso pupil, white catchlight, blink & glance) -->
+                  <g class="map-tarsier-eyes-awake">
+                    <!-- Left Eye -->
+                    <circle cx="74" cy="70" r="10.8" fill="#ab622c" stroke="#3d1817" stroke-width="2.5" />
+                    <g clip-path="url(#mapTarsierEyeL)">
+                      <g class="map-tarsier-pupils">
+                        <circle cx="74" cy="70" r="7" fill="#3d1817" />
+                        <circle cx="71.4" cy="66.8" r="2.2" fill="#ffffff" />
+                      </g>
+                      <g class="map-tarsier-eyelid">
+                        <rect x="61" y="56" width="26" height="26" fill="#bf895a" />
+                        <path d="M62 80 Q74 84 86 80" fill="none" stroke="#3d1817" stroke-width="2.4" stroke-linecap="round" />
+                      </g>
+                    </g>
+                    <circle cx="74" cy="70" r="10.8" fill="none" stroke="#3d1817" stroke-width="2.5" />
+
+                    <!-- Right Eye -->
+                    <circle cx="102" cy="70" r="10.8" fill="#ab622c" stroke="#3d1817" stroke-width="2.5" />
+                    <g clip-path="url(#mapTarsierEyeR)">
+                      <g class="map-tarsier-pupils">
+                        <circle cx="102" cy="70" r="7" fill="#3d1817" />
+                        <circle cx="99.4" cy="66.8" r="2.2" fill="#ffffff" />
+                      </g>
+                      <g class="map-tarsier-eyelid">
+                        <rect x="89" y="56" width="26" height="26" fill="#bf895a" />
+                        <path d="M90 80 Q102 84 114 80" fill="none" stroke="#3d1817" stroke-width="2.4" stroke-linecap="round" />
+                      </g>
+                    </g>
+                    <circle cx="102" cy="70" r="10.8" fill="none" stroke="#3d1817" stroke-width="2.5" />
+                  </g>
+
+                  <!-- HAPPY SMILING EYES (^ ^) -->
+                  <g class="map-tarsier-eyes-smile">
+                    <circle cx="74" cy="70" r="10.6" fill="#e8c398" stroke="#3d1817" stroke-width="2.2" />
+                    <path d="M67 72 Q74 63.5 81 72" fill="none" stroke="#3d1817" stroke-width="2.9" stroke-linecap="round" />
+                    <circle cx="102" cy="70" r="10.6" fill="#e8c398" stroke="#3d1817" stroke-width="2.2" />
+                    <path d="M95 72 Q102 63.5 109 72" fill="none" stroke="#3d1817" stroke-width="2.9" stroke-linecap="round" />
+                  </g>
+
+                  <!-- SLEEPING EYES (u u) -->
+                  <g class="map-tarsier-eyes-sleep">
+                    <circle cx="74" cy="70" r="10.6" fill="#d9ad80" stroke="#3d1817" stroke-width="2.2" />
+                    <path d="M67 69 Q74 76 81 69" fill="none" stroke="#3d1817" stroke-width="2.7" stroke-linecap="round" />
+                    <circle cx="102" cy="70" r="10.6" fill="#d9ad80" stroke="#3d1817" stroke-width="2.2" />
+                    <path d="M95 69 Q102 76 109 69" fill="none" stroke="#3d1817" stroke-width="2.7" stroke-linecap="round" />
+                  </g>
+
+                  <!-- Cute Logo Nose -->
+                  <g>
+                    <ellipse cx="88" cy="78.5" rx="4.2" ry="2.7" fill="#c07348" stroke="#3d1817" stroke-width="1.6" />
+                    <circle cx="86.6" cy="78.5" r="0.85" fill="#3d1817" />
+                    <circle cx="89.4" cy="78.5" r="0.85" fill="#3d1817" />
+                  </g>
+
+                  <!-- Sweet Default Logo Smile -->
+                  <g class="map-tarsier-mouth-idle" fill="none" stroke="#3d1817" stroke-width="2.2" stroke-linecap="round">
+                    <path d="M79 84.5 Q88 90.5 97 84.5" />
+                    <path d="M78 83.4 L80.2 85.4" stroke-width="1.8" />
+                    <path d="M98 83.4 L95.8 85.4" stroke-width="1.8" />
+                  </g>
+
+                  <!-- Wide Joyful Smile (Beaming Mood) -->
+                  <g class="map-tarsier-mouth-happy">
+                    <path d="M78 83.5 Q88 93.5 98 83.5 Q88 85.5 78 83.5 Z" fill="#5e1f1b" stroke="#3d1817" stroke-width="2" stroke-linejoin="round" />
+                    <path d="M83 88.2 Q88 91.5 93 88.2 Q88 87.2 83 88.2 Z" fill="#f07278" />
+                  </g>
+
+                  <!-- Peaceful Sleeping Breath Mouth -->
+                  <g class="map-tarsier-mouth-sleep">
+                    <ellipse cx="88" cy="86" rx="2.6" ry="2.1" fill="#6b3428" stroke="#3d1817" stroke-width="1.5" />
+                  </g>
+                </g>
+
+                <!-- Floating Sleep Zzz Bubbles -->
+                <g class="map-tarsier-zzz" fill="#ffffff" stroke="#3d1817" stroke-width="1.4" paint-order="stroke" font-family="'Plus Jakarta Sans', sans-serif" font-weight="900">
+                  <text class="map-zzz-1" x="128" y="42" font-size="11">z</text>
+                  <text class="map-zzz-2" x="136" y="34" font-size="13">z</text>
+                  <text class="map-zzz-3" x="145" y="24" font-size="15">Z</text>
+                </g>
+              </g>
+            </g>
+          </g>
+        </svg>
+      </button>
 
       <!-- Right iOS Liquid Glass Capsule: Map Zoom (Learn only), Streak, XP, Install, Sound & Dark Mode -->
       <div class="pointer-events-auto liquid-glass-field rounded-full px-1.5 sm:px-2 py-1 flex items-center gap-0.5 sm:gap-1 shrink-0 min-h-[42px] sm:min-h-[44px]">
@@ -3179,7 +4016,6 @@
             </div>
             <div class="min-w-0">
               <h2 id="pirateLobbyTitle" class="word-headword text-lg sm:text-xl font-black truncate">Pirate Ship</h2>
-              <div id="pirateLobbySummary" class="text-xs font-semibold text-red-300 truncate">0 words assigned</div>
             </div>
           </div>
         </div>
@@ -3196,25 +4032,14 @@
           <div class="w-full h-4 rounded-full bg-black/55 border border-red-500/35 overflow-hidden shadow-inner">
             <div id="pirateLobbyHpBar" class="h-full rounded-full bg-gradient-to-r from-red-600 via-rose-500 to-amber-500 transition-all duration-500" style="width: 0%"></div>
           </div>
-          <div class="flex items-center justify-between gap-2 text-[11px] font-bold text-red-200/85">
-            <span id="pirateLobbyHpRemaining">0 words left for review</span>
-            <span id="pirateLobbyBattlesLeft" class="font-mono-num shrink-0">0 battles left</span>
-          </div>
         </div>
 
         <button id="pirateLobbyBattleBtn" type="button" class="duo-btn w-full px-6 py-3 rounded-2xl bg-gradient-to-r from-red-600 to-rose-700 hover:from-red-500 hover:to-rose-600 text-white font-extrabold text-sm uppercase tracking-wide border-b-4 border-red-900 inline-flex items-center justify-center gap-2 min-h-[48px] disabled:opacity-50 disabled:cursor-not-allowed">
           <i data-lucide="swords" class="w-4 h-4"></i>
           <span>Battle Pirate</span>
-          <span id="pirateLobbyBattleCount" class="font-mono-num text-[11px] px-2 py-0.5 rounded-full bg-black/25">10 words</span>
         </button>
 
-        <div class="space-y-2 min-w-0">
-          <div class="flex items-center justify-between gap-2 px-1 text-[11px] font-extrabold uppercase tracking-wider text-red-200/75">
-            <span>Assigned Words for Review</span>
-            <span id="pirateLobbyWordCount" class="font-mono-num">0 / 50</span>
-          </div>
-          <div id="pirateLobbyWordList" class="space-y-2 max-h-[48vh] overflow-y-auto pr-0.5"></div>
-        </div>
+        <div id="pirateLobbyWordList" class="space-y-2 max-h-[54vh] overflow-y-auto pr-0.5 min-w-0"></div>
       </div>
 
       <!-- Pre-Lesson Grammar Briefing Card -->
@@ -3319,9 +4144,10 @@
         <!-- Compact Word Flashcard -->
         <div id="revealFlashcardWrap" class="reveal-card-inner bg-white/95 rounded-2xl p-3.5 sm:p-4 border border-slate-200/80 space-y-2.5">
           <div class="flex items-baseline justify-between gap-2 flex-wrap">
-            <span id="fcWord" class="word-headword text-xl sm:text-2xl font-extrabold">sa</span>
-            <span id="fcMetaInline" class="text-xs font-semibold word-sub"></span>
+            <span id="fcWord" class="word-headword text-xl sm:text-2xl font-extrabold break-words">sa</span>
           </div>
+
+          <div id="fcMetaFields" class="grid grid-cols-1 gap-2"></div>
 
           <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 text-sm">
             <div class="sense-box-en">
@@ -3713,7 +4539,7 @@
   <script src="/fx-engine.js?v=31"></script>
   <script src="/grammar-data.js?v=2"></script>
   <script src="/archipelago-data.js?v=30"></script>
-  <script src="/archipelago-map.js?v=44"></script>
+  <script src="/archipelago-map.js?v=47"></script>
   <script src="/games-engine.js?v=29"></script>
   <script>
     // =========================================================================
@@ -5259,13 +6085,13 @@
     function getMetaGridColsClass(parsed, opts = {}) {
       const { includeRoot = true, includeOrigin = true, compact = false } = opts;
       let count = 1;
-      if (includeRoot && parsed.rootWord) {
-        count++;
+      if (includeRoot) {
+        if (parsed.rootWord) count++;
         if (parsed.prefix) count++;
         if (parsed.infix) count++;
         if (parsed.suffix) count++;
       }
-      if (includeOrigin && parsed.loanOrigin) count++;
+      if (includeOrigin && parsed.loanOrigin && parsed.loanLabel) count++;
       if (compact) {
         return count >= 2 ? "grid-cols-2" : "grid-cols-1";
       }
@@ -5287,13 +6113,15 @@
         </div>
       `);
 
-      if (includeRoot && parsed.rootWord) {
-        cells.push(`
-          <div class="${fieldCls}">
-            <div class="entry-field-label">Root Word</div>
-            <div class="entry-field-value truncate">${escapeHtml(parsed.rootWord)}</div>
-          </div>
-        `);
+      if (includeRoot) {
+        if (parsed.rootWord) {
+          cells.push(`
+            <div class="${fieldCls}">
+              <div class="entry-field-label">Root Word</div>
+              <div class="entry-field-value truncate">${escapeHtml(parsed.rootWord)}</div>
+            </div>
+          `);
+        }
         if (parsed.prefix) {
           cells.push(`
             <div class="${fieldCls}">
@@ -5551,6 +6379,11 @@
       if (brandBtn) {
         brandBtn.setAttribute("aria-current", state.activeTab === "account" ? "page" : "false");
       }
+      const mapBranchBtn = document.getElementById("mapTarsierBranchBtn");
+      if (mapBranchBtn) {
+        mapBranchBtn.setAttribute("aria-current", state.activeTab === "account" ? "page" : "false");
+      }
+      syncMapTarsierMoodLoop();
     }
 
     const MAIN_BGM_TABS = new Set(["learn", "review", "games", "dictionary", "account"]);
@@ -5995,54 +6828,29 @@
       }
 
       const titleEl = document.getElementById("pirateLobbyTitle");
-      const summaryEl = document.getElementById("pirateLobbySummary");
       const hpBadgeEl = document.getElementById("pirateLobbyHpBadge");
       const hpBarEl = document.getElementById("pirateLobbyHpBar");
-      const hpRemEl = document.getElementById("pirateLobbyHpRemaining");
-      const battlesLeftEl = document.getElementById("pirateLobbyBattlesLeft");
       const battleBtn = document.getElementById("pirateLobbyBattleBtn");
-      const battleCountEl = document.getElementById("pirateLobbyBattleCount");
-      const wordCountEl = document.getElementById("pirateLobbyWordCount");
       const listEl = document.getElementById("pirateLobbyWordList");
       if (!listEl) return;
 
       if (!ship || ship.remaining === 0) {
         if (titleEl) titleEl.textContent = `${islandName} Pirate Ship`;
-        if (summaryEl) summaryEl.textContent = "This pirate ship has been defeated!";
         if (hpBadgeEl) hpBadgeEl.textContent = `0 / ${PIRATE_WORDS_PER_SHIP} HP`;
         if (hpBarEl) hpBarEl.style.width = "0%";
-        if (hpRemEl) hpRemEl.textContent = "0 words left for review";
-        if (battlesLeftEl) battlesLeftEl.textContent = "Sunk";
         if (battleBtn) battleBtn.disabled = true;
-        if (battleCountEl) battleCountEl.textContent = "0 words";
-        if (wordCountEl) wordCountEl.textContent = `0 / ${PIRATE_WORDS_PER_SHIP}`;
-        listEl.innerHTML = `<div class="py-8 px-4 text-center text-xs font-semibold word-sub rounded-2xl border border-dashed border-red-300/70">All words on this pirate ship have been cleared!</div>`;
+        listEl.innerHTML = `<div class="py-8 px-4 text-center text-xs font-semibold word-sub rounded-2xl border border-dashed border-red-500/40">All words on this pirate ship have been cleared!</div>`;
         return;
       }
 
       const shipLabel = fleet.length > 1
         ? `${islandName} Pirate Ship #${ship.shipNumber}`
         : `${islandName} Pirate Ship`;
-      const battleBatchSize = Math.min(PIRATE_REVIEW_SESSION_WORDS, ship.remaining);
-      const battlesLeft = Math.ceil(ship.remaining / PIRATE_REVIEW_SESSION_WORDS);
 
       if (titleEl) titleEl.textContent = shipLabel;
-      if (summaryEl) {
-        summaryEl.textContent = `${ship.remaining} ${ship.remaining === 1 ? "word" : "words"} assigned · ${PIRATE_REVIEW_SESSION_WORDS} words per battle`;
-      }
       if (hpBadgeEl) hpBadgeEl.textContent = `${ship.remaining} / ${ship.capacity} HP`;
       if (hpBarEl) hpBarEl.style.width = `${ship.hpPct}%`;
-      if (hpRemEl) {
-        hpRemEl.textContent = `${ship.remaining} ${ship.remaining === 1 ? "word" : "words"} left for review`;
-      }
-      if (battlesLeftEl) {
-        battlesLeftEl.textContent = `${battlesLeft} ${battlesLeft === 1 ? "battle" : "battles"} to sink`;
-      }
       if (battleBtn) battleBtn.disabled = false;
-      if (battleCountEl) {
-        battleCountEl.textContent = `${battleBatchSize} ${battleBatchSize === 1 ? "word" : "words"}`;
-      }
-      if (wordCountEl) wordCountEl.textContent = `${ship.remaining} / ${ship.capacity}`;
 
       listEl.innerHTML = ship.words.map((item, idx) => {
         const parsed = parseWordEntry(item);
@@ -7716,14 +8524,10 @@
       if (revealGrWrapVocab) revealGrWrapVocab.classList.add("hidden");
       document.getElementById("revealFlashcardWrap").classList.remove("hidden");
       document.getElementById("fcWord").textContent = parsed.word;
-      const fcMetaInline = document.getElementById("fcMetaInline");
-      if (fcMetaInline) {
-        const metaParts = [];
-        if (parsed.posTags && parsed.posTags.length) {
-          metaParts.push(parsed.posTags.map(t => (t && t.label) ? t.label : String(t)).join(" / "));
-        }
-        if (parsed.rootWord) metaParts.push(`root: ${parsed.rootWord}`);
-        fcMetaInline.textContent = metaParts.join(" · ");
+      const fcMetaFields = document.getElementById("fcMetaFields");
+      if (fcMetaFields) {
+        fcMetaFields.className = `grid ${getMetaGridColsClass(parsed, { includeRoot: true, includeOrigin: true })} gap-2`;
+        fcMetaFields.innerHTML = renderEntryMetaFieldsHtml(parsed, { includeRoot: true, includeOrigin: true, compact: false });
       }
       document.getElementById("fcEn").innerHTML = renderEnglishSensesHtml(parsed);
       document.getElementById("fcTl").innerHTML = renderTagalogMeaningHtml(parsed);
@@ -8457,13 +9261,40 @@
       if (raw) {
         try {
           const parsed = JSON.parse(raw);
-          if (parsed && parsed.apiKey && parsed.projectId) return parsed;
+          if (parsed && parsed.apiKey && parsed.projectId) {
+            if (
+              DEFAULT_FIREBASE_CONFIG &&
+              parsed.projectId === DEFAULT_FIREBASE_CONFIG.projectId &&
+              !parsed.firestoreDatabaseId &&
+              DEFAULT_FIREBASE_CONFIG.firestoreDatabaseId
+            ) {
+              return Object.assign({}, DEFAULT_FIREBASE_CONFIG, parsed, {
+                firestoreDatabaseId: DEFAULT_FIREBASE_CONFIG.firestoreDatabaseId,
+              });
+            }
+            return parsed;
+          }
         } catch (e) {}
       }
       if (DEFAULT_FIREBASE_CONFIG && DEFAULT_FIREBASE_CONFIG.apiKey && DEFAULT_FIREBASE_CONFIG.projectId) {
         return DEFAULT_FIREBASE_CONFIG;
       }
       return null;
+    }
+
+    function isFirestoreOfflineError(error) {
+      if (!error) return false;
+      const code = typeof error.code === "string" ? error.code.toLowerCase() : "";
+      const msg = (error instanceof Error ? error.message : String(error)).toLowerCase();
+      return (
+        navigator.onLine === false ||
+        code === "unavailable" ||
+        (code === "failed-precondition" && msg.includes("offline")) ||
+        msg.includes("the client is offline") ||
+        msg.includes("client is offline") ||
+        msg.includes("could not reach cloud firestore backend") ||
+        msg.includes("network-request-failed")
+      );
     }
 
     function handleFirestoreError(error, operationType, path) {
@@ -8498,14 +9329,24 @@
       return fbModules;
     }
 
-    async function testFirestoreConnection() {
-      if (!fbDb || !fbModules) return;
+    async function testFirestoreConnection(attempt = 0) {
+      if (!fbDb || !fbModules || navigator.onLine === false) return;
       const { doc, getDocFromServer } = fbModules.fsMod;
       try {
         await getDocFromServer(doc(fbDb, "test", "connection"));
       } catch (error) {
         if (error instanceof Error && error.message.includes("the client is offline")) {
-          console.error("Please check your Firebase configuration.");
+          if (navigator.onLine !== false && attempt === 0) {
+            setTimeout(() => {
+              if (navigator.onLine !== false && fbDb && fbModules) {
+                testFirestoreConnection(1);
+              }
+            }, 2200);
+            return;
+          }
+          if (navigator.onLine !== false) {
+            console.error("Please check your Firebase configuration.");
+          }
         }
       }
     }
@@ -8564,9 +9405,25 @@
       }
       fbAuth = authMod.getAuth(fbApp);
       await configureAuthPersistence(fbAuth, authMod);
-      fbDb = cfg.firestoreDatabaseId
-        ? fsMod.getFirestore(fbApp, cfg.firestoreDatabaseId)
-        : fsMod.getFirestore(fbApp);
+      const firestoreSettings = {
+        experimentalForceLongPolling: true,
+        useFetchStreams: false,
+      };
+      if (typeof fsMod.initializeFirestore === "function") {
+        try {
+          fbDb = cfg.firestoreDatabaseId
+            ? fsMod.initializeFirestore(fbApp, firestoreSettings, cfg.firestoreDatabaseId)
+            : fsMod.initializeFirestore(fbApp, firestoreSettings);
+        } catch (initFsErr) {
+          fbDb = cfg.firestoreDatabaseId
+            ? fsMod.getFirestore(fbApp, cfg.firestoreDatabaseId)
+            : fsMod.getFirestore(fbApp);
+        }
+      } else {
+        fbDb = cfg.firestoreDatabaseId
+          ? fsMod.getFirestore(fbApp, cfg.firestoreDatabaseId)
+          : fsMod.getFirestore(fbApp);
+      }
       fbActiveConfigKey = cfgKey;
       cloudDocExists = false;
       lastSyncedFingerprint = null;
@@ -8727,6 +9584,7 @@
         } catch (popupErr) {
           const code = popupErr && popupErr.code ? popupErr.code : "";
           if (shouldFallbackToRedirect(code)) {
+            try { sessionStorage.setItem("sugbolingo_pending_login_jump", "1"); } catch (e) {}
             setAuthPending(true, "Popup blocked — redirecting to Google Sign-In...");
             await signInWithRedirect(fbAuth, provider);
             return;
@@ -8746,69 +9604,113 @@
       }
     }
 
+    let syncReadInFlightPromise = null;
+
     async function syncFromAndToFirestore() {
       if (!fbDb || !fbUser || !fbModules) return;
-      const { doc, getDoc } = fbModules.fsMod;
+      if (syncReadInFlightPromise) return syncReadInFlightPromise;
+
       const userUid = fbUser.uid;
       const userEmail = (fbUser.email || state.signedInEmail || "").trim();
-      const docPath = `sugbolingo_users/${userUid}`;
-      setSyncStatus("syncing", `Loading cloud progress for ${userEmail}...`);
-      try {
-        const ref = doc(fbDb, "sugbolingo_users", userUid);
-        let snap;
+      if (navigator.onLine === false) {
+        setSyncStatus("offline", `Signed in as ${userEmail} (Offline). Progress will sync automatically when back online.`);
+        return;
+      }
+
+      const run = (async () => {
+        const { doc, getDoc } = fbModules.fsMod;
+        const docPath = `sugbolingo_users/${userUid}`;
+        setSyncStatus("syncing", `Loading cloud progress for ${userEmail}...`);
         try {
-          snap = await getDoc(ref);
-        } catch (err) {
-          handleFirestoreError(err, OperationType.GET, docPath);
-        }
-
-        if (snap && snap.exists()) {
-          cloudDocExists = true;
-          const cloudData = snap.data();
-          const cloudFp = buildSyncFingerprint(Object.assign({}, state, cloudData));
-          const merged = mergeUserProgress(state, cloudData);
-          state = Object.assign(state, merged, { signedInEmail: userEmail });
-          syncEffectiveDarkMode();
-          updateAccountUi();
-          saveState(false);
-          rerenderActiveView();
-
-          const mergedFp = buildSyncFingerprint(state);
-          if (mergedFp !== cloudFp) {
-            await syncToFirestore(true);
-          } else {
-            lastSyncedFingerprint = mergedFp;
-            state.lastSyncedAt = new Date().toLocaleTimeString();
-            setSyncStatus("synced", `Synced with Cloud Firestore (${userEmail}) at ${state.lastSyncedAt}.`);
-          }
-        } else {
-          cloudDocExists = false;
-          // One-time seamless migration for the original owner's pre-public legacy document
-          if (userEmail.toLowerCase() === LEGACY_OWNER_EMAIL) {
-            try {
-              const legacyRef = doc(fbDb, "sugbolingo_users", LEGACY_OWNER_EMAIL);
-              const legacySnap = await getDoc(legacyRef);
-              if (legacySnap && legacySnap.exists()) {
-                const legacyMerged = mergeUserProgress(state, legacySnap.data());
-                state = Object.assign(state, legacyMerged, { signedInEmail: userEmail });
-                syncEffectiveDarkMode();
-                updateAccountUi();
-                saveState(false);
-                rerenderActiveView();
+          const ref = doc(fbDb, "sugbolingo_users", userUid);
+          let snap;
+          try {
+            snap = await getDoc(ref);
+          } catch (err) {
+            if (isFirestoreOfflineError(err)) {
+              if (navigator.onLine !== false) {
+                await new Promise((resolve) => setTimeout(resolve, 1500));
+                try {
+                  snap = await getDoc(ref);
+                } catch (retryErr) {
+                  if (isFirestoreOfflineError(retryErr)) {
+                    setSyncStatus("offline", `Signed in as ${userEmail} (Offline). Local progress is saved and will sync automatically when connected.`);
+                    return;
+                  }
+                  handleFirestoreError(retryErr, OperationType.GET, docPath);
+                }
+              } else {
+                setSyncStatus("offline", `Signed in as ${userEmail} (Offline). Local progress is saved and will sync automatically when connected.`);
+                return;
               }
-            } catch (legacyErr) {
-              // Non-fatal if legacy doc does not exist
+            } else {
+              handleFirestoreError(err, OperationType.GET, docPath);
             }
           }
-          await syncToFirestore(true);
+
+          if (snap && snap.exists()) {
+            cloudDocExists = true;
+            const cloudData = snap.data();
+            const cloudFp = buildSyncFingerprint(Object.assign({}, state, cloudData));
+            const merged = mergeUserProgress(state, cloudData);
+            state = Object.assign(state, merged, { signedInEmail: userEmail });
+            syncEffectiveDarkMode();
+            updateAccountUi();
+            saveState(false);
+            rerenderActiveView();
+
+            const mergedFp = buildSyncFingerprint(state);
+            if (mergedFp !== cloudFp) {
+              await syncToFirestore(true);
+            } else {
+              lastSyncedFingerprint = mergedFp;
+              state.lastSyncedAt = new Date().toLocaleTimeString();
+              setSyncStatus("synced", `Synced with Cloud Firestore (${userEmail}) at ${state.lastSyncedAt}.`);
+            }
+          } else {
+            cloudDocExists = false;
+            // One-time seamless migration for the original owner's pre-public legacy document
+            if (userEmail.toLowerCase() === LEGACY_OWNER_EMAIL) {
+              try {
+                const legacyRef = doc(fbDb, "sugbolingo_users", LEGACY_OWNER_EMAIL);
+                const legacySnap = await getDoc(legacyRef);
+                if (legacySnap && legacySnap.exists()) {
+                  const legacyMerged = mergeUserProgress(state, legacySnap.data());
+                  state = Object.assign(state, legacyMerged, { signedInEmail: userEmail });
+                  syncEffectiveDarkMode();
+                  updateAccountUi();
+                  saveState(false);
+                  rerenderActiveView();
+                }
+              } catch (legacyErr) {
+                // Non-fatal if legacy doc does not exist
+              }
+            }
+            await syncToFirestore(true);
+          }
+        } catch (e) {
+          if (isFirestoreOfflineError(e)) {
+            setSyncStatus("offline", `Signed in as ${userEmail} (Offline). Local progress is saved and will sync automatically when connected.`);
+          } else {
+            setSyncStatus("error", "Firestore read/sync blocked — verify your Firestore Security Rules and internet connection.");
+          }
+        } finally {
+          syncReadInFlightPromise = null;
         }
-      } catch (e) {
-        setSyncStatus("error", "Firestore read/sync blocked — verify your Firestore Security Rules and internet connection.");
-      }
+      })();
+
+      syncReadInFlightPromise = run;
+      return run;
     }
 
     async function syncToFirestore(silent = false) {
       if (!fbDb || !fbUser || !fbModules) return;
+      const userUid = fbUser.uid;
+      const userEmail = (fbUser.email || state.signedInEmail || "").trim();
+      if (navigator.onLine === false) {
+        setSyncStatus("offline", `Signed in as ${userEmail} (Offline). Local progress is saved and will sync when back online.`);
+        return;
+      }
       if (syncInFlight) {
         syncQueuedAgain = true;
         return;
@@ -8819,9 +9721,6 @@
         setSyncStatus("synced");
         return;
       }
-
-      const userUid = fbUser.uid;
-      const userEmail = (fbUser.email || state.signedInEmail || "").trim();
 
       syncInFlight = true;
       syncQueuedAgain = false;
@@ -8864,6 +9763,9 @@
                 updatedAt: serverTimestamp(),
               }));
               cloudDocExists = true;
+            } else if (isFirestoreOfflineError(updateErr)) {
+              setSyncStatus("offline", `Signed in as ${userEmail} (Offline). Local progress is saved and will sync when connected.`);
+              return;
             } else {
               handleFirestoreError(updateErr, OperationType.UPDATE, docPath);
             }
@@ -8876,6 +9778,10 @@
             }));
             cloudDocExists = true;
           } catch (createErr) {
+            if (isFirestoreOfflineError(createErr)) {
+              setSyncStatus("offline", `Signed in as ${userEmail} (Offline). Local progress is saved and will sync when connected.`);
+              return;
+            }
             handleFirestoreError(createErr, OperationType.CREATE, docPath);
           }
         }
@@ -8885,8 +9791,12 @@
         setSyncStatus("synced", `Synced to Cloud Firestore (${userEmail}) at ${nowLabel}.`);
         if (!silent) showToast("Progress synced to Firebase!");
       } catch (e) {
-        setSyncStatus("error", "Firestore sync failed — local progress is safely saved. Click Sync Now to retry.");
-        if (!silent) showToast("Firestore sync failed — local progress is safe.");
+        if (isFirestoreOfflineError(e)) {
+          setSyncStatus("offline", `Signed in as ${userEmail} (Offline). Local progress is saved and will sync when connected.`);
+        } else {
+          setSyncStatus("error", "Firestore sync failed — local progress is safely saved. Click Sync Now to retry.");
+          if (!silent) showToast("Firestore sync failed — local progress is safe.");
+        }
       } finally {
         syncInFlight = false;
         if (syncQueuedAgain) {
@@ -8936,25 +9846,33 @@
       document.getElementById("appMain").classList.add("hidden");
       syncMobileBottomNavVisibility();
       configureAuthGateMode();
-      document.getElementById("authGate").classList.remove("hidden");
-      refreshLucideIcons(document.getElementById("authGate"));
+      const authGateEl = document.getElementById("authGate");
+      if (authGateEl) {
+        authGateEl.classList.remove("hidden", "is-leaving");
+        authGateEl.style.opacity = "";
+      }
+      const peekMascotEl = document.getElementById("tarsierPeekMascot");
+      if (peekMascotEl) peekMascotEl.style.visibility = "";
+      refreshLucideIcons(authGateEl);
     }
 
     function configureAuthGateMode() {
       const hasFirebase = Boolean(getSavedFirebaseConfig());
       document.getElementById("firebasePrimaryGate").classList.toggle("hidden", !hasFirebase);
       document.getElementById("loginForm").classList.toggle("hidden", hasFirebase);
-
-      const footerNote = document.getElementById("authGateFooterNote");
-      if (footerNote) {
-        footerNote.innerHTML = hasFirebase
-          ? "Sign in once — SugboLingo stays signed in automatically on future launches, works offline with all 5,000 words, and syncs with <strong>Cloud Firestore</strong>."
-          : "Firebase is not configured yet. Using local browser storage until you paste your Firebase config in the Cloud Sync menu.";
-      }
       updateInstallUi();
     }
 
     function wireEvents() {
+      const tarsierMascot = document.getElementById("tarsierPeekMascot");
+      if (tarsierMascot) {
+        tarsierMascot.addEventListener("click", () => {
+          tarsierMascot.classList.remove("is-excited");
+          void tarsierMascot.offsetWidth;
+          tarsierMascot.classList.add("is-excited");
+          window.setTimeout(() => tarsierMascot.classList.remove("is-excited"), 680);
+        });
+      }
       document.getElementById("firebaseGateSignInBtn").addEventListener("click", () => signInWithFirebaseGoogle(true));
 
       document.getElementById("loginForm").addEventListener("submit", (e) => {
@@ -8977,6 +9895,24 @@
       if (brandHomeBtn) {
         brandHomeBtn.addEventListener("click", () => {
           if (window.SugboFX) window.SugboFX.click();
+          switchTab("account");
+        });
+      }
+
+      const mapTarsierBranchBtn = document.getElementById("mapTarsierBranchBtn");
+      if (mapTarsierBranchBtn) {
+        mapTarsierBranchBtn.addEventListener("mouseenter", () => {
+          if (mapTarsierBranchBtn.classList.contains("mood-sleep")) {
+            setMapTarsierMood("smile");
+          }
+        });
+        mapTarsierBranchBtn.addEventListener("click", () => {
+          if (window.SugboFX) window.SugboFX.click();
+          mapTarsierBranchBtn.classList.remove("is-tapped");
+          void mapTarsierBranchBtn.offsetWidth;
+          mapTarsierBranchBtn.classList.add("is-tapped");
+          setMapTarsierMood("smile");
+          window.setTimeout(() => mapTarsierBranchBtn.classList.remove("is-tapped"), 460);
           switchTab("account");
         });
       }
@@ -9615,9 +10551,266 @@
       navigator.serviceWorker.register("/sugbolingo-sw.js", { scope: "/" }).catch(() => {});
     }
 
+    let mapTarsierMoodTimer = null;
+    const MAP_TARSIER_MOODS = ["idle", "smile", "curious", "idle", "sleep", "smile"];
+    let mapTarsierMoodIdx = 0;
+
+    function setMapTarsierMood(mood) {
+      const btn = document.getElementById("mapTarsierBranchBtn");
+      if (!btn) return;
+      btn.classList.remove("mood-idle", "mood-smile", "mood-sleep", "mood-curious");
+      btn.classList.add(`mood-${mood || "idle"}`);
+    }
+
+    function syncMapTarsierMoodLoop() {
+      const shouldRun = Boolean(appEntered && state.activeTab === "learn");
+      if (!shouldRun) {
+        if (mapTarsierMoodTimer) {
+          clearTimeout(mapTarsierMoodTimer);
+          mapTarsierMoodTimer = null;
+        }
+        return;
+      }
+      if (mapTarsierMoodTimer) return;
+      const scheduleNext = () => {
+        const currentMood = MAP_TARSIER_MOODS[mapTarsierMoodIdx % MAP_TARSIER_MOODS.length];
+        const delayMs = currentMood === "sleep"
+          ? 7400
+          : currentMood === "smile"
+            ? 4600
+            : currentMood === "curious"
+              ? 4200
+              : 6200;
+        mapTarsierMoodTimer = window.setTimeout(() => {
+          mapTarsierMoodTimer = null;
+          if (!appEntered || state.activeTab !== "learn") return;
+          mapTarsierMoodIdx = (mapTarsierMoodIdx + 1) % MAP_TARSIER_MOODS.length;
+          setMapTarsierMood(MAP_TARSIER_MOODS[mapTarsierMoodIdx]);
+          scheduleNext();
+        }, delayMs);
+      };
+      scheduleNext();
+    }
+
+    function buildJumpingTarsierSvg() {
+      return `
+        <svg viewBox="20 0 136 146" class="w-full h-full overflow-visible" xmlns="http://www.w3.org/2000/svg">
+          <g stroke="#3d1817" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round">
+            <!-- Trailing tail mid-jump -->
+            <path d="M92 106 C106 118 122 122 128 112 C132 106 125 100 120 104 C117 107 121 111 116 113 C110 115 102 108 96 100 Z" fill="#bf895a" />
+            <!-- Outstretched joyful back legs -->
+            <ellipse cx="76" cy="116" rx="9" ry="6" transform="rotate(24 76 116)" fill="#e79e75" />
+            <ellipse cx="101" cy="113" rx="9" ry="6" transform="rotate(-18 101 113)" fill="#e79e75" />
+            <!-- Plump leaping body & cream belly -->
+            <ellipse cx="88" cy="96" rx="20" ry="20" fill="#bf895a" />
+            <ellipse cx="88" cy="97" rx="12.5" ry="13.5" fill="#f1d1a8" stroke="none" />
+            <!-- Outstretched peachy-tan paws reaching for the branch -->
+            <g fill="#e79e75" stroke="#3d1817" stroke-width="2.4">
+              <ellipse cx="62" cy="86" rx="9.5" ry="6.2" transform="rotate(-32 62 86)" />
+              <ellipse cx="114" cy="86" rx="9.5" ry="6.2" transform="rotate(32 114 86)" />
+            </g>
+            <!-- 7 Notched Sinulog Crown Feathers -->
+            <g stroke-width="2.2">
+              <path d="M64 49 C53 45 45 40 41 32 C47 31 53 33 58 36 L55 39 L61 38 C65 41 68 44 70 48 Z" fill="#49ac54" />
+              <path d="M112 49 C123 45 131 40 135 32 C129 31 123 33 118 36 L121 39 L115 38 C111 41 108 44 106 48 Z" fill="#45b053" />
+              <path d="M70 47 C60 39 54 29 52 19 C58 20 63 24 67 28 L64 31 L69 31 C73 35 75 40 76 45 Z" fill="#fb921c" />
+              <path d="M106 47 C116 39 122 29 124 19 C118 20 113 24 109 28 L112 31 L107 31 C103 35 101 40 100 45 Z" fill="#fa911a" />
+              <path d="M77 45 C70 33 66 20 67 9 C73 12 78 19 81 27 L78 30 L82 31 C84 36 85 40 85 44 Z" fill="#f8d618" />
+              <path d="M99 45 C106 33 110 20 109 9 C103 12 98 19 95 27 L98 30 L94 31 C92 36 91 40 91 44 Z" fill="#35abdd" />
+              <path d="M83 44 C81 34 80 23 82 14 L85 16 L84 11 C85 7 86.5 4 88 2 C89.5 4 91 7 92 11 L91 16 L94 14 C96 23 95 34 93 44 Z" fill="#f1423d" />
+              <path d="M88 7 L88 42" fill="none" stroke="#b81b2a" stroke-width="1.6" />
+            </g>
+            <!-- Perked Ears -->
+            <path d="M61 52 C52 45 40 45 39 51 C38 59 45 69 57 70 Z" fill="#dab38c" />
+            <path d="M59 55 C52 49 43 49 42 54 C41 60 47 66 56 67 Z" fill="#e7946d" stroke-width="1.8" />
+            <path d="M115 52 C124 45 136 45 137 51 C138 59 131 69 119 70 Z" fill="#dab38c" />
+            <path d="M117 55 C124 49 133 49 134 54 C135 60 129 66 120 67 Z" fill="#e7946d" stroke-width="1.8" />
+            <!-- Side Tassels -->
+            <path d="M56 61 C50 68 46 77 45 87 C51 84 55 77 58 67 Z" fill="#f1423d" stroke-width="2" />
+            <path d="M58 62 C54 70 52 79 54 88 C58 84 60 77 61 67 Z" fill="#f8d618" stroke-width="2" />
+            <path d="M120 61 C126 68 130 77 131 87 C125 84 121 77 118 67 Z" fill="#49ac54" stroke-width="2" />
+            <path d="M118 62 C122 70 124 79 122 88 C118 84 116 77 115 67 Z" fill="#35abdd" stroke-width="2" />
+            <!-- Head & Cream Mask -->
+            <ellipse cx="88" cy="72" rx="31" ry="25.5" fill="#bf895a" />
+            <path d="M61 76 C60 62 68 53 79 54 C83 55 86 58 88 61 C90 58 93 55 97 54 C108 53 116 62 115 76 C113 88 102 94 88 94 C74 94 63 88 61 76 Z" fill="#f1d1a8" stroke="none" />
+            <!-- Sinulog Headband -->
+            <path d="M58 53 Q88 39 118 53 L119 59 Q88 46 57 59 Z" fill="#35abdd" stroke-width="2" />
+            <polygon points="81,52 88,44 95,52" fill="#f1423d" stroke-width="1.5" />
+            <polygon points="84.5,51 88,47 91.5,51" fill="#fdd617" stroke-width="1.2" />
+            <ellipse cx="58" cy="58" rx="3" ry="4.8" fill="#fdd617" stroke-width="2" />
+            <ellipse cx="118" cy="58" rx="3" ry="4.8" fill="#fdd617" stroke-width="2" />
+            <!-- Bright Excited Eyes -->
+            <circle cx="74" cy="70" r="10.8" fill="#ab622c" stroke-width="2.5" />
+            <circle cx="74" cy="70" r="7" fill="#3d1817" stroke="none" />
+            <circle cx="71.4" cy="66.8" r="2.3" fill="#ffffff" stroke="none" />
+            <circle cx="102" cy="70" r="10.8" fill="#ab622c" stroke-width="2.5" />
+            <circle cx="102" cy="70" r="7" fill="#3d1817" stroke="none" />
+            <circle cx="99.4" cy="66.8" r="2.3" fill="#ffffff" stroke="none" />
+            <!-- Nose & Joyful Open Leap Smile -->
+            <ellipse cx="88" cy="78.5" rx="4.2" ry="2.7" fill="#c07348" stroke-width="1.6" />
+            <path d="M78 83.5 Q88 93 98 83.5 Q88 85.5 78 83.5 Z" fill="#5e1f1b" stroke-width="2" />
+            <path d="M83 88 Q88 91 93 88 Q88 87 83 88 Z" fill="#f07278" stroke="none" />
+          </g>
+        </svg>
+      `;
+    }
+
+    function runLoginToMapJumpTransition(startRect, hadVisibleAuthGate) {
+      const authGateEl = document.getElementById("authGate");
+      const peekMascotEl = document.getElementById("tarsierPeekMascot");
+      const mapBranchBtn = document.getElementById("mapTarsierBranchBtn");
+      const perchAnchor = document.getElementById("mapTarsierPerchAnchor");
+
+      const prefersReduced = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+      if (prefersReduced || !mapBranchBtn) {
+        if (authGateEl) authGateEl.classList.add("hidden");
+        return;
+      }
+
+      mapBranchBtn.classList.add("is-awaiting-jump");
+
+      // Let layout settle for 1 frame so we measure the exact rendered branch perch rect
+      requestAnimationFrame(() => {
+        const targetEl = perchAnchor || mapBranchBtn;
+        const targetRect = targetEl.getBoundingClientRect();
+        const fallbackW = 140;
+        const fallbackH = 148;
+        const fromRect = startRect && startRect.width > 10
+          ? startRect
+          : {
+              left: (window.innerWidth - fallbackW) / 2,
+              top: Math.max(48, window.innerHeight * 0.24),
+              width: fallbackW,
+              height: fallbackH,
+            };
+
+        if (!targetRect || targetRect.width < 10) {
+          mapBranchBtn.classList.remove("is-awaiting-jump");
+          if (authGateEl) {
+            authGateEl.classList.remove("is-leaving");
+            authGateEl.classList.add("hidden");
+          }
+          return;
+        }
+
+        const existingActor = document.getElementById("tarsierJumpActor");
+        if (existingActor) existingActor.remove();
+
+        const actor = document.createElement("div");
+        actor.id = "tarsierJumpActor";
+        actor.setAttribute("aria-hidden", "true");
+        const baseW = Math.max(88, Math.min(184, fromRect.width * 0.72));
+        const baseH = baseW * (146 / 136);
+        actor.style.width = `${baseW}px`;
+        actor.style.height = `${baseH}px`;
+        actor.innerHTML = buildJumpingTarsierSvg();
+        document.body.appendChild(actor);
+
+        if (hadVisibleAuthGate && peekMascotEl) {
+          peekMascotEl.style.visibility = "hidden";
+        }
+
+        // Start & target centers
+        const startX = fromRect.left + fromRect.width / 2 - baseW / 2;
+        const startY = fromRect.top + fromRect.height * 0.44 - baseH / 2;
+        const endScale = Math.max(0.42, Math.min(0.88, (targetRect.width * 1.16) / baseW));
+        const endX = targetRect.left + targetRect.width * 0.5 - baseW / 2;
+        const endY = targetRect.top + targetRect.height * 0.46 - baseH / 2;
+
+        // Parabolic jump arc peaking gracefully above the start/target line
+        const arcLift = Math.max(68, Math.min(145, Math.abs(startX - endX) * 0.34 + 62));
+        const steps = 10;
+        const keyframes = [];
+        for (let i = 0; i <= steps; i++) {
+          const t = i / steps;
+          // Smooth ease-out-in horizontal/vertical interpolation + parabola lift
+          const easeT = t < 0.5
+            ? 2 * t * t
+            : 1 - Math.pow(-2 * t + 2, 2) / 2;
+          const x = startX + (endX - startX) * easeT;
+          const linearY = startY + (endY - startY) * easeT;
+          const parabola = 4 * t * (1 - t);
+          const y = linearY - arcLift * parabola;
+          const sc = 1 + (endScale - 1) * easeT + 0.08 * parabola;
+          const rot = -14 * Math.sin(t * Math.PI) + (t > 0.75 ? (1 - t) * -8 : 0);
+          keyframes.push({
+            transform: `translate3d(${x.toFixed(1)}px, ${y.toFixed(1)}px, 0) scale(${sc.toFixed(3)}) rotate(${rot.toFixed(1)}deg)`,
+            offset: t,
+          });
+        }
+
+        // Start cross-fading the login gate out cleanly
+        if (hadVisibleAuthGate && authGateEl) {
+          authGateEl.classList.add("is-leaving");
+        }
+        if (window.SugboFX && typeof window.SugboFX.click === "function") {
+          window.SugboFX.click();
+        }
+
+        const finishJump = () => {
+          actor.remove();
+          mapBranchBtn.classList.remove("is-awaiting-jump", "is-landing");
+          void mapBranchBtn.offsetWidth;
+          mapBranchBtn.classList.add("is-landing");
+          const progressBarEl = document.getElementById("archIslandProgressBar");
+          if (progressBarEl) {
+            progressBarEl.classList.remove("is-tarsier-landed");
+            void progressBarEl.offsetWidth;
+            progressBarEl.classList.add("is-tarsier-landed");
+            window.setTimeout(() => progressBarEl.classList.remove("is-tarsier-landed"), 520);
+          }
+          setMapTarsierMood("smile");
+          if (window.SugboFX && typeof window.SugboFX.burst === "function") {
+            window.SugboFX.burst(mapBranchBtn, "#70cd02", 14);
+          }
+          window.setTimeout(() => {
+            mapBranchBtn.classList.remove("is-landing");
+          }, 760);
+          window.setTimeout(() => {
+            if (appEntered && state.activeTab === "learn") {
+              setMapTarsierMood("idle");
+            }
+          }, 2200);
+          if (authGateEl) {
+            authGateEl.classList.add("hidden");
+            authGateEl.classList.remove("is-leaving");
+          }
+          if (peekMascotEl) {
+            peekMascotEl.style.visibility = "";
+          }
+        };
+
+        if (typeof actor.animate === "function") {
+          const anim = actor.animate(keyframes, {
+            duration: 720,
+            easing: "linear",
+            fill: "forwards",
+          });
+          anim.onfinish = finishJump;
+          anim.oncancel = finishJump;
+        } else {
+          finishJump();
+        }
+      });
+    }
+
     function enterApp() {
+      const authGateEl = document.getElementById("authGate");
+      const peekMascotEl = document.getElementById("tarsierPeekMascot");
+      const hadVisibleAuthGate = Boolean(authGateEl && !authGateEl.classList.contains("hidden"));
+      let pendingRedirectJump = false;
+      try {
+        if (sessionStorage.getItem("sugbolingo_pending_login_jump") === "1") {
+          pendingRedirectJump = true;
+          sessionStorage.removeItem("sugbolingo_pending_login_jump");
+        }
+      } catch (e) {}
+
+      const startRect = hadVisibleAuthGate && peekMascotEl
+        ? peekMascotEl.getBoundingClientRect()
+        : null;
+
       appEntered = true;
-      document.getElementById("authGate").classList.add("hidden");
       document.getElementById("appHeader").classList.remove("hidden");
       document.getElementById("appMain").classList.remove("hidden");
       if (window.SugboArchipelago && typeof window.SugboArchipelago.focusActiveProgress === "function") {
@@ -9626,6 +10819,13 @@
       updateInstallUi();
       updateOfflineUi(false);
       switchTab("learn");
+
+      if (hadVisibleAuthGate || pendingRedirectJump) {
+        runLoginToMapJumpTransition(startRect, hadVisibleAuthGate);
+      } else if (authGateEl) {
+        authGateEl.classList.add("hidden");
+        authGateEl.classList.remove("is-leaving");
+      }
     }
 
     async function init() {
@@ -9724,7 +10924,7 @@
             .then(() => checkFirebaseRedirectResult())
             .then(() => waitForFirebaseAuthReady(3000))
             .then(() => {
-              if (fbAuth && fbAuth.currentUser && isValidUid(fbAuth.currentUser.uid) && isValidEmail(fbAuth.currentUser.email)) {
+              if (!fbUser && fbAuth && fbAuth.currentUser && isValidUid(fbAuth.currentUser.uid) && isValidEmail(fbAuth.currentUser.email)) {
                 return handleAuthorizedFirebaseUser(fbAuth.currentUser, false);
               }
               if (!navigator.onLine) {

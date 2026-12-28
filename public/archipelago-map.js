@@ -622,9 +622,135 @@
   }
 
   // ===========================================================================
-  // REVIEW & THREATENING PIRATE SHIP SVG RENDERERS + SINKING ANIMATION
   // ===========================================================================
-  function renderPirateVesselBodySvg(flip, includeSmoke) {
+  // CULTURAL REVIEW BOAT & 15-VARIANT PIRATE ARMADA SVG RENDERERS + SINKING
+  // ===========================================================================
+  function renderPirateEmblemSvg(kind, cy = -13) {
+    switch (kind) {
+      case "kris_skull":
+        return `
+          <g transform="translate(0, ${cy})" pointer-events="none">
+            <!-- Crossed wavy kris blades -->
+            <path d="M-12,7 Q-8,2 -4,3 Q0,0 4,-3 Q8,-3 12,-7" fill="none" stroke="#e2e8f0" stroke-width="2.1" stroke-linecap="round"/>
+            <path d="M-12,-7 Q-8,-3 -4,-3 Q0,0 4,3 Q8,2 12,7" fill="none" stroke="#e2e8f0" stroke-width="2.1" stroke-linecap="round"/>
+            <circle cx="-11.5" cy="6.8" r="1.6" fill="#f59e0b"/>
+            <circle cx="11.5" cy="6.8" r="1.6" fill="#f59e0b"/>
+            <path d="M-6,-2.5 A6,5.8 0 1 1 6,-2.5 C6,0.4 4.4,1.9 3.8,3.2 L3.8,5.2 L-3.8,5.2 L-3.8,3.2 C-4.4,1.9 -6,0.4 -6,-2.5 Z" fill="#f8fafc" stroke="#0f172a" stroke-width="0.85"/>
+            <circle cx="-2.2" cy="-1.6" r="1.7" fill="#dc2626"/>
+            <circle cx="2.2" cy="-1.6" r="1.7" fill="#dc2626"/>
+            <circle cx="-2.2" cy="-1.6" r="0.65" fill="#fef08a"/>
+            <circle cx="2.2" cy="-1.6" r="0.65" fill="#fef08a"/>
+            <line x1="-1.4" y1="3.4" x2="-1.4" y2="5.2" stroke="#0f172a" stroke-width="0.8"/>
+            <line x1="1.4" y1="3.4" x2="1.4" y2="5.2" stroke="#0f172a" stroke-width="0.8"/>
+          </g>
+        `;
+      case "eclipse_skull":
+        return `
+          <g transform="translate(0, ${cy})" pointer-events="none">
+            <!-- Dark crimson eclipsed sun rays -->
+            <g stroke="#f59e0b" stroke-width="1.4" stroke-linecap="round">
+              <line x1="0" y1="-11.5" x2="0" y2="-8.2"/>
+              <line x1="0" y1="8.2" x2="0" y2="11.5"/>
+              <line x1="-11.5" y1="0" x2="-8.2" y2="0"/>
+              <line x1="8.2" y1="0" x2="11.5" y2="0"/>
+              <line x1="-8.2" y1="-8.2" x2="-5.8" y2="-5.8"/>
+              <line x1="8.2" y1="-8.2" x2="5.8" y2="-5.8"/>
+              <line x1="-8.2" y1="8.2" x2="-5.8" y2="5.8"/>
+              <line x1="8.2" y1="8.2" x2="5.8" y2="5.8"/>
+            </g>
+            <circle r="7.5" fill="#991b1b" stroke="#fbbf24" stroke-width="1"/>
+            <path d="M-5.2,-2 A5.2,5 0 1 1 5.2,-2 C5.2,0.5 3.8,1.8 3.2,2.9 L3.2,4.6 L-3.2,4.6 L-3.2,2.9 C-3.8,1.8 -5.2,0.5 -5.2,-2 Z" fill="#fef2f2" stroke="#0f172a" stroke-width="0.8"/>
+            <circle cx="-1.9" cy="-1.3" r="1.5" fill="#dc2626"/>
+            <circle cx="1.9" cy="-1.3" r="1.5" fill="#dc2626"/>
+            <circle cx="-1.9" cy="-1.3" r="0.6" fill="#fef08a"/>
+            <circle cx="1.9" cy="-1.3" r="0.6" fill="#fef08a"/>
+          </g>
+        `;
+      case "carnival_skull":
+        return `
+          <g transform="translate(0, ${cy})" pointer-events="none">
+            <!-- Fierce stylized dark carnival mask with crimson plumes -->
+            <path d="M-9,-6 Q-5,-11 0,-8 Q5,-11 9,-6 L7,-2 L-7,-2 Z" fill="#dc2626" stroke="#fbbf24" stroke-width="0.85"/>
+            <path d="M-7.5,-3 Q-8.5,3 0,7 Q8.5,3 7.5,-3 Q0,-6 -7.5,-3 Z" fill="#f8fafc" stroke="#0f172a" stroke-width="0.9"/>
+            <path d="M-5.2,-1.5 L-1.5,-0.5 L-4.5,1.2 Z" fill="#dc2626"/>
+            <path d="M5.2,-1.5 L1.5,-0.5 L4.5,1.2 Z" fill="#dc2626"/>
+            <circle cx="-3.3" cy="-0.4" r="0.7" fill="#fef08a"/>
+            <circle cx="3.3" cy="-0.4" r="0.7" fill="#fef08a"/>
+            <path d="M-4,2.8 Q0,5.2 4,2.8" fill="none" stroke="#0f172a" stroke-width="1.2" stroke-linecap="round"/>
+            <line x1="-1.5" y1="3.2" x2="-1.5" y2="4.8" stroke="#0f172a" stroke-width="0.8"/>
+            <line x1="1.5" y1="3.2" x2="1.5" y2="4.8" stroke="#0f172a" stroke-width="0.8"/>
+          </g>
+        `;
+      case "war_mask":
+        return `
+          <g transform="translate(0, ${cy})" pointer-events="none">
+            <!-- Fierce nocturnal twin-eye horned mask -->
+            <path d="M-8,-5 L-10.5,-10 L-4.5,-6.5 Z" fill="#f59e0b" stroke="#0f172a" stroke-width="0.7"/>
+            <path d="M8,-5 L10.5,-10 L4.5,-6.5 Z" fill="#f59e0b" stroke="#0f172a" stroke-width="0.7"/>
+            <path d="M-7.5,-4 Q0,-7.5 7.5,-4 L6.5,3.5 L0,7 L-6.5,3.5 Z" fill="#1e293b" stroke="#f87171" stroke-width="1.1"/>
+            <circle cx="-3" cy="-1.2" r="2.3" fill="#dc2626" stroke="#fef08a" stroke-width="0.75"/>
+            <circle cx="3" cy="-1.2" r="2.3" fill="#dc2626" stroke="#fef08a" stroke-width="0.75"/>
+            <circle cx="-3" cy="-1.2" r="0.85" fill="#fef08a"/>
+            <circle cx="3" cy="-1.2" r="0.85" fill="#fef08a"/>
+            <polygon points="-3.8,3.2 -2,1.2 -0.6,3.4 0.8,1.2 2.2,3.4 3.8,3.2 0,5.5" fill="#f8fafc"/>
+          </g>
+        `;
+      case "crowned_skull":
+        return `
+          <g transform="translate(0, ${cy})" pointer-events="none">
+            <!-- Jagged crimson-gold crown atop skull -->
+            <polygon points="-5.8,-6.5 -4.2,-11.2 -1.6,-8.2 0,-11.8 1.6,-8.2 4.2,-11.2 5.8,-6.5" fill="#f59e0b" stroke="#7f1d1d" stroke-width="0.8" stroke-linejoin="round"/>
+            <path d="M-6.4,-2.5 A6.4,5.8 0 1 1 6.4,-2.5 C6.4,0.5 4.6,2.1 4,3.4 L4,5.5 L-4,5.5 L-4,3.4 C-4.6,2.1 -6.4,0.5 -6.4,-2.5 Z" fill="#ffffff" stroke="#0f172a" stroke-width="0.9"/>
+            <circle cx="-2.3" cy="-1.5" r="1.8" fill="#dc2626"/>
+            <circle cx="2.3" cy="-1.5" r="1.8" fill="#dc2626"/>
+            <circle cx="-2.3" cy="-1.5" r="0.7" fill="#fef08a"/>
+            <circle cx="2.3" cy="-1.5" r="0.7" fill="#fef08a"/>
+            <line x1="-1.5" y1="3.6" x2="-1.5" y2="5.5" stroke="#0f172a" stroke-width="0.85"/>
+            <line x1="0" y1="3.6" x2="0" y2="5.5" stroke="#0f172a" stroke-width="0.85"/>
+            <line x1="1.5" y1="3.6" x2="1.5" y2="5.5" stroke="#0f172a" stroke-width="0.85"/>
+          </g>
+        `;
+      case "raptor_skull":
+        return `
+          <g transform="translate(0, ${cy})" pointer-events="none">
+            <!-- Flaring mythic winged crest & horned skull -->
+            <path d="M-12,-4 Q-9,-10 -3,-6 L0,-9.5 L3,-6 Q9,-10 12,-4 Q7,-1 4,1 L-4,1 Q-7,-1 -12,-4 Z" fill="#db2777" stroke="#fde047" stroke-width="0.85"/>
+            <path d="M-5.8,-1.8 A5.8,5.5 0 1 1 5.8,-1.8 C5.8,0.8 4.2,2.2 3.5,3.4 L3.5,5.3 L-3.5,5.3 L-3.5,3.4 C-4.2,2.2 -5.8,0.8 -5.8,-1.8 Z" fill="#fff1f2" stroke="#0f172a" stroke-width="0.85"/>
+            <circle cx="-2.1" cy="-1" r="1.7" fill="#e11d48"/>
+            <circle cx="2.1" cy="-1" r="1.7" fill="#e11d48"/>
+            <circle cx="-2.1" cy="-1" r="0.65" fill="#fef08a"/>
+            <circle cx="2.1" cy="-1" r="0.65" fill="#fef08a"/>
+            <line x1="-1.3" y1="3.6" x2="-1.3" y2="5.3" stroke="#0f172a" stroke-width="0.8"/>
+            <line x1="1.3" y1="3.6" x2="1.3" y2="5.3" stroke="#0f172a" stroke-width="0.8"/>
+          </g>
+        `;
+      case "skull_bones":
+      default:
+        return `
+          <g transform="translate(0, ${cy})" pointer-events="none">
+            <line x1="-10.5" y1="6" x2="10.5" y2="-4" stroke="#f8fafc" stroke-width="2.3" stroke-linecap="round"/>
+            <line x1="-10.5" y1="-4" x2="10.5" y2="6" stroke="#f8fafc" stroke-width="2.3" stroke-linecap="round"/>
+            <circle cx="-11" cy="6.2" r="1.4" fill="#f8fafc"/>
+            <circle cx="11" cy="-4.2" r="1.4" fill="#f8fafc"/>
+            <circle cx="-11" cy="-4.2" r="1.4" fill="#f8fafc"/>
+            <circle cx="11" cy="6.2" r="1.4" fill="#f8fafc"/>
+            <path d="M-6.4,-2.4 A6.4,6 0 1 1 6.4,-2.4 C6.4,0.5 4.7,2 4.1,3.3 L4.1,5.5 L-4.1,5.5 L-4.1,3.3 C-4.7,2 -6.4,0.5 -6.4,-2.4 Z" fill="#ffffff" stroke="#0f172a" stroke-width="0.9"/>
+            <circle cx="-2.4" cy="-1.5" r="1.8" fill="#dc2626"/>
+            <circle cx="2.4" cy="-1.5" r="1.8" fill="#dc2626"/>
+            <circle cx="-2.4" cy="-1.5" r="0.68" fill="#fef08a"/>
+            <circle cx="2.4" cy="-1.5" r="0.68" fill="#fef08a"/>
+            <polygon points="0,0.4 -1,2.1 1,2.1" fill="#0f172a"/>
+            <line x1="-1.5" y1="3.6" x2="-1.5" y2="5.5" stroke="#0f172a" stroke-width="0.82"/>
+            <line x1="0" y1="3.6" x2="0" y2="5.5" stroke="#0f172a" stroke-width="0.82"/>
+            <line x1="1.5" y1="3.6" x2="1.5" y2="5.5" stroke="#0f172a" stroke-width="0.82"/>
+          </g>
+        `;
+    }
+  }
+
+  function renderPirateVesselBodySvg(island, variantIdx, flip, includeSmoke) {
+    const islandId = (island && island.id) || "cebu";
+    const v = Math.abs(Number(variantIdx) || 0) % 3;
     const smokeHtml = includeSmoke
       ? `
         <g pointer-events="none">
@@ -635,70 +761,497 @@
       `
       : "";
 
-    const pirateArt = `
-      <g transform="scale(${flip}, 1)">
-        ${smokeHtml}
-        <!-- Sharp iron bowsprit & spiked ram aimed at the island -->
-        <line x1="25" y1="6" x2="43" y2="-5" stroke="#475569" stroke-width="2.3" stroke-linecap="round"/>
-        <polygon points="33,10 44,7 34,15" fill="#991b1b" stroke="#fca5a5" stroke-width="0.9" stroke-linejoin="round"/>
-        <line x1="0" y1="-35" x2="39" y2="-3" stroke="rgba(248, 113, 113, 0.55)" stroke-width="1"/>
-        <line x1="0" y1="-35" x2="-29" y2="5" stroke="rgba(148, 163, 184, 0.48)" stroke-width="1"/>
+    let art = "";
+    let emblem = "skull_bones";
+    let emblemY = -13;
 
-        <!-- Dark mast & yardarms -->
-        <line x1="0" y1="12" x2="0" y2="-40" stroke="#0f172a" stroke-width="3.2" stroke-linecap="round"/>
-        <line x1="-23" y1="-29" x2="23" y2="-29" stroke="#334155" stroke-width="2.3" stroke-linecap="round"/>
-        <line x1="-16" y1="-37" x2="16" y2="-37" stroke="#334155" stroke-width="1.7" stroke-linecap="round"/>
+    if (islandId === "bohol") {
+      if (v === 0) {
+        // Bohol 0: Shadow Baroto Corsair — crab-claw black sail + spiked katig outrigger ram
+        emblem = "skull_bones";
+        emblemY = -12;
+        art = `
+          <!-- Spiked outrigger katig float & cross-booms -->
+          <path d="M-24,13 L-34,17 L28,17 L36,11" fill="none" stroke="#7f1d1d" stroke-width="2" stroke-linecap="round"/>
+          <path d="M-32,18 Q0,22 33,17" fill="none" stroke="#ef4444" stroke-width="2.2" stroke-linecap="round"/>
+          <!-- Curved dark bamboo mast & crab-claw spars -->
+          <path d="M-4,12 Q-6,-15 4,-39" fill="none" stroke="#1e293b" stroke-width="3" stroke-linecap="round"/>
+          <path d="M-24,-22 Q0,-34 25,-34" fill="none" stroke="#991b1b" stroke-width="2.1" stroke-linecap="round"/>
+          <!-- Ragged crab-claw obsidian sail with crimson woven rib lines -->
+          <path d="M-23,-22 Q-21,-4 -15,6 L-6,2 L2,6 L11,1 L21,5 Q26,-15 24,-33 Q2,-27 -23,-22 Z" fill="#090d16" stroke="#ef4444" stroke-width="1.7" stroke-linejoin="round"/>
+          <path d="M-19,-13 Q2,-18 22,-19" fill="none" stroke="rgba(16, 185, 129, 0.55)" stroke-width="1.2" stroke-dasharray="3 2"/>
+          <path d="M-16,-4 Q2,-8 20,-9" fill="none" stroke="rgba(248, 113, 113, 0.55)" stroke-width="1.1"/>
+          <!-- Blood-red streamer -->
+          <path d="M4,-39 L22,-36 L15,-32 L22,-29 L3,-31 Z" fill="#dc2626" stroke="#fecaca" stroke-width="0.75"/>
+          <!-- Upturned Baroto war hull with iron prow spike & hanging ember brazier -->
+          <path d="M-36,1 Q-28,7 -14,7 L18,7 Q30,6 39,-3 Q31,17 14,19.5 L-17,19.5 Q-31,17 -36,1 Z" fill="#0f172a" stroke="#ef4444" stroke-width="1.35" stroke-linejoin="round"/>
+          <path d="M-31,9 Q0,12 32,7" stroke="#dc2626" stroke-width="2.3" fill="none"/>
+          <circle cx="35" cy="1" r="2.6" fill="#f97316" stroke="#fef08a" stroke-width="0.9"/>
+          <circle cx="-11" cy="14" r="2.1" fill="#f97316" stroke="#fef08a" stroke-width="0.8"/>
+          <circle cx="7" cy="14" r="2.1" fill="#f97316" stroke="#fef08a" stroke-width="0.8"/>
+        `;
+      } else if (v === 1) {
+        // Bohol 1: Nocturnal Twin-Sail Abyssal Catamaran — twin pointed triangular sails + horned mask
+        emblem = "war_mask";
+        emblemY = -10;
+        art = `
+          <!-- Twin iron masts -->
+          <line x1="-11" y1="11" x2="-14" y2="-36" stroke="#1e293b" stroke-width="2.6" stroke-linecap="round"/>
+          <line x1="11" y1="11" x2="14" y2="-38" stroke="#1e293b" stroke-width="2.8" stroke-linecap="round"/>
+          <!-- Aft jagged triangular black sail -->
+          <path d="M-14,-34 L-31,3 L-18,0 L-10,4 L-4,-1 Z" fill="#111827" stroke="#f43f5e" stroke-width="1.5" stroke-linejoin="round"/>
+          <!-- Fore tall jagged obsidian sail -->
+          <path d="M14,-36 L-8,3 L4,0 L14,4 L28,1 Z" fill="#090d16" stroke="#ef4444" stroke-width="1.7" stroke-linejoin="round"/>
+          <path d="M-4,-16 L19,-16" stroke="rgba(251, 191, 36, 0.65)" stroke-width="1.2"/>
+          <!-- Twin fluttering crimson pennants -->
+          <path d="M-14,-36 L-2,-33 L-13,-30 Z" fill="#dc2626"/>
+          <path d="M14,-38 L29,-35 L15,-31 Z" fill="#dc2626" stroke="#fecaca" stroke-width="0.7"/>
+          <!-- Coral-fanged double catamaran hull -->
+          <path d="M-35,5 L-24,8 L24,8 L38,0 L31,14 L22,19 L-20,19 L-31,14 Z" fill="#0f172a" stroke="#ef4444" stroke-width="1.4" stroke-linejoin="round"/>
+          <path d="M-28,12 L28,12" stroke="#10b981" stroke-width="1.5" opacity="0.75"/>
+          <polygon points="34,3 43,0 35,9" fill="#991b1b" stroke="#fca5a5" stroke-width="0.8"/>
+          <circle cx="-12" cy="14.5" r="2.2" fill="#fbbf24" stroke="#ef4444" stroke-width="0.9"/>
+          <circle cx="0" cy="14.5" r="2.2" fill="#fbbf24" stroke="#ef4444" stroke-width="0.9"/>
+          <circle cx="12" cy="14.5" r="2.2" fill="#fbbf24" stroke="#ef4444" stroke-width="0.9"/>
+        `;
+      } else {
+        // Bohol 2: Loboc Dread War-Barge — armored iron river warship + kris skull
+        emblem = "kris_skull";
+        emblemY = -14;
+        art = `
+          <!-- Heavy central mast & armored crow's nest -->
+          <line x1="0" y1="10" x2="0" y2="-40" stroke="#0f172a" stroke-width="3.4" stroke-linecap="round"/>
+          <rect x="-7" y="-36" width="14" height="4.5" rx="1.5" fill="#1e293b" stroke="#ef4444" stroke-width="1"/>
+          <line x1="-24" y1="-29" x2="24" y2="-29" stroke="#334155" stroke-width="2.4" stroke-linecap="round"/>
+          <!-- Broad crenellated square battle sail -->
+          <path d="M-23,-28 Q-25,-12 -22,3 L-13,0 L-5,4 L5,0 L14,4 L22,1 Q25,-12 23,-28 Z" fill="#090d16" stroke="#ef4444" stroke-width="1.7" stroke-linejoin="round"/>
+          <path d="M-21,-23 L21,-23 M-21,-4 L21,-4" stroke="rgba(245, 158, 11, 0.55)" stroke-width="1.2"/>
+          <!-- Masthead war banner -->
+          <path d="M0,-41 L21,-38 L16,-34.5 L21,-31 L0,-33 Z" fill="#b91c1c" stroke="#fde047" stroke-width="0.8"/>
+          <!-- Fortified barge hull with spiked prow ram & stern lantern pole -->
+          <line x1="-30" y1="6" x2="-33" y2="-9" stroke="#475569" stroke-width="1.8"/>
+          <circle cx="-33" cy="-10" r="2.5" fill="#f97316" stroke="#fef08a" stroke-width="0.8"/>
+          <path d="M-34,3 L-26,3 L-26,7 L24,7 L37,2 L34,15 Q26,20 14,20 L-18,20 Q-30,19 -34,3 Z" fill="#0f172a" stroke="#ef4444" stroke-width="1.4" stroke-linejoin="round"/>
+          <path d="M-30,10.5 L32,10.5" stroke="#dc2626" stroke-width="2.6"/>
+          <circle cx="-15" cy="15" r="2.2" fill="#f97316" stroke="#fef08a" stroke-width="0.85"/>
+          <circle cx="-5" cy="15" r="2.2" fill="#f97316" stroke="#fef08a" stroke-width="0.85"/>
+          <circle cx="5" cy="15" r="2.2" fill="#f97316" stroke="#fef08a" stroke-width="0.85"/>
+          <circle cx="15" cy="15" r="2.2" fill="#f97316" stroke="#fef08a" stroke-width="0.85"/>
+        `;
+      }
+    } else if (islandId === "leyte") {
+      if (v === 0) {
+        // Leyte 0: Iron Pintados Balangay — dragon-scroll prow + tribal Pintados war-stripes
+        emblem = "war_mask";
+        emblemY = -13;
+        art = `
+          <!-- High curved dragon-scroll stern & prow -->
+          <path d="M-35,-4 Q-39,-12 -31,-11 Q-32,-4 -28,6" fill="none" stroke="#dc2626" stroke-width="2.4" stroke-linecap="round"/>
+          <path d="M35,-5 Q41,-13 32,-12 Q32,-4 28,6" fill="none" stroke="#f59e0b" stroke-width="2.4" stroke-linecap="round"/>
+          <line x1="0" y1="11" x2="0" y2="-39" stroke="#0f172a" stroke-width="3.2" stroke-linecap="round"/>
+          <line x1="-24" y1="-29" x2="24" y2="-29" stroke="#475569" stroke-width="2.3" stroke-linecap="round"/>
+          <!-- Wide Pintados ragged sail with crimson-gold chevron bands -->
+          <path d="M-23,-28 Q-26,-11 -21,4 L-11,1 L0,5 L11,1 L21,4 Q26,-11 23,-28 Z" fill="#090d16" stroke="#ef4444" stroke-width="1.75" stroke-linejoin="round"/>
+          <path d="M-22,-23 L-15,-26 L-8,-23 L0,-26 L8,-23 L15,-26 L22,-23" fill="none" stroke="#fbbf24" stroke-width="1.4" stroke-linejoin="round"/>
+          <path d="M-20,-2 L-13,-5 L-6,-2 L0,-5 L6,-2 L13,-5 L20,-2" fill="none" stroke="#ef4444" stroke-width="1.4" stroke-linejoin="round"/>
+          <path d="M0,-40 L21,-36.5 L15,-33 L21,-30 L0,-32 Z" fill="#dc2626" stroke="#fde047" stroke-width="0.8"/>
+          <!-- Planked balangay warship hull with Pintados tattoo sheer band -->
+          <path d="M-34,1 Q-26,7 -14,7 L14,7 Q26,7 35,0 Q29,18 15,20 L-15,20 Q-29,18 -34,1 Z" fill="#0f172a" stroke="#ef4444" stroke-width="1.35" stroke-linejoin="round"/>
+          <path d="M-28,11 L-20,9 L-12,12 L-4,9 L4,12 L12,9 L20,12 L28,9" fill="none" stroke="#fbbf24" stroke-width="1.6" stroke-linejoin="round"/>
+          <circle cx="-12" cy="15.5" r="2.1" fill="#f97316" stroke="#fef08a" stroke-width="0.8"/>
+          <circle cx="0" cy="16" r="2.1" fill="#f97316" stroke="#fef08a" stroke-width="0.8"/>
+          <circle cx="12" cy="15.5" r="2.1" fill="#f97316" stroke="#fef08a" stroke-width="0.8"/>
+        `;
+      } else if (v === 1) {
+        // Leyte 1: Storm-Lantern Oared Raiding Galley — sweeping battle oars + twin fin lateen sails
+        emblem = "kris_skull";
+        emblemY = -12;
+        art = `
+          <!-- Sweeping battle oars -->
+          <g stroke="#991b1b" stroke-width="1.7" stroke-linecap="round">
+            <line x1="-18" y1="15" x2="-24" y2="23"/>
+            <line x1="-9" y1="16" x2="-14" y2="24"/>
+            <line x1="0" y1="16" x2="-4" y2="24"/>
+            <line x1="9" y1="16" x2="5" y2="24"/>
+            <line x1="18" y1="15" x2="15" y2="23"/>
+          </g>
+          <!-- Twin slanted shark-fin lateen spars & black sails -->
+          <line x1="-12" y1="10" x2="-10" y2="-33" stroke="#1e293b" stroke-width="2.4"/>
+          <line x1="8" y1="10" x2="10" y2="-38" stroke="#1e293b" stroke-width="2.8"/>
+          <path d="M-28,-18 L-6,-34 L-4,3 L-16,1 L-26,4 Z" fill="#111827" stroke="#f43f5e" stroke-width="1.5" stroke-linejoin="round"/>
+          <path d="M-8,-22 L24,-38 L22,4 L10,1 L-2,4 Z" fill="#090d16" stroke="#ef4444" stroke-width="1.75" stroke-linejoin="round"/>
+          <path d="M24,-38 L34,-34 L22,-31 Z" fill="#dc2626"/>
+          <!-- Long low-slung galley hull with spiked bronze-red beak ram -->
+          <polygon points="32,8 44,6 34,14" fill="#dc2626" stroke="#fde047" stroke-width="0.85"/>
+          <path d="M-36,4 L-26,8 L26,8 L36,4 Q29,17 15,19 L-19,19 Q-31,17 -36,4 Z" fill="#0f172a" stroke="#ef4444" stroke-width="1.35" stroke-linejoin="round"/>
+          <path d="M-30,11 L30,11" stroke="#38bdf8" stroke-width="1.5" opacity="0.7"/>
+          <circle cx="29" cy="6" r="2.2" fill="#fbbf24" stroke="#ef4444" stroke-width="0.8"/>
+        `;
+      } else {
+        // Leyte 2: Blood-Tide Twin-Sail Flagship — main + topsail + armored stern castle + crowned skull
+        emblem = "crowned_skull";
+        emblemY = -12;
+        art = `
+          <line x1="25" y1="6" x2="43" y2="-5" stroke="#475569" stroke-width="2.3" stroke-linecap="round"/>
+          <polygon points="33,10 44,7 34,15" fill="#991b1b" stroke="#fca5a5" stroke-width="0.9"/>
+          <line x1="0" y1="12" x2="0" y2="-40" stroke="#0f172a" stroke-width="3.2" stroke-linecap="round"/>
+          <line x1="-23" y1="-29" x2="23" y2="-29" stroke="#334155" stroke-width="2.3" stroke-linecap="round"/>
+          <line x1="-16" y1="-37" x2="16" y2="-37" stroke="#334155" stroke-width="1.7" stroke-linecap="round"/>
+          <path d="M-15,-36 Q0,-38 15,-36 L17,-29 Q0,-31 -17,-29 Z" fill="#7f1d1d" stroke="#fbbf24" stroke-width="1.1"/>
+          <path d="M-22,-28 Q-26,-12 -21,4 L-12,1 L-5,5 L2,1 L10,5 L20,3 Q26,-12 22,-28 Q0,-31 -22,-28 Z" fill="#090d16" stroke="#ef4444" stroke-width="1.8" stroke-linejoin="round"/>
+          <path d="M0,-41 L20,-37.5 L14,-34 L20,-30.5 L0,-32 Z" fill="#dc2626" stroke="#fecaca" stroke-width="0.8"/>
+          <!-- Raised stern castle hull -->
+          <path d="M-36,-1 L-23,-1 L-20,7 L23,7 L36,1 Q29,18 14,20.5 L-20,20.5 Q-33,18 -36,-1 Z" fill="#0f172a" stroke="#ef4444" stroke-width="1.4" stroke-linejoin="round"/>
+          <path d="M-32,8 Q0,12 32,8" stroke="#dc2626" stroke-width="2.4" fill="none"/>
+          <rect x="-31" y="2" width="5" height="3.5" rx="0.8" fill="#fbbf24"/>
+          <circle cx="-12" cy="14.5" r="2.2" fill="#f97316" stroke="#fef08a" stroke-width="0.85"/>
+          <circle cx="0" cy="15.2" r="2.2" fill="#f97316" stroke="#fef08a" stroke-width="0.85"/>
+          <circle cx="12" cy="14.5" r="2.2" fill="#f97316" stroke="#fef08a" stroke-width="0.85"/>
+        `;
+      }
+    } else if (islandId === "negros") {
+      if (v === 0) {
+        // Negros 0: Shadow Paraw Interceptor — swift twin-outrigger jagged lateen + dark carnival mask
+        emblem = "carnival_skull";
+        emblemY = -12;
+        art = `
+          <!-- Sweeping dark paraw outrigger arcs -->
+          <path d="M-28,17 Q0,23 32,16" fill="none" stroke="#f97316" stroke-width="2.1" stroke-linecap="round"/>
+          <line x1="-16" y1="12" x2="-22" y2="18" stroke="#991b1b" stroke-width="1.8"/>
+          <line x1="16" y1="12" x2="22" y2="18" stroke="#991b1b" stroke-width="1.8"/>
+          <!-- Tall raked mast + sweeping lateen main & fore jib -->
+          <line x1="-2" y1="12" x2="6" y2="-39" stroke="#1e293b" stroke-width="2.8" stroke-linecap="round"/>
+          <path d="M5,-37 Q-18,-22 -27,4 L-15,1 L-6,5 L4,1 Z" fill="#090d16" stroke="#f97316" stroke-width="1.75" stroke-linejoin="round"/>
+          <path d="M7,-35 Q22,-18 29,4 L18,1 L8,4 Z" fill="#1e1b2e" stroke="#ef4444" stroke-width="1.5" stroke-linejoin="round"/>
+          <!-- Scorching diagonal carnival-flame stripe -->
+          <path d="M-20,-8 L4,-18" stroke="#f59e0b" stroke-width="2" stroke-linecap="round"/>
+          <path d="M6,-39 L24,-36 L14,-31 Z" fill="#f97316" stroke="#fef08a" stroke-width="0.7"/>
+          <!-- Needle-bow racing dark paraw hull -->
+          <path d="M-34,5 L-24,8 L24,8 L41,-2 Q31,16 14,18.5 L-18,18.5 Q-30,16 -34,5 Z" fill="#0f172a" stroke="#f97316" stroke-width="1.4" stroke-linejoin="round"/>
+          <path d="M-29,11 Q0,14 33,8" stroke="#ef4444" stroke-width="2.2" fill="none"/>
+          <circle cx="-10" cy="14" r="2.1" fill="#fbbf24" stroke="#dc2626" stroke-width="0.8"/>
+          <circle cx="8" cy="14" r="2.1" fill="#fbbf24" stroke="#dc2626" stroke-width="0.8"/>
+        `;
+      } else if (v === 1) {
+        // Negros 1: Kanlaon Cinder Sloop — volcanic-fissure basalt hull + blazing gaff sail
+        emblem = "skull_bones";
+        emblemY = -12;
+        art = `
+          <!-- Volcanic obsidian mast & gaff boom -->
+          <line x1="-3" y1="12" x2="-3" y2="-39" stroke="#0f172a" stroke-width="3.2" stroke-linecap="round"/>
+          <line x1="-3" y1="-34" x2="22" y2="-24" stroke="#475569" stroke-width="2.1" stroke-linecap="round"/>
+          <line x1="-3" y1="-36" x2="-24" y2="-22" stroke="#475569" stroke-width="1.8" stroke-linecap="round"/>
+          <!-- Charred gaff sail with magma-orange border -->
+          <path d="M-22,-22 L-3,-34 L21,-24 Q24,-8 20,4 L10,1 L0,5 L-11,1 L-21,4 Q-24,-10 -22,-22 Z" fill="#12090d" stroke="#f97316" stroke-width="1.8" stroke-linejoin="round"/>
+          <path d="M-18,-20 Q0,-26 18,-18" fill="none" stroke="#ef4444" stroke-width="1.4"/>
+          <path d="M-3,-40 L15,-38 L10,-34 L17,-31 L-3,-33 Z" fill="#f97316" stroke="#fef08a" stroke-width="0.75"/>
+          <!-- Heavy volcanic hull with glowing magma fissures -->
+          <path d="M-35,2 L-27,7 L24,7 L37,0 Q30,18 15,20.5 L-19,20.5 Q-32,18 -35,2 Z" fill="#111827" stroke="#f97316" stroke-width="1.45" stroke-linejoin="round"/>
+          <path d="M-24,11 L-14,15 L-5,10 L4,16 L14,11 L24,15" fill="none" stroke="#f97316" stroke-width="1.8" stroke-linejoin="round"/>
+          <circle cx="-14" cy="15" r="2.1" fill="#fef08a" stroke="#ea580c" stroke-width="0.8"/>
+          <circle cx="4" cy="15.5" r="2.1" fill="#fef08a" stroke="#ea580c" stroke-width="0.8"/>
+          <circle cx="20" cy="14" r="2.1" fill="#fef08a" stroke="#ea580c" stroke-width="0.8"/>
+        `;
+      } else {
+        // Negros 2: Crimson Brigantine — twin square sails + fiery gold trim + crowned skull
+        emblem = "crowned_skull";
+        emblemY = -12;
+        art = `
+          <!-- Twin masts -->
+          <line x1="-11" y1="11" x2="-11" y2="-36" stroke="#0f172a" stroke-width="2.6"/>
+          <line x1="10" y1="11" x2="10" y2="-40" stroke="#0f172a" stroke-width="3"/>
+          <line x1="-24" y1="-26" x2="1" y2="-26" stroke="#334155" stroke-width="1.9"/>
+          <line x1="-4" y1="-31" x2="25" y2="-31" stroke="#334155" stroke-width="2.2"/>
+          <!-- Aft square dark sail -->
+          <path d="M-23,-25 Q-25,-11 -21,3 L-11,1 L-1,3 Q1,-11 -1,-25 Z" fill="#18121e" stroke="#f59e0b" stroke-width="1.45" stroke-linejoin="round"/>
+          <!-- Main fore square obsidian sail -->
+          <path d="M-3,-30 Q-6,-12 -2,4 L9,1 L21,4 Q26,-12 23,-30 Z" fill="#090d16" stroke="#ef4444" stroke-width="1.75" stroke-linejoin="round"/>
+          <path d="M10,-40 L27,-36.5 L20,-33 L27,-30 L10,-32 Z" fill="#dc2626" stroke="#fde047" stroke-width="0.8"/>
+          <!-- Armored brig hull with gilded-amber stern rail -->
+          <path d="M-35,1 L-24,1 L-21,7 L24,7 L38,1 Q30,18 15,20.5 L-19,20.5 Q-32,18 -35,1 Z" fill="#0f172a" stroke="#f59e0b" stroke-width="1.35" stroke-linejoin="round"/>
+          <path d="M-31,9.5 Q0,12.5 32,8.5" stroke="#dc2626" stroke-width="2.4" fill="none"/>
+          <circle cx="-13" cy="14.5" r="2.2" fill="#f97316" stroke="#fef08a" stroke-width="0.85"/>
+          <circle cx="0" cy="15" r="2.2" fill="#f97316" stroke="#fef08a" stroke-width="0.85"/>
+          <circle cx="13" cy="14.5" r="2.2" fill="#f97316" stroke="#fef08a" stroke-width="0.85"/>
+        `;
+      }
+    } else if (islandId === "cebu") {
+      if (v === 0) {
+        // Cebu 0: Dread Karakoa Warship — crescent war-prow, fighting platform with shields + eclipsed sun skull
+        emblem = "eclipse_skull";
+        emblemY = -13;
+        art = `
+          <!-- Sweeping crescent war prow & stern spire -->
+          <path d="M-35,-3 Q-39,-14 -29,-12 Q-31,-3 -27,7" fill="none" stroke="#e11d48" stroke-width="2.6" stroke-linecap="round"/>
+          <path d="M35,-4 Q42,-15 31,-13 Q32,-3 28,7" fill="none" stroke="#facc15" stroke-width="2.6" stroke-linecap="round"/>
+          <!-- Karakoa burulan fighting platform with round war shields -->
+          <line x1="-22" y1="11" x2="22" y2="11" stroke="#facc15" stroke-width="1.6"/>
+          <circle cx="-16" cy="11" r="2.7" fill="#991b1b" stroke="#fde047" stroke-width="0.9"/>
+          <circle cx="-6" cy="11.5" r="2.7" fill="#991b1b" stroke="#fde047" stroke-width="0.9"/>
+          <circle cx="6" cy="11.5" r="2.7" fill="#991b1b" stroke="#fde047" stroke-width="0.9"/>
+          <circle cx="16" cy="11" r="2.7" fill="#991b1b" stroke="#fde047" stroke-width="0.9"/>
+          <!-- Mast & arched royal-rogue obsidian sail -->
+          <line x1="0" y1="10" x2="0" y2="-40" stroke="#0f172a" stroke-width="3.2" stroke-linecap="round"/>
+          <path d="M-24,-28 Q0,-33 24,-28" fill="none" stroke="#facc15" stroke-width="2.2" stroke-linecap="round"/>
+          <path d="M-23,-27 Q-26,-11 -21,4 L-11,1 L0,5 L11,1 L21,4 Q26,-11 23,-27 Q0,-31 -23,-27 Z" fill="#090d16" stroke="#e11d48" stroke-width="1.8" stroke-linejoin="round"/>
+          <path d="M0,-41 L21,-37.5 L15,-34 L21,-30.5 L0,-32.5 Z" fill="#e11d48" stroke="#fde047" stroke-width="0.85"/>
+          <!-- Crescent karakoa hull -->
+          <path d="M-34,2 Q-25,7 -14,7 L14,7 Q25,7 35,1 Q28,18 14,20 L-14,20 Q-28,18 -34,2 Z" fill="#0f172a" stroke="#e11d48" stroke-width="1.4" stroke-linejoin="round"/>
+          <path d="M-26,16 Q0,18 26,16" stroke="#dc2626" stroke-width="2" fill="none"/>
+        `;
+      } else if (v === 1) {
+        // Cebu 1: Ironclad Harbor Galleon Marauder — lofty ornate stern castle + full topsail & bowsprit
+        emblem = "skull_bones";
+        emblemY = -12;
+        art = `
+          <!-- Sharp iron bowsprit & fore-jib -->
+          <line x1="25" y1="6" x2="44" y2="-7" stroke="#475569" stroke-width="2.4" stroke-linecap="round"/>
+          <path d="M3,-34 L38,-5 L22,5 L8,2 Z" fill="rgba(30, 41, 59, 0.85)" stroke="#ef4444" stroke-width="1.2"/>
+          <polygon points="33,10 44,7 34,15" fill="#991b1b" stroke="#fca5a5" stroke-width="0.9"/>
+          <!-- Mast & double-tier square sails -->
+          <line x1="-2" y1="12" x2="-2" y2="-40" stroke="#0f172a" stroke-width="3.2"/>
+          <line x1="-24" y1="-29" x2="20" y2="-29" stroke="#334155" stroke-width="2.3"/>
+          <line x1="-16" y1="-37" x2="12" y2="-37" stroke="#334155" stroke-width="1.7"/>
+          <path d="M-15,-36 Q-2,-38 11,-36 L13,-29 Q-2,-31 -17,-29 Z" fill="#1e293b" stroke="#ef4444" stroke-width="1.2"/>
+          <path d="M-23,-28 Q-26,-12 -22,4 L-12,1 L-3,5 L7,1 L18,4 Q23,-12 19,-28 Q-2,-31 -23,-28 Z" fill="#090d16" stroke="#ef4444" stroke-width="1.8" stroke-linejoin="round"/>
+          <path d="M-2,-41 L18,-37.5 L12,-34 L18,-30.5 L-2,-32 Z" fill="#dc2626" stroke="#fecaca" stroke-width="0.8"/>
+          <!-- Tall ornate stern-castle galleon hull -->
+          <path d="M-36,-4 L-21,-4 L-18,7 L23,7 L36,1 Q29,18 14,20.5 L-20,20.5 Q-33,18 -36,-4 Z" fill="#0f172a" stroke="#ef4444" stroke-width="1.4" stroke-linejoin="round"/>
+          <rect x="-32" y="-1" width="4" height="3.5" rx="0.7" fill="#fbbf24"/>
+          <rect x="-26" y="-1" width="4" height="3.5" rx="0.7" fill="#fbbf24"/>
+          <path d="M-32,9.5 Q0,12.5 32,8" stroke="#dc2626" stroke-width="2.5" fill="none"/>
+          <circle cx="-13" cy="14.5" r="2.3" fill="#f97316" stroke="#fef08a" stroke-width="0.85"/>
+          <circle cx="0" cy="15.2" r="2.3" fill="#f97316" stroke="#fef08a" stroke-width="0.85"/>
+          <circle cx="13" cy="14.5" r="2.3" fill="#f97316" stroke="#fef08a" stroke-width="0.85"/>
+        `;
+      } else {
+        // Cebu 2: Crimson Kraken Caravel — tentacle-scroll prow + twin angled war sails + crowned skull
+        emblem = "crowned_skull";
+        emblemY = -12;
+        art = `
+          <!-- Coiled iron kraken-tentacle prow ornament -->
+          <path d="M31,4 Q43,-1 40,-9 Q36,-13 33,-8 Q32,-4 36,-4" fill="none" stroke="#f43f5e" stroke-width="2.4" stroke-linecap="round"/>
+          <!-- Twin caravel masts with vertical war-striped sails -->
+          <line x1="-13" y1="11" x2="-13" y2="-33" stroke="#1e293b" stroke-width="2.4"/>
+          <line x1="7" y1="11" x2="7" y2="-39" stroke="#0f172a" stroke-width="3"/>
+          <path d="M-26,-16 L-10,-33 L-6,3 L-18,1 L-26,4 Z" fill="#1e1b2e" stroke="#e11d48" stroke-width="1.5" stroke-linejoin="round"/>
+          <path d="M-8,-28 Q-11,-11 -7,4 L3,1 L13,5 L23,2 Q27,-12 22,-29 Q7,-32 -8,-28 Z" fill="#090d16" stroke="#e11d48" stroke-width="1.75" stroke-linejoin="round"/>
+          <line x1="-1" y1="-28" x2="-1" y2="2" stroke="rgba(225, 29, 72, 0.5)" stroke-width="2"/>
+          <line x1="15" y1="-28" x2="15" y2="2" stroke="rgba(225, 29, 72, 0.5)" stroke-width="2"/>
+          <path d="M7,-40 L25,-36.5 L19,-33 L25,-30 L7,-32 Z" fill="#e11d48" stroke="#fecaca" stroke-width="0.8"/>
+          <!-- Deep curved caravel hull -->
+          <path d="M-34,3 L-25,7 L24,7 L35,2 Q28,18 14,20 L-18,20 Q-31,18 -34,3 Z" fill="#0f172a" stroke="#e11d48" stroke-width="1.4" stroke-linejoin="round"/>
+          <path d="M-29,10 Q0,13 30,9" stroke="#facc15" stroke-width="1.8" fill="none"/>
+          <circle cx="-11" cy="15" r="2.2" fill="#f97316" stroke="#fef08a" stroke-width="0.85"/>
+          <circle cx="3" cy="15.5" r="2.2" fill="#f97316" stroke="#fef08a" stroke-width="0.85"/>
+          <circle cx="16" cy="14.5" r="2.2" fill="#f97316" stroke="#fef08a" stroke-width="0.85"/>
+        `;
+      }
+    } else {
+      // Mindanao (mindanao)
+      if (v === 0) {
+        // Mindanao 0: Shadow Vinta Corsair — dark chevron rectangular vinta sail + okir prow + outriggers
+        emblem = "war_mask";
+        emblemY = -13;
+        art = `
+          <!-- Dark swept katig outrigger -->
+          <path d="M-32,17 Q0,22 33,16" fill="none" stroke="#ec4899" stroke-width="2" stroke-linecap="round"/>
+          <line x1="-16" y1="12" x2="-23" y2="18" stroke="#991b1b" stroke-width="1.8"/>
+          <line x1="16" y1="12" x2="23" y2="18" stroke="#991b1b" stroke-width="1.8"/>
+          <!-- Tall tripod vinta mast & twin tattered sambulayang streamers -->
+          <line x1="0" y1="11" x2="0" y2="-39" stroke="#1e293b" stroke-width="2.8"/>
+          <line x1="-24" y1="-29" x2="24" y2="-33" stroke="#9d174d" stroke-width="2.2" stroke-linecap="round"/>
+          <path d="M0,-39 L22,-36 L14,-32 L21,-29 L0,-32 Z" fill="#db2777" stroke="#fde047" stroke-width="0.75"/>
+          <!-- Iconic rectangular-arched dark vinta sail with crimson/violet/gold razor chevrons -->
+          <path d="M-23,-28 L23,-32 Q25,-12 22,3 L12,0 L2,4 L-9,0 L-21,3 Q-25,-12 -23,-28 Z" fill="#0d0814" stroke="#ef4444" stroke-width="1.75" stroke-linejoin="round"/>
+          <path d="M-22,-22 L-11,-26 L0,-22 L11,-26 L22,-23" fill="none" stroke="#a855f7" stroke-width="2"/>
+          <path d="M-22,-15 L-11,-19 L0,-15 L11,-19 L22,-16" fill="none" stroke="#ef4444" stroke-width="1.8"/>
+          <path d="M-21,-3 L-10,-7 L0,-3 L10,-7 L21,-4" fill="none" stroke="#f59e0b" stroke-width="1.6"/>
+          <!-- Sculpted okir-curled dark vinta hull -->
+          <path d="M-36,0 Q-31,7 -17,7 L18,7 Q31,6 39,-3 Q31,17 15,19 L-17,19 Q-31,17 -36,0 Z" fill="#0f172a" stroke="#ec4899" stroke-width="1.35" stroke-linejoin="round"/>
+          <path d="M-30,10 Q0,13 32,8" stroke="#dc2626" stroke-width="2.2" fill="none"/>
+          <circle cx="-11" cy="14" r="2.1" fill="#f97316" stroke="#fef08a" stroke-width="0.8"/>
+          <circle cx="11" cy="14" r="2.1" fill="#f97316" stroke="#fef08a" stroke-width="0.8"/>
+        `;
+      } else if (v === 1) {
+        // Mindanao 1: Dread Lanong War-Galley — twin war towers, sweeping oars, bow lantaka cannon + kris skull
+        emblem = "kris_skull";
+        emblemY = -13;
+        art = `
+          <!-- Sweeping dark lanong war oars -->
+          <g stroke="#9d174d" stroke-width="1.7" stroke-linecap="round">
+            <line x1="-18" y1="15" x2="-24" y2="23"/>
+            <line x1="-6" y1="16" x2="-11" y2="24"/>
+            <line x1="6" y1="16" x2="2" y2="24"/>
+            <line x1="18" y1="15" x2="15" y2="23"/>
+          </g>
+          <!-- Bow bronze-red lantaka swivel cannon -->
+          <line x1="28" y1="5" x2="43" y2="0" stroke="#f59e0b" stroke-width="2.8" stroke-linecap="round"/>
+          <circle cx="43.5" cy="-0.2" r="2.1" fill="#ef4444" stroke="#fef08a" stroke-width="0.8"/>
+          <!-- Twin masts & angular obsidian war sails -->
+          <line x1="-12" y1="10" x2="-12" y2="-34" stroke="#0f172a" stroke-width="2.6"/>
+          <line x1="9" y1="10" x2="9" y2="-40" stroke="#0f172a" stroke-width="3.1"/>
+          <path d="M-25,-24 L-1,-32 L-2,3 L-14,1 L-24,3 Z" fill="#181024" stroke="#a855f7" stroke-width="1.5" stroke-linejoin="round"/>
+          <path d="M-4,-28 L25,-36 L22,4 L10,1 L-2,4 Z" fill="#090d16" stroke="#ef4444" stroke-width="1.8" stroke-linejoin="round"/>
+          <path d="M-2,-23 L23,-30" stroke="#fbbf24" stroke-width="1.4"/>
+          <path d="M9,-40 L27,-37 L20,-33 L27,-30 L9,-33 Z" fill="#dc2626" stroke="#fde047" stroke-width="0.8"/>
+          <!-- Armored twin-towered lanong hull -->
+          <path d="M-36,0 L-25,0 L-22,7 L23,7 L27,1 L36,1 Q29,18 15,20 L-19,20 Q-32,18 -36,0 Z" fill="#0f172a" stroke="#ef4444" stroke-width="1.4" stroke-linejoin="round"/>
+          <path d="M-31,10 Q0,13 31,9" stroke="#a855f7" stroke-width="2.1" fill="none"/>
+          <circle cx="-12" cy="14.5" r="2.1" fill="#f97316" stroke="#fef08a" stroke-width="0.8"/>
+          <circle cx="0" cy="15" r="2.1" fill="#f97316" stroke="#fef08a" stroke-width="0.8"/>
+          <circle cx="12" cy="14.5" r="2.1" fill="#f97316" stroke="#fef08a" stroke-width="0.8"/>
+        `;
+      } else {
+        // Mindanao 2: Dark Sarimanok Marauder — flaring feathered stern crest, talon prow + raptor skull
+        emblem = "raptor_skull";
+        emblemY = -12;
+        art = `
+          <!-- Flaring crimson-violet feathered stern tail crest -->
+          <path d="M-31,5 Q-42,-4 -36,-14 Q-32,-6 -26,-11 Q-28,-2 -23,5 Z" fill="#be185d" stroke="#fde047" stroke-width="1.1" stroke-linejoin="round"/>
+          <!-- Razor talon-hook prow -->
+          <path d="M31,4 Q43,-2 41,-10 Q36,-6 31,-3 Z" fill="#dc2626" stroke="#fde047" stroke-width="1" stroke-linejoin="round"/>
+          <!-- Central mast & sweeping layered dark diamond-banded sail -->
+          <line x1="0" y1="11" x2="0" y2="-40" stroke="#0f172a" stroke-width="3.2"/>
+          <path d="M-23,-29 Q0,-34 23,-29" fill="none" stroke="#fde047" stroke-width="2.2"/>
+          <path d="M-22,-28 Q-26,-12 -21,4 L-11,0 L0,5 L11,0 L21,4 Q26,-12 22,-28 Q0,-32 -22,-28 Z" fill="#0d0714" stroke="#db2777" stroke-width="1.8" stroke-linejoin="round"/>
+          <polygon points="-14,-18 -8,-23 -2,-18 -8,-13" fill="rgba(219, 39, 119, 0.55)" stroke="#fde047" stroke-width="0.8"/>
+          <polygon points="2,-18 8,-23 14,-18 8,-13" fill="rgba(168, 85, 247, 0.55)" stroke="#fde047" stroke-width="0.8"/>
+          <path d="M0,-41 L21,-37.5 L15,-34 L21,-30.5 L0,-32.5 Z" fill="#be185d" stroke="#fde047" stroke-width="0.85"/>
+          <!-- Sculpted dark marauder hull -->
+          <path d="M-34,3 L-25,7 L24,7 L35,2 Q28,18 14,20.5 L-18,20.5 Q-31,18 -34,3 Z" fill="#0f172a" stroke="#db2777" stroke-width="1.4" stroke-linejoin="round"/>
+          <path d="M-29,10 Q0,13 30,9" stroke="#f59e0b" stroke-width="2" fill="none"/>
+          <circle cx="-13" cy="14.5" r="2.2" fill="#f97316" stroke="#fef08a" stroke-width="0.85"/>
+          <circle cx="0" cy="15.2" r="2.2" fill="#f97316" stroke="#fef08a" stroke-width="0.85"/>
+          <circle cx="13" cy="14.5" r="2.2" fill="#f97316" stroke="#fef08a" stroke-width="0.85"/>
+        `;
+      }
+    }
 
-        <!-- Tattered black pirate topsail -->
-        <path d="M-14,-36 Q0,-38 14,-36 L16,-29 Q0,-31 -16,-29 Z" fill="#1e293b" stroke="#ef4444" stroke-width="1.2"/>
+    return `<g transform="scale(${flip}, 1)">${smokeHtml}${art}</g>${renderPirateEmblemSvg(emblem, emblemY)}`;
+  }
 
-        <!-- Battle-worn black pirate mainsail with ragged lower edge -->
-        <path d="M-22,-28 Q-26,-12 -21,4 L-12,1 L-5,5 L2,1 L10,5 L20,3 Q26,-12 22,-28 Q0,-31 -22,-28 Z"
-              fill="#090d16" stroke="#ef4444" stroke-width="1.8" stroke-linejoin="round"/>
-        <path d="M-20,-25 Q0,-28 20,-25" stroke="rgba(248, 113, 113, 0.65)" stroke-width="1.2" fill="none"/>
+  function renderReviewBoatBodySvg(island, flip, accent) {
+    const islandId = (island && island.id) || "cebu";
+    let art = "";
 
-        <!-- Bold blood-red swallowtail Jolly Roger masthead pennant -->
-        <path d="M0,-41 L20,-37.5 L14,-34 L20,-30.5 L0,-32 Z" fill="#dc2626" stroke="#fecaca" stroke-width="0.8" stroke-linejoin="round"/>
+    if (islandId === "bohol") {
+      // Bohol: Loboc Baroto & Woven Buri-Palm Outrigger
+      art = `
+        <!-- Graceful bamboo katig outrigger -->
+        <line x1="-15" y1="13" x2="-23" y2="19" stroke="#fde68a" stroke-width="1.6" stroke-linecap="round"/>
+        <line x1="15" y1="13" x2="23" y2="19" stroke="#fde68a" stroke-width="1.6" stroke-linecap="round"/>
+        <path d="M-29,18 Q0,23 30,17" fill="none" stroke="#fef3c7" stroke-width="2.1" stroke-linecap="round"/>
+        <!-- Curved bamboo mast & woven buri crab-claw sail -->
+        <path d="M-3,12 Q-5,-14 3,-36" fill="none" stroke="#fef3c7" stroke-width="2.4" stroke-linecap="round"/>
+        <path d="M-21,-22 Q0,-33 22,-31 Q23,-11 19,5 Q0,2 -19,6 Q-22,-9 -21,-22 Z" fill="rgba(254, 249, 231, 0.96)" stroke="#a7f3d0" stroke-width="1.4" stroke-linejoin="round"/>
+        <!-- Subtle emerald & amber woven palm diamond band -->
+        <path d="M-20,-10 L-12,-14 L-4,-10 L4,-14 L12,-10 L19,-13" fill="none" stroke="#10b981" stroke-width="1.8" stroke-linejoin="round"/>
+        <path d="M-19,-2 Q0,-5 19,-3" fill="none" stroke="#f59e0b" stroke-width="1.6" stroke-linecap="round"/>
+        <!-- Emerald pennant -->
+        <path d="M3,-36 L17,-32.5 L3,-29 Z" fill="#10b981" stroke="#ffffff" stroke-width="0.75"/>
+        <!-- Pointed baroto dugout hull with warm glowing prow lantern -->
+        <path d="M-32,3 Q-24,8 -13,8 L15,8 Q25,8 34,1 Q26,18 12,19.5 L-15,19.5 Q-27,18 -32,3 Z" fill="#114b3f" stroke="#a7f3d0" stroke-width="1.35" stroke-linejoin="round"/>
+        <path d="M-27,11.5 Q0,14 28,10.5" stroke="#34d399" stroke-width="1.9" fill="none" stroke-linecap="round"/>
+        <circle cx="31" cy="4.5" r="2.3" fill="#fef08a" stroke="#f59e0b" stroke-width="0.85"/>
+      `;
+    } else if (islandId === "leyte") {
+      // Leyte: Pintados Balangay Voyaging Boat
+      art = `
+        <!-- Ornate curved balangay stern & prow finials -->
+        <path d="M-32,2 Q-36,-7 -28,-6 Q-28,1 -25,8" fill="none" stroke="#fbbf24" stroke-width="2" stroke-linecap="round"/>
+        <path d="M32,1 Q37,-8 29,-7 Q29,1 26,8" fill="none" stroke="#38bdf8" stroke-width="2" stroke-linecap="round"/>
+        <!-- Mast, yardarm & billowing square voyaging sail -->
+        <line x1="0" y1="11" x2="0" y2="-37" stroke="#e2e8f0" stroke-width="2.4" stroke-linecap="round"/>
+        <line x1="-22" y1="-27" x2="22" y2="-27" stroke="#fde68a" stroke-width="2" stroke-linecap="round"/>
+        <path d="M-21,-26 Q-24,-10 -20,6 Q0,3 20,6 Q24,-10 21,-26 Q0,-29 -21,-26 Z" fill="rgba(255, 253, 245, 0.96)" stroke="#bae6fd" stroke-width="1.35" stroke-linejoin="round"/>
+        <!-- Pintados sky-blue & gold geometric wave trim -->
+        <path d="M-20,-20 L-12,-23 L-4,-20 L4,-23 L12,-20 L20,-23" fill="none" stroke="#0ea5e9" stroke-width="1.8" stroke-linejoin="round"/>
+        <path d="M-19,0 L-11,-3 L-3,0 L5,-3 L13,0 L19,-2" fill="none" stroke="#f59e0b" stroke-width="1.7" stroke-linejoin="round"/>
+        <!-- Twin sky-and-gold streamers -->
+        <path d="M0,-37 L16,-34 L11,-31.5 L16,-29 L0,-30.5 Z" fill="#0ea5e9" stroke="#ffffff" stroke-width="0.7"/>
+        <!-- Plank-built indigo balangay hull with golden trim -->
+        <path d="M-31,4 Q-23,8 -12,8 L12,8 Q23,8 32,3 Q26,18 13,20 L-13,20 Q-26,18 -31,4 Z" fill="#0c3a5e" stroke="#bae6fd" stroke-width="1.35" stroke-linejoin="round"/>
+        <path d="M-26,12 Q0,14.5 26,12" stroke="#fbbf24" stroke-width="1.8" fill="none" stroke-linecap="round"/>
+        <circle cx="-11" cy="16" r="1.4" fill="#bae6fd"/>
+        <circle cx="0" cy="16.4" r="1.4" fill="#bae6fd"/>
+        <circle cx="11" cy="16" r="1.4" fill="#bae6fd"/>
+      `;
+    } else if (islandId === "negros") {
+      // Negros: Negrense Paraw Twin-Sail Clipper
+      art = `
+        <!-- Graceful bamboo paraw outrigger -->
+        <line x1="-14" y1="13" x2="-21" y2="18.5" stroke="#fed7aa" stroke-width="1.5"/>
+        <line x1="14" y1="13" x2="21" y2="18.5" stroke="#fed7aa" stroke-width="1.5"/>
+        <path d="M-28,18 Q0,22.5 29,17" fill="none" stroke="#fef3c7" stroke-width="2" stroke-linecap="round"/>
+        <!-- Soaring raked mast & twin luminous paraw sails -->
+        <line x1="-1" y1="11" x2="5" y2="-37" stroke="#f1f5f9" stroke-width="2.3" stroke-linecap="round"/>
+        <!-- Main sweeping lateen sail -->
+        <path d="M4,-35 Q-18,-20 -25,6 Q-10,3 3,6 Z" fill="rgba(255, 250, 240, 0.96)" stroke="#fde68a" stroke-width="1.35" stroke-linejoin="round"/>
+        <!-- Forward jib sail -->
+        <path d="M6,-33 Q20,-16 27,5 Q15,3 6,6 Z" fill="rgba(254, 243, 199, 0.90)" stroke="#ffffff" stroke-width="1.25" stroke-linejoin="round"/>
+        <!-- Festive sunburst amber & coral diagonal stripes -->
+        <path d="M-20,-5 L2,-14" stroke="#f97316" stroke-width="2.4" stroke-linecap="round"/>
+        <path d="M-22,1 L2,-7" stroke="#f59e0b" stroke-width="1.8" stroke-linecap="round"/>
+        <path d="M7,-11 L21,-6" stroke="#fb923c" stroke-width="1.9" stroke-linecap="round"/>
+        <!-- Sunburst ribbon pennant -->
+        <path d="M5,-37 L19,-34 L12,-31 L5,-31 Z" fill="#f97316" stroke="#ffffff" stroke-width="0.7"/>
+        <!-- Sleek racing paraw hull -->
+        <path d="M-31,7 L24,7 L36,0 Q28,17 12,19 L-16,19 Q-27,17 -31,7 Z" fill="#1e3a5f" stroke="#fed7aa" stroke-width="1.35" stroke-linejoin="round"/>
+        <path d="M-26,11.5 Q0,13.5 30,8.5" stroke="#fbbf24" stroke-width="1.9" fill="none" stroke-linecap="round"/>
+      `;
+    } else if (islandId === "cebu") {
+      // Cebu: Sinulog Royal Karakoa Galleon
+      art = `
+        <!-- Slender mast, yardarms & double-tier Sinulog sails -->
+        <line x1="-1" y1="11" x2="-1" y2="-38" stroke="#fef3c7" stroke-width="2.4" stroke-linecap="round"/>
+        <line x1="-1" y1="-32" x2="29" y2="5" stroke="rgba(254, 240, 138, 0.65)" stroke-width="1.1"/>
+        <!-- Fore bowsprit -->
+        <line x1="23" y1="6" x2="36" y2="-2" stroke="#fde68a" stroke-width="1.9" stroke-linecap="round"/>
+        <!-- Crisp topsail -->
+        <path d="M-13,-34 Q-1,-36 11,-34 L13,-27 Q-1,-29 -15,-27 Z" fill="rgba(255, 251, 235, 0.94)" stroke="#fecdd3" stroke-width="1.15"/>
+        <!-- Billowing royal mainsail -->
+        <path d="M-21,-26 Q-24,-10 -20,6 Q-1,3 18,6 Q22,-10 19,-26 Q-1,-29 -21,-26 Z" fill="rgba(255, 255, 255, 0.97)" stroke="#fecdd3" stroke-width="1.35" stroke-linejoin="round"/>
+        <!-- Sinulog rose-crimson & golden sun crest bands -->
+        <path d="M-20,-20 Q-1,-23 18,-20" stroke="#e11d48" stroke-width="2.2" fill="none"/>
+        <path d="M-19,0 Q-1,-3 17,0" stroke="#facc15" stroke-width="2.1" fill="none"/>
+        <circle cx="-1" cy="-10" r="4.5" fill="rgba(250, 204, 21, 0.28)" stroke="#f59e0b" stroke-width="1.1"/>
+        <!-- Royal crimson-gold masthead swallowtail -->
+        <path d="M-1,-38 L16,-35 L11,-32.5 L16,-30 L-1,-31.5 Z" fill="#e11d48" stroke="#fde047" stroke-width="0.75"/>
+        <!-- Elevated royal galleon/karakoa hull with golden stern castle -->
+        <path d="M-33,1 L-21,1 L-18,7 L23,7 L33,2 Q26,18 12,20 L-18,20 Q-30,18 -33,1 Z" fill="#2c1230" stroke="#fde68a" stroke-width="1.35" stroke-linejoin="round"/>
+        <rect x="-29" y="3.5" width="4.5" height="3" rx="0.7" fill="#fde047"/>
+        <path d="M-29,11 Q0,13.5 29,9.5" stroke="#fb7185" stroke-width="2" fill="none" stroke-linecap="round"/>
+      `;
+    } else {
+      // Mindanao: Iconic Twin-Outrigger Mindanao Vinta (Lepa-Lepa) with Rainbow Geometric Sail
+      art = `
+        <!-- Sweeping bamboo katig outrigger -->
+        <line x1="-15" y1="13" x2="-22" y2="18.5" stroke="#f5d0fe" stroke-width="1.5"/>
+        <line x1="15" y1="13" x2="22" y2="18.5" stroke="#f5d0fe" stroke-width="1.5"/>
+        <path d="M-29,18 Q0,23 30,17" fill="none" stroke="#fdf4ff" stroke-width="2" stroke-linecap="round"/>
+        <!-- Mast, angled yardarm & festive sambulayang streamers -->
+        <line x1="0" y1="11" x2="0" y2="-38" stroke="#fdf4ff" stroke-width="2.3" stroke-linecap="round"/>
+        <line x1="-22" y1="-27" x2="22" y2="-31" stroke="#fde047" stroke-width="2" stroke-linecap="round"/>
+        <path d="M0,-38 L17,-35 L11,-32 L17,-29.5 L0,-31.5 Z" fill="#ec4899" stroke="#fde047" stroke-width="0.75"/>
+        <!-- Iconic rectangular-arched Vinta rainbow geometric sail -->
+        <path d="M-21,-26 L21,-30 Q23,-11 20,5 Q0,2 -20,5 Q-23,-11 -21,-26 Z" fill="#ffffff" stroke="#f5d0fe" stroke-width="1.35" stroke-linejoin="round"/>
+        <!-- Vivid Mindanao Vinta horizontal rainbow & diamond stripes -->
+        <path d="M-20,-22 L20,-25.5" stroke="#ec4899" stroke-width="3.2"/>
+        <path d="M-21,-16.5 L21,-19.5" stroke="#f59e0b" stroke-width="3"/>
+        <path d="M-21,-11 L21,-13.5" stroke="#14b8a6" stroke-width="3"/>
+        <path d="M-21,-5.5 L20,-7.5" stroke="#a855f7" stroke-width="3"/>
+        <path d="M-19,-0.5 L19,-2" stroke="#f43f5e" stroke-width="2.6"/>
+        <!-- Sculpted Okir-curled Mindanao Vinta hull -->
+        <path d="M-33,2 Q-25,8 -13,8 L15,8 Q26,7 35,0 Q27,18 13,19.5 L-15,19.5 Q-28,18 -33,2 Z" fill="#2e1042" stroke="#f5d0fe" stroke-width="1.35" stroke-linejoin="round"/>
+        <path d="M-28,11.5 Q0,14 29,10" stroke="#f472b6" stroke-width="1.9" fill="none" stroke-linecap="round"/>
+        <circle cx="-12" cy="15.2" r="1.4" fill="#fde047"/>
+        <circle cx="0" cy="15.8" r="1.4" fill="#fde047"/>
+        <circle cx="12" cy="15.2" r="1.4" fill="#fde047"/>
+      `;
+    }
 
-        <!-- Armored dark warship hull with raised stern & prow -->
-        <path d="M-35,4 L-27,7 L23,7 L36,1 Q29,18 14,20.5 L-19,20.5 Q-32,18 -35,4 Z"
-              fill="#0f172a" stroke="#ef4444" stroke-width="1.35" stroke-linejoin="round"/>
-        <!-- Crimson war-paint sheer stripe -->
-        <path d="M-31,9.5 Q0,12.5 32,8" stroke="#dc2626" stroke-width="2.5" fill="none" stroke-linecap="round"/>
-        <!-- Glowing fiery cannon portholes -->
-        <circle cx="-13" cy="14.5" r="2.3" fill="#f97316" stroke="#fef08a" stroke-width="0.85"/>
-        <circle cx="0" cy="15.2" r="2.3" fill="#f97316" stroke="#fef08a" stroke-width="0.85"/>
-        <circle cx="13" cy="14.5" r="2.3" fill="#f97316" stroke="#fef08a" stroke-width="0.85"/>
-      </g>
-    `;
-
-    // Menacing Skull & Crossbones emblem with glowing red eyes (unflipped)
-    const skullEmblem = `
-      <g transform="translate(0, -13)" pointer-events="none">
-        <!-- Crossbones -->
-        <line x1="-10.5" y1="6" x2="10.5" y2="-4" stroke="#f8fafc" stroke-width="2.4" stroke-linecap="round"/>
-        <line x1="-10.5" y1="-4" x2="10.5" y2="6" stroke="#f8fafc" stroke-width="2.4" stroke-linecap="round"/>
-        <circle cx="-11" cy="6.2" r="1.5" fill="#f8fafc"/>
-        <circle cx="11" cy="-4.2" r="1.5" fill="#f8fafc"/>
-        <circle cx="-11" cy="-4.2" r="1.5" fill="#f8fafc"/>
-        <circle cx="11" cy="6.2" r="1.5" fill="#f8fafc"/>
-        <!-- Skull cranium & jaw -->
-        <path d="M-6.8,-2.5 A6.8,6.4 0 1 1 6.8,-2.5 C6.8,0.6 5,2.2 4.3,3.5 L4.3,5.8 L-4.3,5.8 L-4.3,3.5 C-5,2.2 -6.8,0.6 -6.8,-2.5 Z"
-              fill="#ffffff" stroke="#0f172a" stroke-width="0.9"/>
-        <!-- Glowing crimson eye sockets -->
-        <circle cx="-2.5" cy="-1.6" r="1.9" fill="#dc2626"/>
-        <circle cx="2.5" cy="-1.6" r="1.9" fill="#dc2626"/>
-        <circle cx="-2.5" cy="-1.6" r="0.7" fill="#fef08a"/>
-        <circle cx="2.5" cy="-1.6" r="0.7" fill="#fef08a"/>
-        <polygon points="0,0.5 -1.1,2.3 1.1,2.3" fill="#0f172a"/>
-        <!-- Teeth notches -->
-        <line x1="-1.6" y1="3.8" x2="-1.6" y2="5.8" stroke="#0f172a" stroke-width="0.85"/>
-        <line x1="0" y1="3.8" x2="0" y2="5.8" stroke="#0f172a" stroke-width="0.85"/>
-        <line x1="1.6" y1="3.8" x2="1.6" y2="5.8" stroke="#0f172a" stroke-width="0.85"/>
-      </g>
-    `;
-
-    return pirateArt + skullEmblem;
+    return `<g transform="scale(${flip}, 1)">${art}</g>`;
   }
 
   function renderCulturalShipSvg(island, ship, dockPos, totalIslandDueCount) {
@@ -713,9 +1266,17 @@
 
     if (isDueShip) {
       const shipDue = Number.isFinite(ship.shipDueCount) ? ship.shipDueCount : totalIslandDueCount;
-      const shipDueLabel = shipDue > 99 ? "99+" : String(shipDue);
+      const shipCapacity = Number.isFinite(ship.shipCapacity) && ship.shipCapacity > 0
+        ? ship.shipCapacity
+        : PIRATE_WORDS_PER_SHIP;
+      const hpRatio = Math.max(0, Math.min(1, shipDue / shipCapacity));
+      const hpBarW = 54;
+      const hpBarH = 9;
+      const hpFillW = hpRatio > 0 ? Math.max(4.5, hpBarW * hpRatio) : 0;
       const slotIdx = Number.isFinite(ship.slotIdx) ? ship.slotIdx : 0;
       const shipIdAttr = ship.shipId ? ` data-pirate-ship-id="${escapeHtml(ship.shipId)}"` : "";
+      const hpGradId = `pirateHpGrad_${island.id}_${slotIdx}`;
+      const hpClipId = `pirateHpClip_${island.id}_${slotIdx}`;
 
       // Crimson siege trajectory arc from pirate bow to nearest island shoreline
       let siegeArcHtml = "";
@@ -741,12 +1302,21 @@
 
       return `
         ${siegeArcHtml}
-        <g class="arch-ship-btn cursor-pointer" data-ship-tab="review" data-ship-kind="due" data-ship-island="${island.id}" data-pirate-slot="${slotIdx}"${shipIdAttr} role="button" tabindex="0" aria-label="Inspect pirate ship threatening ${escapeHtml(island.name)}: ${shipDue} assigned words for review" transform="translate(${x}, ${y}) scale(${shipScale})">
+        <g class="arch-ship-btn cursor-pointer" data-ship-tab="review" data-ship-kind="due" data-ship-island="${island.id}" data-pirate-slot="${slotIdx}"${shipIdAttr} role="button" tabindex="0" aria-label="Inspect pirate ship threatening ${escapeHtml(island.name)}: ${shipDue} of ${shipCapacity} HP remaining" transform="translate(${x}, ${y}) scale(${shipScale})">
+          <defs>
+            <linearGradient id="${hpGradId}" x1="0%" y1="0%" x2="100%" y2="0%">
+              <stop offset="0%" stop-color="#dc2626"/>
+              <stop offset="55%" stop-color="#f43f5e"/>
+              <stop offset="100%" stop-color="#f59e0b"/>
+            </linearGradient>
+            <clipPath id="${hpClipId}">
+              <rect x="${(-hpBarW / 2).toFixed(1)}" y="${(-hpBarH / 2).toFixed(1)}" width="${hpBarW}" height="${hpBarH}" rx="${(hpBarH / 2).toFixed(1)}"/>
+            </clipPath>
+          </defs>
           <g class="arch-pirate-prowl" style="animation-delay: ${delay}">
-            <!-- Pulsing crimson threat aura & target reticle -->
+            <!-- Pulsing crimson threat aura & side target reticle ticks -->
             <circle cx="0" cy="-6" r="46" fill="rgba(220, 38, 38, 0.20)" stroke="rgba(248, 113, 113, 0.88)" stroke-width="1.9" stroke-dasharray="7 5" class="arch-pirate-aura" pointer-events="none"/>
             <g stroke="rgba(254, 202, 202, 0.85)" stroke-width="1.5" stroke-linecap="round" pointer-events="none">
-              <line x1="0" y1="-55" x2="0" y2="-48"/>
               <line x1="-49" y1="-6" x2="-42" y2="-6"/>
               <line x1="42" y1="-6" x2="49" y2="-6"/>
             </g>
@@ -754,11 +1324,15 @@
             <ellipse cx="0" cy="22" rx="35" ry="6.8" fill="rgba(127, 29, 29, 0.36)" class="arch-wake-pulse"/>
             <path d="M-27,23 Q-10,26.5 0,23.5 Q12,21 27,23.5" stroke="rgba(252, 165, 165, 0.6)" stroke-width="1.5" fill="none" stroke-linecap="round"/>
             <circle cx="0" cy="-6" r="50" fill="transparent"/>
-            ${renderPirateVesselBodySvg(flip, true)}
-            <!-- Crimson Due Word Counter Badge -->
-            <g transform="translate(26, -35)">
-              <circle r="13" fill="#dc2626" stroke="#fef2f2" stroke-width="2"/>
-              <text text-anchor="middle" y="3.8" fill="#ffffff" font-size="10" font-weight="900" font-family="Plus Jakarta Sans, sans-serif">${shipDueLabel}</text>
+            ${renderPirateVesselBodySvg(island, slotIdx, flip, true)}
+            <!-- Compact Pirate Ship HP Bar -->
+            <g transform="translate(0, -49)" pointer-events="none">
+              <rect x="${(-hpBarW / 2 - 1.5).toFixed(1)}" y="${(-hpBarH / 2 - 1.5).toFixed(1)}" width="${(hpBarW + 3).toFixed(1)}" height="${(hpBarH + 3).toFixed(1)}" rx="${((hpBarH + 3) / 2).toFixed(1)}" fill="rgba(15, 6, 10, 0.92)" stroke="#fca5a5" stroke-width="1.25"/>
+              <g clip-path="url(#${hpClipId})">
+                <rect x="${(-hpBarW / 2).toFixed(1)}" y="${(-hpBarH / 2).toFixed(1)}" width="${hpBarW}" height="${hpBarH}" fill="rgba(69, 10, 18, 0.72)"/>
+                ${hpFillW > 0 ? `<rect x="${(-hpBarW / 2).toFixed(1)}" y="${(-hpBarH / 2).toFixed(1)}" width="${hpFillW.toFixed(1)}" height="${hpBarH}" fill="url(#${hpGradId})"/>
+                <rect x="${(-hpBarW / 2).toFixed(1)}" y="${(-hpBarH / 2).toFixed(1)}" width="${hpFillW.toFixed(1)}" height="${(hpBarH * 0.4).toFixed(1)}" fill="rgba(255, 255, 255, 0.24)"/>` : ""}
+              </g>
             </g>
             <!-- Urgent Threat Call-to-Action Pill -->
             <g transform="translate(0, 36)">
@@ -770,25 +1344,8 @@
       `;
     }
 
-    // Sleek On-Demand Review Vessel — reviews words strictly from this island
-    const modernBoatArt = `
-      <g transform="scale(${flip}, 1)">
-        <!-- Slender silver mast & rigging -->
-        <line x1="0" y1="11" x2="0" y2="-35" stroke="#e2e8f0" stroke-width="2.2" stroke-linecap="round"/>
-        <line x1="0" y1="-31" x2="24" y2="8" stroke="rgba(186, 230, 253, 0.55)" stroke-width="1"/>
-        <!-- Fore jib sail (translucent frosted ice-blue) -->
-        <path d="M2,-30 Q16,-14 23,6 Q11,4 2,6 Z" fill="rgba(224, 242, 254, 0.84)" stroke="rgba(255, 255, 255, 0.88)" stroke-width="1.2" stroke-linejoin="round"/>
-        <!-- Sculpted billowing main sail (luminous glass-white) -->
-        <path d="M-2,-31 Q-22,-15 -22,6 Q-10,3 -2,6 Z" fill="rgba(255, 255, 255, 0.95)" stroke="rgba(186, 230, 253, 0.95)" stroke-width="1.3" stroke-linejoin="round"/>
-        <!-- Subtle island accent trim band along mainsail -->
-        <path d="M-19,0 Q-11,-2 -2,0" stroke="${accent}" stroke-width="2.1" fill="none" stroke-linecap="round" opacity="0.9"/>
-        <!-- Clean masthead pennant -->
-        <path d="M0,-35 L13,-31.5 L0,-28 Z" fill="${accent}" stroke="rgba(255,255,255,0.8)" stroke-width="0.7" stroke-linejoin="round"/>
-        <!-- Modern sleek deep-navy hull with luminous sky-aqua sheer line -->
-        <path d="M-30,9 L31,7 Q24,19 10,20 L-16,20 Q-26,18 -30,9 Z" fill="rgba(12, 42, 74, 0.94)" stroke="rgba(186, 230, 253, 0.85)" stroke-width="1.35" stroke-linejoin="round"/>
-        <path d="M-26,11.5 Q0,13.5 27,10.5" stroke="#7dd3fc" stroke-width="1.6" fill="none" stroke-linecap="round" opacity="0.9"/>
-      </g>
-    `;
+    // Culturally Distinct On-Demand Review Vessel for this island
+    const culturalBoatArt = renderReviewBoatBodySvg(island, flip, accent);
 
     return `
       <g class="arch-ship-btn cursor-pointer" data-ship-tab="review" data-ship-kind="ondemand" data-ship-island="${island.id}" role="button" tabindex="0" aria-label="Review ${escapeHtml(island.name)} words on demand (${escapeHtml(culture.name)})" transform="translate(${x}, ${y}) scale(${shipScale})">
@@ -797,11 +1354,11 @@
           <ellipse cx="0" cy="22" rx="30" ry="5.5" fill="rgba(186, 230, 253, 0.22)" class="arch-wake-pulse"/>
           <path d="M-22,23 Q-8,25.5 0,23.5 Q10,21.5 22,23.5" stroke="rgba(224, 242, 254, 0.52)" stroke-width="1.3" fill="none" stroke-linecap="round"/>
           <circle cx="0" cy="-4" r="44" fill="transparent"/>
-          ${modernBoatArt}
-          <!-- Frosted-glass circular review badge matching sea-ferry & header icons -->
-          <g transform="translate(0, -10)">
-            <circle r="11.5" fill="rgba(8, 38, 66, 0.88)" stroke="rgba(186, 230, 253, 0.92)" stroke-width="1.5"/>
-            <g transform="scale(0.86)">${renderSailSymbolSvg("repeat", "#ffffff")}</g>
+          ${culturalBoatArt}
+          <!-- Compact frosted-glass review emblem positioned cleanly off the sail -->
+          <g transform="translate(24, -27)">
+            <circle r="9.5" fill="rgba(8, 38, 66, 0.90)" stroke="rgba(186, 230, 253, 0.92)" stroke-width="1.4"/>
+            <g transform="scale(0.74)">${renderSailSymbolSvg("repeat", "#ffffff")}</g>
           </g>
           <!-- Sleek Liquid-Glass Label Pill -->
           <g transform="translate(0, 35)">
@@ -833,7 +1390,7 @@
         <!-- Ship submerging cleanly beneath the ocean waterline -->
         <g clip-path="url(#${waterClipId})">
           <g class="arch-sink-hull">
-            ${renderPirateVesselBodySvg(flip, false)}
+            ${renderPirateVesselBodySvg(island, slotIdx, flip, false)}
           </g>
         </g>
         <!-- Impact burst flash -->
@@ -1318,6 +1875,7 @@
           slotIdx: pIdx,
           shipId: shipData.id,
           shipDueCount: shipData.remaining,
+          shipCapacity: shipData.capacity,
           dockPos: pirateSlots[pIdx],
         });
       }
@@ -1338,6 +1896,7 @@
           slotIdx: pIdx,
           shipId: null,
           shipDueCount,
+          shipCapacity: PIRATE_WORDS_PER_SHIP,
           dockPos: pirateSlots[pIdx],
         });
       }
@@ -2470,10 +3029,10 @@
 
         <!-- Floating iOS Liquid Glass Sub-HUD Row -->
         <div class="fixed left-0 right-0 z-20 pointer-events-none px-2.5 sm:px-5 flex items-center"
-             style="top: calc(env(safe-area-inset-top, 0px) + 4.15rem);">
+             style="top: calc(env(safe-area-inset-top, 0px) + var(--map-progress-top, 4.3rem));">
 
           <!-- Full-Width Liquid Glass Island Progress & Quick Play Bar -->
-          <div class="pointer-events-auto liquid-glass-ocean rounded-2xl sm:rounded-full px-3.5 sm:px-5 py-2 flex items-center justify-between gap-3 w-full min-w-0">
+          <div id="archIslandProgressBar" class="pointer-events-auto liquid-glass-ocean rounded-2xl sm:rounded-full px-3.5 sm:px-5 pt-2.5 pb-2 flex items-center justify-between gap-3 w-full min-w-0">
             <div class="min-w-0 flex-1">
               <div class="flex items-baseline justify-between gap-2 min-w-0">
                 <div class="flex items-baseline gap-2 min-w-0">
