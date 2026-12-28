@@ -1122,9 +1122,13 @@
               <button type="button" id="checkpointContinueBtn" class="duo-btn w-full sm:w-auto px-6 py-3 rounded-2xl bg-[#58cc02] hover:bg-[#4ec000] text-white font-extrabold text-sm uppercase border-b-4 border-[#46a302]">
                 ${esc(continueBtnText)}
               </button>
-              <button type="button" id="gamePlayAgainBtn" class="surface-card game-outline-btn w-full sm:w-auto px-5 py-3 rounded-2xl border-2 border-slate-200 font-extrabold text-sm hover:border-emerald-400">
-                Replay Mini-Game
-              </button>
+              ${
+                victory
+                  ? ""
+                  : `<button type="button" id="gamePlayAgainBtn" class="surface-card game-outline-btn w-full sm:w-auto px-5 py-3 rounded-2xl border-2 border-slate-200 font-extrabold text-sm hover:border-emerald-400">
+                      Replay Mini-Game
+                    </button>`
+              }
             `
             : `
               <button type="button" id="gamePlayAgainBtn" data-start="true" class="duo-btn w-full sm:w-auto px-6 py-3 rounded-2xl bg-[#58cc02] hover:bg-[#4ec000] text-white font-extrabold text-sm uppercase border-b-4 border-[#46a302]">
@@ -1151,11 +1155,14 @@
           }
         });
       }
-      document.getElementById("gamePlayAgainBtn").addEventListener("click", (e) => {
-        fx().click();
-        const origin = extractOriginFromEvent(e, e.currentTarget);
-        launchCheckpointGame(Object.assign({}, ctx, { origin }));
-      });
+      const replayBtn = document.getElementById("gamePlayAgainBtn");
+      if (replayBtn) {
+        replayBtn.addEventListener("click", (e) => {
+          fx().click();
+          const origin = extractOriginFromEvent(e, e.currentTarget);
+          launchCheckpointGame(Object.assign({}, ctx, { origin }));
+        });
+      }
     } else {
       document.getElementById("gamePlayAgainBtn").addEventListener("click", (e) => {
         fx().click();
