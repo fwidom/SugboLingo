@@ -588,7 +588,7 @@ export const UNITS_08_11 = [
       p("Mao ba kana ang bag-ong maestro?", "Is that the new teacher?"),
       p("Oo, mao siya. Buotan kaayo nga tawo si Pedro.", "Yes, that's him. Pedro is a very kind person."),
       p("Nipalit siya ug nindot nga libro ug taas nga lapis.", "He bought a nice book and a long pencil."),
-      p("Mao ba? Mahal kaayo ba ang libro?", "Really? Is the book very expensive?"),
+      p("Mao ba? Mahal ba kaayo ang libro?", "Really? Is the book very expensive?"),
     ],
     lessons: [
       l(1, "The Three Allomorphs of the Ligature [nga]: (-ng), (-g), and [nga]",
@@ -644,12 +644,13 @@ export const UNITS_08_11 = [
             "Lesson 10 · Consonant-Final lapis Cannot Take (-ng)",
             "lapis ends in /s/, so it cannot attach (-ng); it must be lapis nga taas."),
         ]),
-      l(3, "Oblique Direct-Object Marker [ug] vs. Conjunction 'ug' ('and')",
-        "Lesson 10 explicitly distinguishes two identical-looking words spelled ug: the indefinite direct-object marker [ug] vs. the coordinating conjunction ug ('and').",
+      l(3, "Oblique Direct-Object Marker [ug]/[og] vs. Conjunction 'ug' ('and')",
+        "Lesson 10 explicitly distinguishes two homophonous Cebuano markers: the indefinite direct-object marker [ug]/[og] vs. the coordinating conjunction ug ('and').",
         [
-          "Oblique Direct-Object Marker [ug] introduces an INDEFINITE object of an Actor-Focus verb: Nipalit siya ug libro ('He bought a book').",
+          "Orthography Note (ug vs. og): Both markers represent the exact same Cebuano phoneme /ʔug/. Bunye & Yap (1971) spell BOTH as ug, whereas modern standard Cebuano orthography (used across the Vocabulary deck) writes ug for the conjunction ('and') and og for the indefinite direct-object marker ('a / an / some') to make reading clearer: Nipalit siya og libro ug lapis.",
+          "Oblique Direct-Object Marker [ug]/[og] introduces an INDEFINITE object of an Actor-Focus verb: Nipalit siya ug libro / Nipalit siya og libro ('He bought a book').",
           "Conjunction ug ('and') coordinates two parallel items: libro ug lapis ('book and pencil').",
-          "They can even appear in the SAME sentence: Nipalit siya ug libro ug lapis ('He bought [OBJ] a book [AND] a pencil')!",
+          "They can even appear in the SAME sentence: Nipalit siya ug libro ug lapis (modern: Nipalit siya og libro ug lapis, 'He bought [OBJ] a book [AND] a pencil')!",
         ],
         [
           p("Mupalit ako ug bag-ong libro.", "I will buy a new book. ([ug] = object marker)"),

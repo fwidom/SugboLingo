@@ -647,6 +647,35 @@
       };
     }
 
+    if (foldTok === "ana") {
+      const hasGrave = String(rawTok || "").normalize("NFD").includes("\u0300");
+      const isCapName = /^[A-Z]/.test(String(rawTok || "")) && !hasGrave;
+      if (isCapName && (prevFold === "si" || prevFold === "ni" || prevFold === "kang" || /\bana\b/i.test(enLower))) {
+        return {
+          word: "Ana",
+          pos: POS_INFO.noun,
+          en: "Ana (personal name)",
+          tl: "Ana",
+          pills: ["proper noun"],
+        };
+      }
+    }
+
+    if (foldTok === "wala") {
+      const nfd = String(rawTok || "").normalize("NFD");
+      const isLeft = (nfd.includes("\u0301") && !nfd.includes("\u0300")) ||
+        (/\bleft\b/.test(enLower) && /^(sa|ang|liku|lisu|kamut|kilid|bahin|dapit|banda|iyang|akung|imung|atung|amung|ilang)$/.test(prevFold));
+      if (isLeft) {
+        return {
+          word: "wála",
+          pos: POS_INFO.noun,
+          en: "left / left side / left direction",
+          tl: "kaliwa",
+          pills: ["direction", "penultimate stress"],
+        };
+      }
+    }
+
     const hit = STATIC_FUNCTION_WORDS[foldTok];
     if (hit) {
       return {

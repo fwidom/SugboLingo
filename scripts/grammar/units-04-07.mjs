@@ -338,7 +338,8 @@ export const UNITS_04_07 = [
         [
           "1-syllable pronouns (ko, ka) go BEFORE [ba]: Amerikano ka ba? / Amerikano ko ba?",
           "2-syllable pronouns (ako, ikaw, siya) go AFTER [ba]: Amerikano ba ako? / Amerikano ba siya?",
-          "Never say *Amerikano ba ka? or *Amerikano siya ba? — the syllable-weight rule governs ALL Cebuano enclitic clusters!",
+          "In standard Bunye & Yap grammar, never say *Amerikano ba ka? or *Amerikano siya ba? — the syllable-weight rule governs standard Cebuano enclitic clusters.",
+          "Cultural & Usage Note (Metro Cebu): In casual everyday Metro Cebu speech, you will also hear speakers put [ba] before short pronouns in common polite/aspect frames like 'Pwede ba ko...?' and '...na ba ka?' — learn standard pronoun + [ba] first, and recognize both in conversation.",
         ],
         [
           p("Amerikano ka ba?", "Are you an American? (1-syllable ka BEFORE ba)"),
@@ -979,9 +980,10 @@ export const UNITS_04_07 = [
       l(5, "The Verb (mu-) Class: Non-Factual (mu-/mo-) vs. Factual (ni-/mi-)",
         "The (mu-) class is the first active verb class. It prefixes mu- (spelled mo- or mu-) for Non-Factual and ni- (or mi-) for Factual.",
         [
-          "Non-Factual (future/general): mu- + root → mukaon ('will eat'), muadto ('will go'), mupalit ('will buy'), mubasa ('will read').",
+          "Orthography Note (mo- vs. mu-): Cebuano has three phonemic vowels (/a, i, u/), so o and u are interchangeable spelling variants of the same sound. Bunye & Yap (1971) and Wolff (1972) spell this prefix mu- (muadto, mukaon, mupalit), while modern standard Cebuano orthography (used in the Vocabulary deck) spells it mo- (moadto, mokaon, mopalit) — both are pronounced identically.",
+          "Non-Factual (future/general): mu-/mo- + root → mukaon / mokaon ('will eat'), muadto / moadto ('will go'), mupalit / mopalit ('will buy'), mubasa / mobasa ('will read').",
           "Factual (past/completed): ni- (or mi-) + root → nikaon/mikaon ('ate'), niadto/miadto ('went'), nipalit ('bought'), nibasa ('read').",
-          "Actor is the Topic ([ang]/[si]/ako-class); direct object takes [ug] (indefinite) and place takes [sa]: Mupalit si Ana ug libro sa tindahan.",
+          "Actor is the Topic ([ang]/[si]/ako-class); direct object takes [ug]/[og] (indefinite) and place takes [sa]: Mupalit si Ana ug libro sa tindahan.",
         ],
         [
           p("Mukaon ako ug saging.", "I will eat a banana. (Non-Factual)"),
