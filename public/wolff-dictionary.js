@@ -193,7 +193,7 @@
   let expandedIds = new Set();
   let wotdPools = { noun: [], verb: [], adj: [] };
   let wotdCache = { dateKey: "", items: [] };
-  let redirectBanner = null; // { cardWord, cardRank, entryHw, returnTab }
+  let redirectHistory = []; // stack of { kind: "external", navCtx } | { kind: "lexicon", query, focusedEntryId, expandedIds, visibleCount, scrollY }
   let focusedEntryId = null;
   let guideActiveTab = "affixes";
   let debounceTimer = null;
@@ -798,43 +798,112 @@
     return lines.join("\n");
   }
 
+  function describeBackLabel(frame) {
+    if (!frame) return "Return to previous view";
+    if (frame.kind === "lexicon") return "Back to previous dictionary entry";
+    const tab = frame.navCtx && frame.navCtx.tab;
+    if (tab === "dictionary") return "Back to Cards";
+    if (tab === "session") return "Back to Lesson";
+    if (tab === "learn") return "Back to Learn";
+    if (tab === "games") return "Back to Games";
+    if (tab === "account") return "Back to Account";
+    if (tab === "review") return "Back to Review";
+    return "Return to previous view";
+  }
+
+  function syncHeaderBackButton() {
+    const groupEl = document.getElementById("headerDictBackGroup");
+    const btnEl = document.getElementById("headerDictBackBtn");
+    if (!groupEl) return;
+    const lexiconView = document.getElementById("view-lexicon");
+    const isOnLexicon = Boolean(lexiconView && !lexiconView.classList.contains("hidden"));
+    const shouldShow = isOnLexicon && redirectHistory.length > 0;
+    groupEl.classList.toggle("hidden", !shouldShow);
+    if (shouldShow && btnEl) {
+      const label = describeBackLabel(redirectHistory[redirectHistory.length - 1]);
+      btnEl.title = label;
+      btnEl.setAttribute("aria-label", label);
+    }
+    if (shouldShow && window.lucide && typeof window.lucide.createIcons === "function") {
+      try {
+        if (groupEl.querySelector("[data-lucide]")) {
+          window.lucide.createIcons({ root: groupEl });
+        }
+      } catch (_) {}
+    }
+  }
+
+  function pushLexiconSnapshot(openModal = null) {
+    redirectHistory.push({
+      kind: "lexicon",
+      query: currentQuery,
+      focusedEntryId,
+      expandedIds: Array.from(expandedIds),
+      visibleCount,
+      scrollY: window.scrollY || 0,
+      openModal: openModal || null,
+    });
+    if (redirectHistory.length > 40) redirectHistory.shift();
+  }
+
+  function clearRedirectHistory() {
+    redirectHistory = [];
+    syncHeaderBackButton();
+  }
+
+  function goBackFromRedirect() {
+    if (!redirectHistory.length) {
+      syncHeaderBackButton();
+      return;
+    }
+    if (window.SugboSentenceGloss && typeof window.SugboSentenceGloss.closePopover === "function") {
+      window.SugboSentenceGloss.closePopover();
+    }
+    const frame = redirectHistory.pop();
+    if (!frame) {
+      syncHeaderBackButton();
+      return;
+    }
+    if (frame.kind === "lexicon") {
+      const input = document.getElementById("wolffSearchInput");
+      const clearBtn = document.getElementById("wolffClearSearchBtn");
+      currentQuery = frame.query || "";
+      focusedEntryId = frame.focusedEntryId || null;
+      expandedIds = new Set(Array.isArray(frame.expandedIds) ? frame.expandedIds : []);
+      visibleCount = frame.visibleCount || PAGE_SIZE;
+      if (input) input.value = currentQuery;
+      if (clearBtn) clearBtn.classList.toggle("hidden", !currentQuery.trim());
+      renderResults();
+      syncHeaderBackButton();
+      if (frame.openModal && frame.openModal.type === "wolffGuide") {
+        openGuide(frame.openModal.tab || guideActiveTab);
+        const body = document.getElementById("wolffGuideBody");
+        if (body && Number.isFinite(frame.openModal.scrollTop)) {
+          body.scrollTop = frame.openModal.scrollTop;
+        }
+      }
+      const y = Number(frame.scrollY) || 0;
+      window.scrollTo(0, y);
+      return;
+    }
+    if (frame.kind === "external") {
+      syncHeaderBackButton();
+      if (typeof window.__sugboRestoreNavContext === "function" && frame.navCtx) {
+        window.__sugboRestoreNavContext(frame.navCtx);
+      } else if (typeof window.__sugboSwitchTab === "function") {
+        window.__sugboSwitchTab((frame.navCtx && frame.navCtx.tab) || "dictionary", { fromDictBack: true });
+      }
+    }
+  }
+
   function renderResults() {
     const listEl = document.getElementById("wolffResultsList");
     const statusWrap = document.getElementById("wolffStatusWrap");
     const statusEl = document.getElementById("wolffStatusLine");
     const moreWrap = document.getElementById("wolffLoadMoreWrap");
-    const bannerEl = document.getElementById("wolffRedirectBanner");
     if (!listEl || !indexedEntries) return;
 
-    // Redirect context banner (when jumped from a word card)
-    if (bannerEl) {
-      if (redirectBanner) {
-        const sameForm = foldWolff(redirectBanner.cardWord) === foldWolff(cleanBaseHeadword(redirectBanner.entryHw));
-        const desc = sameForm
-          ? `Showing dictionary entry for word card <strong>${escapeHtml(redirectBanner.cardWord)}</strong>`
-          : `Word card <strong>${escapeHtml(redirectBanner.cardWord)}</strong> is defined under Wolff root <strong>${escapeHtml(redirectBanner.entryHw)}</strong>`;
-        bannerEl.innerHTML = `
-          <div class="wolff-redirect-card rounded-2xl border-2 px-4 py-3 flex items-center justify-between gap-3 flex-wrap">
-            <div class="text-xs sm:text-sm word-body leading-snug">${desc}</div>
-            <button type="button" id="wolffBackToCardBtn" class="wolff-xref-btn text-xs font-extrabold hover:underline underline-offset-2 whitespace-nowrap min-h-[36px] px-2">
-              &larr; Back to Cards
-            </button>
-          </div>
-        `;
-        bannerEl.classList.remove("hidden");
-        const backBtn = document.getElementById("wolffBackToCardBtn");
-        if (backBtn) {
-          backBtn.addEventListener("click", () => {
-            if (typeof window.__sugboSwitchTab === "function") {
-              window.__sugboSwitchTab("dictionary");
-            }
-          });
-        }
-      } else {
-        bannerEl.classList.add("hidden");
-        bannerEl.innerHTML = "";
-      }
-    }
+    syncHeaderBackButton();
 
     let results = [];
     const trimmed = currentQuery.trim();
@@ -1089,7 +1158,11 @@
     const clearBtn = document.getElementById("wolffClearSearchBtn");
     const searchLabel = target ? cleanBaseHeadword(target.hw) : cleanBaseHeadword(label);
 
-    redirectBanner = null;
+    const alreadyFocusedTarget = Boolean(target && focusedEntryId === target.id && (!currentQuery.trim() || currentQuery.trim() === searchLabel));
+    if (!alreadyFocusedTarget) {
+      pushLexiconSnapshot();
+    }
+
     currentQuery = searchLabel;
     visibleCount = PAGE_SIZE;
     focusedEntryId = target ? target.id : null;
@@ -1113,6 +1186,14 @@
     const listEl = document.getElementById("wolffResultsList");
     const guideModal = document.getElementById("wolffGuideModal");
     const closeGuideBtn = document.getElementById("closeWolffGuideModal");
+    const headerBackBtn = document.getElementById("headerDictBackBtn");
+
+    if (headerBackBtn) {
+      headerBackBtn.addEventListener("click", () => {
+        if (window.SugboFX) window.SugboFX.click();
+        goBackFromRedirect();
+      });
+    }
 
     if (input) {
       input.addEventListener("input", () => {
@@ -1123,7 +1204,6 @@
           currentQuery = val;
           visibleCount = PAGE_SIZE;
           focusedEntryId = null;
-          redirectBanner = null;
           expandedIds.clear();
           // Auto-expand top match if exact headword match!
           if (indexedEntries && val.trim()) {
@@ -1145,7 +1225,6 @@
         currentQuery = "";
         visibleCount = PAGE_SIZE;
         focusedEntryId = null;
-        redirectBanner = null;
         expandedIds.clear();
         renderResults();
       });
@@ -1217,6 +1296,7 @@
 
   async function renderView() {
     wireUiOnce();
+    syncHeaderBackButton();
     const listEl = document.getElementById("wolffResultsList");
     const statusWrap = document.getElementById("wolffStatusWrap");
     const statusEl = document.getElementById("wolffStatusLine");
@@ -1262,11 +1342,25 @@
   }
 
   // Open the dictionary directly to the exact entry for any of the 5,000 word cards!
-  async function openForCardRank(rank, cardWord) {
+  async function openForCardRank(rank, cardWord, navCtx = null) {
     wireUiOnce();
-    if (typeof window.__sugboSwitchTab === "function") {
-      window.__sugboSwitchTab("lexicon");
+    const originCtx = navCtx || (typeof window.__sugboCaptureNavContext === "function"
+      ? window.__sugboCaptureNavContext()
+      : null);
+    if (originCtx && originCtx.tab === "lexicon") {
+      pushLexiconSnapshot(originCtx.openModal || null);
+    } else if (originCtx) {
+      redirectHistory.push({ kind: "external", navCtx: originCtx });
+      if (redirectHistory.length > 40) redirectHistory.shift();
     }
+
+    if (typeof window.__sugboSwitchTab === "function" && (!originCtx || originCtx.tab !== "lexicon")) {
+      window.__sugboSwitchTab("lexicon", {
+        fromDictRedirect: true,
+        preserveSession: Boolean(originCtx && (originCtx.tab === "session" || originCtx.preservedGame)),
+      });
+    }
+    syncHeaderBackButton();
     await renderView();
     if (!dictData || !indexedEntries) return;
 
@@ -1281,18 +1375,12 @@
     const clearBtn = document.getElementById("wolffClearSearchBtn");
 
     if (target) {
-      const displayTerm = cleanBaseHeadword(target.hw);
       currentQuery = "";
       if (input) input.value = "";
       if (clearBtn) clearBtn.classList.add("hidden");
       focusedEntryId = target.id;
       expandedIds.clear();
       expandedIds.add(target.id);
-      redirectBanner = {
-        cardWord: cardWord || displayTerm,
-        cardRank: rank,
-        entryHw: target.hw,
-      };
       renderResults();
       window.scrollTo({ top: 0, behavior: "smooth" });
     } else if (cardWord) {
@@ -1300,7 +1388,6 @@
       if (input) input.value = cardWord;
       if (clearBtn) clearBtn.classList.remove("hidden");
       focusedEntryId = null;
-      redirectBanner = null;
       renderResults();
     }
   }
@@ -1324,8 +1411,24 @@
     return Boolean(indexedEntries);
   }
 
-  async function openEntryOrSearch(entryId, word) {
+  async function openEntryOrSearch(entryId, word, navCtx = null) {
     wireUiOnce();
+    if (navCtx && navCtx.tab === "lexicon") {
+      const isSameFocused = Boolean(
+        !navCtx.openModal &&
+        entryId &&
+        focusedEntryId === entryId &&
+        !currentQuery.trim()
+      );
+      if (!isSameFocused) {
+        pushLexiconSnapshot(navCtx.openModal || null);
+      }
+    } else if (navCtx) {
+      redirectHistory.push({ kind: "external", navCtx });
+      if (redirectHistory.length > 40) redirectHistory.shift();
+    }
+    syncHeaderBackButton();
+
     if (!indexedEntries) {
       await renderView();
     }
@@ -1340,7 +1443,6 @@
       focusedEntryId = target.id;
       expandedIds.clear();
       expandedIds.add(target.id);
-      redirectBanner = null;
       renderResults();
       window.scrollTo({ top: 0, behavior: "smooth" });
     } else if (word) {
@@ -1348,7 +1450,6 @@
       if (input) input.value = word;
       if (clearBtn) clearBtn.classList.remove("hidden");
       focusedEntryId = null;
-      redirectBanner = null;
       expandedIds.clear();
       const top = searchEntries(word)[0];
       if (top && top.score >= 900) expandedIds.add(top.entry.id);
@@ -1362,6 +1463,11 @@
     openForCardRank,
     openEntryOrSearch,
     openGuide,
+    goBack: goBackFromRedirect,
+    clearRedirectHistory,
+    syncHeaderBackButton,
+    hasRedirectHistory: () => redirectHistory.length > 0,
+    getActiveGuideTab: () => guideActiveTab,
     ensureLoaded,
     isLoaded,
     lookupWord,

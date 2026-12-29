@@ -4707,10 +4707,6 @@
     .wolff-divider {
       border-color: #e2e8f0;
     }
-    .wolff-redirect-card {
-      background-color: #ecfdf5;
-      border-color: #a7f3d0;
-    }
     .wolff-match-mark {
       background-color: #fef08a;
       color: #0f172a;
@@ -4913,10 +4909,6 @@
     }
     body.dark-mode .wolff-divider {
       border-color: rgba(148, 163, 184, 0.18);
-    }
-    body.dark-mode .wolff-redirect-card {
-      background-color: rgba(6, 78, 59, 0.32);
-      border-color: rgba(52, 211, 153, 0.36);
     }
     body.dark-mode .wolff-match-mark {
       background-color: rgba(250, 204, 21, 0.28);
@@ -5804,6 +5796,14 @@
           <span class="liquid-glass-divider mx-0.5" aria-hidden="true"></span>
         </div>
 
+        <!-- Dictionary Redirect Back Control (visible ONLY when redirected to a dictionary entry) -->
+        <div id="headerDictBackGroup" class="hidden flex items-center gap-0.5 shrink-0">
+          <button type="button" id="headerDictBackBtn" aria-label="Back to previous view" title="Return to previous view" class="liquid-glass-btn w-6 h-7 sm:w-7 sm:h-8 rounded-full flex items-center justify-center">
+            <i data-lucide="arrow-left" class="w-3.5 h-3.5 sm:w-4 sm:h-4"></i>
+          </button>
+          <span class="liquid-glass-divider mx-0.5" aria-hidden="true"></span>
+        </div>
+
         <div id="streakPill" title="Daily Streak" class="flex items-center gap-0.5 sm:gap-1 px-1 sm:px-1.5 py-1 rounded-full text-amber-600 font-extrabold text-xs tabular-nums whitespace-nowrap">
           <i data-lucide="flame" class="w-3.5 h-3.5 fill-amber-400 text-amber-400 shrink-0"></i>
           <span id="streakDisplay">0</span>
@@ -5931,8 +5931,6 @@
           <span id="wolffStatusLine" class="font-semibold">Loading dictionary&hellip;</span>
         </div>
       </div>
-
-      <div id="wolffRedirectBanner" class="hidden"></div>
 
       <div id="wolffResultsList" class="space-y-3 min-w-0"></div>
 
@@ -6701,8 +6699,8 @@
   <script src="/archipelago-data.js?v=32"></script>
   <script src="/archipelago-map.js?v=48"></script>
   <script src="/games-engine.js?v=36"></script>
-  <script src="/sentence-gloss.js?v=2"></script>
-  <script src="/wolff-dictionary.js?v=11"></script>
+  <script src="/sentence-gloss.js?v=3"></script>
+  <script src="/wolff-dictionary.js?v=12"></script>
   <script>
     // =========================================================================
     // EMBEDDED GZIPPED BASE64 DATABASE (5,000 REAL CEBUANO WORDS, 500 LESSONS)
@@ -9497,39 +9495,153 @@
       }, 1180);
     }
 
+    const REDIRECT_BACKDROP_BODY_CLASSES = [
+      "pirate-raid-active",
+      "pirate-victory-active",
+      "boat-sea-active",
+      "lesson-festive-active",
+      "game-theme-active",
+      "pirate-game-active",
+    ];
+    const REDIRECT_BACKDROP_IDS = [
+      "pirateRaidBackdrop",
+      "pirateVictoryBackdrop",
+      "boatSeaBackdrop",
+      "lessonFestiveBackdrop",
+      "gameThemeBackdrop",
+    ];
+    let suspendedNavSession = null;
+
+    function suspendSessionForDictRedirect(sourceTab) {
+      const activeBodyClasses = REDIRECT_BACKDROP_BODY_CLASSES.filter((cls) => document.body.classList.contains(cls));
+      activeBodyClasses.forEach((cls) => document.body.classList.remove(cls));
+
+      const hiddenBackdropIds = [];
+      REDIRECT_BACKDROP_IDS.forEach((id) => {
+        const el = document.getElementById(id);
+        if (el && el.style.display !== "none" && el.style.visibility !== "hidden") {
+          el.style.visibility = "hidden";
+          hiddenBackdropIds.push(id);
+        }
+      });
+
+      const gameGroupEl = document.getElementById("headerGameGroup");
+      const hadHeaderGameGroup = Boolean(gameGroupEl && !gameGroupEl.classList.contains("hidden"));
+      if (hadHeaderGameGroup) gameGroupEl.classList.add("hidden");
+
+      syncEffectiveDarkMode();
+      suspendedNavSession = {
+        tab: sourceTab,
+        activeBodyClasses,
+        hiddenBackdropIds,
+        hadHeaderGameGroup,
+        wasMiniGamePlaying: isMiniGamePlaying,
+      };
+    }
+
+    function teardownSessionOrGame(wasSessionTab) {
+      if (wasSessionTab && session && session.type === "lesson") {
+        const compCard = document.getElementById("sessionCompleteCard");
+        const isCompletedView = Boolean(compCard && !compCard.classList.contains("hidden"));
+        if (!isCompletedView) {
+          persistActiveLessonProgress(false);
+        } else {
+          clearActiveSavedLessonPointer();
+        }
+      }
+      if (window.SugboGames) window.SugboGames.stopActiveGame();
+      if (window.SugboFX && typeof window.SugboFX.stopMusic === "function") window.SugboFX.stopMusic();
+      if (wasSessionTab) {
+        deactivatePirateRaidBackdrop(true);
+        deactivatePirateVictoryBackdrop(true);
+        deactivateBoatSeaBackdrop(true);
+        deactivateLessonFestiveBackdrop(true);
+        boatLobbyState = null;
+        pirateLobbyState = null;
+        const lobbyEl = document.getElementById("boatReviewLobbyCard");
+        if (lobbyEl) lobbyEl.classList.add("hidden");
+        const pirateLobbyEl = document.getElementById("pirateShipLobbyCard");
+        if (pirateLobbyEl) pirateLobbyEl.classList.add("hidden");
+        const topBar = document.getElementById("sessionTopBar");
+        if (topBar) topBar.classList.remove("hidden");
+      }
+      isMiniGamePlaying = false;
+    }
+
+    function cleanupSuspendedNavSession() {
+      if (!suspendedNavSession) return;
+      const snap = suspendedNavSession;
+      suspendedNavSession = null;
+      snap.hiddenBackdropIds.forEach((id) => {
+        const el = document.getElementById(id);
+        if (el) el.style.visibility = "";
+      });
+      teardownSessionOrGame(snap.tab === "session");
+    }
+
+    function restoreSuspendedNavSession(navCtx) {
+      if (!suspendedNavSession) return false;
+      const snap = suspendedNavSession;
+      suspendedNavSession = null;
+      state.activeTab = snap.tab;
+      document.body.classList.toggle("on-learn-map", snap.tab === "learn");
+      ["learn", "review", "games", "dictionary", "lexicon", "account", "session"].forEach(v => {
+        const el = document.getElementById(`view-${v}`);
+        if (el) el.classList.toggle("hidden", v !== snap.tab);
+      });
+      snap.activeBodyClasses.forEach((cls) => document.body.classList.add(cls));
+      snap.hiddenBackdropIds.forEach((id) => {
+        const el = document.getElementById(id);
+        if (el) el.style.visibility = "";
+      });
+      if (snap.hadHeaderGameGroup) {
+        const gameGroupEl = document.getElementById("headerGameGroup");
+        if (gameGroupEl) gameGroupEl.classList.remove("hidden");
+      }
+      syncEffectiveDarkMode();
+      updateHeader();
+      syncDailyStreakPillFire({ allowIgniteFlare: false });
+      syncMobileBottomNavVisibility();
+      if (window.SugboWolffDict && typeof window.SugboWolffDict.syncHeaderBackButton === "function") {
+        window.SugboWolffDict.syncHeaderBackButton();
+      }
+      const targetScrollY = navCtx && Number.isFinite(navCtx.scrollY) ? navCtx.scrollY : 0;
+      window.scrollTo(0, targetScrollY);
+      return true;
+    }
+
     function switchTab(tab, opts = {}) {
       const normalizedTab = tab === "stats" ? "account" : tab;
       const prevTab = state.activeTab;
+
+      // Leaving dictionary without using its Back button (or directly opening Dictionary via bottom nav)
+      // clears redirect history and tears down any suspended lesson/game.
+      if (
+        (prevTab === "lexicon" && normalizedTab !== "lexicon" && !opts.fromDictBack) ||
+        (normalizedTab === "lexicon" && !opts.fromDictRedirect)
+      ) {
+        if (window.SugboWolffDict && typeof window.SugboWolffDict.clearRedirectHistory === "function") {
+          window.SugboWolffDict.clearRedirectHistory();
+        }
+        if (suspendedNavSession) {
+          cleanupSuspendedNavSession();
+        }
+      }
+
       const leavingSession = prevTab === "session" && normalizedTab !== "session";
       const leavingRunningGame = prevTab === "games" && normalizedTab !== "games" && isMiniGamePlaying;
-      if (leavingSession || leavingRunningGame) {
-        if (leavingSession && session && session.type === "lesson") {
-          const compCard = document.getElementById("sessionCompleteCard");
-          const isCompletedView = Boolean(compCard && !compCard.classList.contains("hidden"));
-          if (!isCompletedView) {
-            persistActiveLessonProgress(false);
-          } else {
-            clearActiveSavedLessonPointer();
-          }
-        }
-        if (window.SugboGames) window.SugboGames.stopActiveGame();
-        if (window.SugboFX && typeof window.SugboFX.stopMusic === "function") window.SugboFX.stopMusic();
-        if (leavingSession) {
-          deactivatePirateRaidBackdrop();
-          deactivatePirateVictoryBackdrop();
-          deactivateBoatSeaBackdrop();
-          deactivateLessonFestiveBackdrop();
-          boatLobbyState = null;
-          pirateLobbyState = null;
-          const lobbyEl = document.getElementById("boatReviewLobbyCard");
-          if (lobbyEl) lobbyEl.classList.add("hidden");
-          const pirateLobbyEl = document.getElementById("pirateShipLobbyCard");
-          if (pirateLobbyEl) pirateLobbyEl.classList.add("hidden");
-          const topBar = document.getElementById("sessionTopBar");
-          if (topBar) topBar.classList.remove("hidden");
-        }
-        isMiniGamePlaying = false;
+      const shouldSuspendForDict = Boolean(
+        opts.preserveSession &&
+        normalizedTab === "lexicon" &&
+        (leavingSession || leavingRunningGame)
+      );
+
+      if (shouldSuspendForDict) {
+        suspendSessionForDictRedirect(prevTab);
+      } else if (leavingSession || leavingRunningGame) {
+        teardownSessionOrGame(leavingSession);
       }
+
       state.activeTab = normalizedTab;
       document.body.classList.toggle("on-learn-map", normalizedTab === "learn");
       ["learn", "review", "games", "dictionary", "lexicon", "account", "session"].forEach(v => {
@@ -9540,7 +9652,12 @@
       updateHeader();
       syncDailyStreakPillFire({ allowIgniteFlare: true });
       syncMobileBottomNavVisibility();
-      window.scrollTo(0, 0);
+      if (window.SugboWolffDict && typeof window.SugboWolffDict.syncHeaderBackButton === "function") {
+        window.SugboWolffDict.syncHeaderBackButton();
+      }
+      if (!opts.preserveScroll) {
+        window.scrollTo(0, 0);
+      }
       if (normalizedTab === "learn") {
         if (prevTab !== "learn" || !document.getElementById("archipelagoSvg")) {
           renderLearnView();
@@ -9551,10 +9668,18 @@
       }
       if (normalizedTab === "review") renderReviewView();
       if (normalizedTab === "games" && window.SugboGames) window.SugboGames.renderHub();
-      if (normalizedTab === "dictionary") renderDictionaryView({ scrollCurrent: true });
+      if (normalizedTab === "dictionary") {
+        const dictList = document.getElementById("dictList");
+        const canReuseCardsDom = Boolean(opts.skipDictRerender && dictList && dictList.children.length > 0);
+        if (!canReuseCardsDom) {
+          renderDictionaryView({ scrollCurrent: true });
+        }
+      }
       if (normalizedTab === "lexicon" && window.SugboWolffDict) window.SugboWolffDict.renderView();
       if (normalizedTab === "account") renderAccountView();
-      syncAppBackgroundAudio();
+      if (!shouldSuspendForDict) {
+        syncAppBackgroundAudio();
+      }
       refreshLucideIcons(document.getElementById(`view-${normalizedTab}`));
     }
 
@@ -13267,6 +13392,85 @@
 
       window.__sugboSwitchTab = switchTab;
       window.__sugboShowToast = showToast;
+      window.__sugboCaptureNavContext = function captureNavContext() {
+        let openModal = null;
+        const cardModal = document.getElementById("cardModal");
+        const grammarModal = document.getElementById("grammarGuideModal");
+        const culturalModal = document.getElementById("culturalModal");
+        const wolffGuideModal = document.getElementById("wolffGuideModal");
+
+        if (cardModal && !cardModal.classList.contains("hidden")) {
+          const rankVal = Number(document.getElementById("modalWolffBtn")?.dataset.rank) || 0;
+          if (rankVal > 0) openModal = { type: "card", rank: rankVal };
+        } else if (grammarModal && !grammarModal.classList.contains("hidden")) {
+          const scrollBody = document.getElementById("ggScrollBody");
+          openModal = {
+            type: "grammar",
+            unitId: activeGrammarGuideState ? activeGrammarGuideState.unitId : 1,
+            lessonNum: activeGrammarGuideState ? activeGrammarGuideState.lessonNum : null,
+            scrollTop: scrollBody ? scrollBody.scrollTop : 0,
+          };
+        } else if (culturalModal && !culturalModal.classList.contains("hidden")) {
+          openModal = { type: "cultural" };
+        } else if (wolffGuideModal && !wolffGuideModal.classList.contains("hidden")) {
+          const guideBody = document.getElementById("wolffGuideBody");
+          openModal = {
+            type: "wolffGuide",
+            tab: window.SugboWolffDict && typeof window.SugboWolffDict.getActiveGuideTab === "function"
+              ? window.SugboWolffDict.getActiveGuideTab()
+              : "affixes",
+            scrollTop: guideBody ? guideBody.scrollTop : 0,
+          };
+        }
+
+        return {
+          tab: state.activeTab || "learn",
+          scrollY: window.scrollY || 0,
+          preservedGame: state.activeTab === "games" && isMiniGamePlaying,
+          openModal,
+        };
+      };
+
+      window.__sugboRestoreNavContext = function restoreNavContext(ctx) {
+        if (!ctx) {
+          switchTab("dictionary", { fromDictBack: true, skipDictRerender: true });
+          return;
+        }
+        const restoredSuspended = Boolean(
+          suspendedNavSession &&
+          suspendedNavSession.tab === ctx.tab &&
+          restoreSuspendedNavSession(ctx)
+        );
+        if (!restoredSuspended) {
+          const targetTab = ctx.tab === "session" ? "learn" : (ctx.tab || "dictionary");
+          switchTab(targetTab, {
+            fromDictBack: true,
+            skipDictRerender: targetTab === "dictionary",
+            skipMapMascotEntrance: true,
+            preserveScroll: true,
+          });
+          const targetScrollY = Number.isFinite(ctx.scrollY) ? ctx.scrollY : 0;
+          window.scrollTo(0, targetScrollY);
+        }
+
+        if (ctx.openModal) {
+          if (ctx.openModal.type === "card" && ctx.openModal.rank > 0) {
+            openCardModal(ctx.openModal.rank);
+          } else if (ctx.openModal.type === "grammar") {
+            openGrammarGuideModal(ctx.openModal.unitId, ctx.openModal.lessonNum);
+            if (Number.isFinite(ctx.openModal.scrollTop)) {
+              const targetModalScroll = ctx.openModal.scrollTop;
+              requestAnimationFrame(() => {
+                const sb = document.getElementById("ggScrollBody");
+                if (sb) sb.scrollTop = targetModalScroll;
+              });
+            }
+          } else if (ctx.openModal.type === "cultural") {
+            const cm = document.getElementById("culturalModal");
+            if (cm) cm.classList.remove("hidden");
+          }
+        }
+      };
 
       dictListEl.addEventListener("click", (e) => {
         const wolffJumpBtn = e.target.closest("[data-open-wolff-rank]");
@@ -13276,8 +13480,9 @@
           if (window.SugboFX) window.SugboFX.click();
           const rank = Number(wolffJumpBtn.dataset.openWolffRank);
           const word = wolffJumpBtn.dataset.openWolffWord || "";
+          const navCtx = window.__sugboCaptureNavContext();
           if (window.SugboWolffDict && typeof window.SugboWolffDict.openForCardRank === "function") {
-            window.SugboWolffDict.openForCardRank(rank, word);
+            window.SugboWolffDict.openForCardRank(rank, word, navCtx);
           }
           return;
         }
@@ -13314,9 +13519,10 @@
           const rank = Number(e.currentTarget.dataset.rank);
           const word = e.currentTarget.dataset.word || "";
           if (window.SugboFX) window.SugboFX.click();
+          const navCtx = window.__sugboCaptureNavContext();
           document.getElementById("cardModal").classList.add("hidden");
           if (window.SugboWolffDict && typeof window.SugboWolffDict.openForCardRank === "function") {
-            window.SugboWolffDict.openForCardRank(rank, word);
+            window.SugboWolffDict.openForCardRank(rank, word, navCtx);
           }
         });
       }

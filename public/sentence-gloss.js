@@ -1539,6 +1539,7 @@
   let popoverEl = null;
   let activeWordEl = null;
   let lastRequestId = 0;
+  let popoverOpenedScrollY = 0;
 
   function ensurePopoverEl() {
     if (popoverEl && document.body.contains(popoverEl)) return popoverEl;
@@ -1568,16 +1569,23 @@
   }
 
   function openInWolffDictionary(entryId, word) {
+    // Capture the user's exact return context BEFORE closing modals or switching tabs
+    const navCtx = typeof window.__sugboCaptureNavContext === "function"
+      ? window.__sugboCaptureNavContext()
+      : null;
     // Close any open modals cleanly first
     ["cardModal", "grammarGuideModal", "culturalModal", "wolffGuideModal"].forEach((mid) => {
       const m = document.getElementById(mid);
       if (m && !m.classList.contains("hidden")) m.classList.add("hidden");
     });
-    if (typeof window.__sugboSwitchTab === "function") {
-      window.__sugboSwitchTab("lexicon");
+    if (typeof window.__sugboSwitchTab === "function" && (!navCtx || navCtx.tab !== "lexicon")) {
+      window.__sugboSwitchTab("lexicon", {
+        fromDictRedirect: true,
+        preserveSession: Boolean(navCtx && (navCtx.tab === "session" || navCtx.preservedGame)),
+      });
     }
     if (window.SugboWolffDict && typeof window.SugboWolffDict.openEntryOrSearch === "function") {
-      window.SugboWolffDict.openEntryOrSearch(entryId, word);
+      window.SugboWolffDict.openEntryOrSearch(entryId, word, navCtx);
     }
   }
 
@@ -1688,6 +1696,7 @@
     if (activeWordEl) activeWordEl.classList.remove("is-active-gloss");
     activeWordEl = tokEl;
     activeWordEl.classList.add("is-active-gloss");
+    popoverOpenedScrollY = window.scrollY || 0;
 
     if (window.SugboFX && typeof window.SugboFX.click === "function") {
       window.SugboFX.click();
@@ -1767,10 +1776,11 @@
     // Close popover on scroll of main window or modal scroll containers
     window.addEventListener(
       "scroll",
-      () => {
-        if (popoverEl && !popoverEl.classList.contains("hidden")) {
-          closePopover();
-        }
+      (e) => {
+        if (!popoverEl || popoverEl.classList.contains("hidden")) return;
+        const isDocScroll = e.target === document || e.target === window || e.target === document.documentElement || e.target === document.body;
+        if (isDocScroll && Math.abs((window.scrollY || 0) - popoverOpenedScrollY) < 4) return;
+        closePopover();
       },
       { passive: true, capture: true }
     );
