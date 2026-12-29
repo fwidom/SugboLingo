@@ -1,13 +1,15 @@
-const SHELL_CACHE = 'sugbolingo-shell-v100';
+const SHELL_CACHE = 'sugbolingo-shell-v113';
 const ASSETS_CACHE = 'sugbolingo-assets-v1';
 
 const PRECACHE_URLS = [
   '/',
   '/fx-engine.js?v=34',
-  '/grammar-data.js?v=2',
-  '/archipelago-data.js?v=30',
-  '/archipelago-map.js?v=47',
+  '/grammar-data.js?v=3',
+  '/archipelago-data.js?v=31',
+  '/archipelago-map.js?v=48',
   '/games-engine.js?v=36',
+  '/sentence-gloss.js?v=1',
+  '/wolff-dictionary.js?v=10',
   '/manifest.webmanifest',
   '/favicon.ico?v=17',
   '/sugbolingo-logo.png?v=17',
@@ -119,20 +121,28 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  // Same-origin static assets (icons, manifest): cache-first with background refresh.
+  // Same-origin static assets (icons, manifest, dictionary archive): cache-first with safe network fallback.
   if (url.origin === self.location.origin) {
     event.respondWith(
       caches.match(request).then((cached) => {
-        const networkPromise = fetch(request)
-          .then((response) => {
-            if (response && response.ok) {
-              const copy = response.clone();
-              caches.open(SHELL_CACHE).then((cache) => cache.put(request, copy));
-            }
-            return response;
-          })
-          .catch(() => cached);
-        return cached || networkPromise;
+        if (cached) {
+          fetch(request)
+            .then((response) => {
+              if (response && response.ok) {
+                const copy = response.clone();
+                caches.open(SHELL_CACHE).then((cache) => cache.put(request, copy));
+              }
+            })
+            .catch(() => {});
+          return cached;
+        }
+        return fetch(request).then((response) => {
+          if (response && response.ok) {
+            const copy = response.clone();
+            caches.open(SHELL_CACHE).then((cache) => cache.put(request, copy));
+          }
+          return response;
+        });
       })
     );
     return;

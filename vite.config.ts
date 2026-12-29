@@ -79,6 +79,15 @@ export default defineConfig(() => {
                 return;
               }
             }
+            if (urlPath === '/wolff-dict.bin') {
+              const dictPath = path.resolve(__dirname, 'public/wolff-dict.bin');
+              if (fs.existsSync(dictPath)) {
+                res.setHeader('Content-Type', 'application/octet-stream');
+                res.setHeader('Cache-Control', 'public, max-age=3600');
+                fs.createReadStream(dictPath).pipe(res);
+                return;
+              }
+            }
             next();
           });
         },

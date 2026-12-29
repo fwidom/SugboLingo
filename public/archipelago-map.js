@@ -2632,7 +2632,17 @@
     document.getElementById("culturalIslandBadge").textContent = `${island.name} • ${landmark.region}`;
     document.getElementById("culturalTitle").textContent = landmark.name;
     document.getElementById("culturalSummary").textContent = landmark.summary;
-    document.getElementById("culturalPhraseCeb").textContent = landmark.phraseCeb;
+    const cebEl = document.getElementById("culturalPhraseCeb");
+    if (cebEl) {
+      if (window.SugboSentenceGloss && typeof window.SugboSentenceGloss.renderClickableSentence === "function") {
+        cebEl.innerHTML = window.SugboSentenceGloss.renderClickableSentence(landmark.phraseCeb, {
+          en: landmark.phraseEn || "",
+          tl: landmark.phraseTl || "",
+        });
+      } else {
+        cebEl.textContent = landmark.phraseCeb;
+      }
+    }
     document.getElementById("culturalPhraseEn").textContent = landmark.phraseEn;
     document.getElementById("culturalPhraseTl").textContent = landmark.phraseTl;
 

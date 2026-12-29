@@ -1,0 +1,1372 @@
+/* ============================================================================
+ * SugboLingo Wolff Cebuano Dictionary Engine (window.SugboWolffDict)
+ * - Loads all 22,160 entries (21,712 John U. Wolff 1972 + 448 supplemental
+ *   Wolff-style entries) from /wolff-dict.gz via native DecompressionStream.
+ * - Decluttered, instant search that does NOT discriminate between o/u, e/i,
+ *   or diacritics (matching Wolff's 3-vowel a/i/u phonemic system).
+ * - User-friendly entry rendering inspired by Rosas Dictionary:
+ *     plain-English verb class expansions, expanded abbreviations, numbered
+ *     senses, italic Cebuano examples + English glosses, derived sub-entries,
+ *     clickable cross-references, and an interactive Wolff Guidebook.
+ * - 100% coverage redirect from all 5,000 SugboLingo word cards via cardMap.
+ * ============================================================================ */
+(function () {
+  "use strict";
+
+  const DICT_URL = "/wolff-dict.bin?v=6";
+  const PAGE_SIZE = 24;
+
+  const POS_NAMES = {
+    v: "Verb",
+    n: "Noun",
+    a: "Adjective",
+    adj: "Adjective",
+    adv: "Adverb",
+    conj: "Conjunction",
+    prep: "Preposition",
+    pron: "Pronoun",
+    interj: "Interjection",
+    part: "Particle",
+    particle: "Particle",
+    num: "Numeral",
+    det: "Determiner",
+    voc: "Vocative",
+    nom: "Nominative",
+    gen: "Genitive",
+    dat: "Dative",
+    pl: "Plural",
+    "=": "Variant",
+  };
+
+  const DEFAULT_CONJ_ROLES = [
+    "Simple action (will / did) — subject performs a single, straightforward action",
+    "Ongoing or deliberate (will / is doing) — subject does this continuously, habitually, or on purpose",
+    "Ability or accidental (can / happened to) — subject is able to do this, manages to, or does it unintentionally",
+    "Repeated or thorough action (will / did) — subject does this repeatedly, thoroughly, or toward multiple targets",
+    "Causative (make or let someone do) — subject causes, asks, or allows someone else to do this",
+    "Causative ability (can cause / caused) — subject is able to cause or unintentionally brings this about",
+    "State or change (will become / became) — subject enters, experiences, or undergoes this condition",
+    "Developing or mutual state (getting / becoming) — condition develops gradually or happens together",
+    "Mutual action (doing together) — two or more people do this together or to each other",
+    "Joining in (do with someone) — subject initiates or joins someone else in doing this together",
+    "Direct target (will be / was acted on) — highlights the specific thing or person directly acted on",
+    "Directly affected (suffers or hit by) — highlights who or what experiences or is hit by this",
+    "Possible or accidental target (can be / was) — highlights what can be acted on or was acted on unintentionally",
+    "Place or recipient (where / to whom) — highlights the location where it happens or who receives it",
+    "Possible place or recipient (can be done at / to) — highlights where or to whom it can or accidentally happens",
+    "Unexpected encounter (happened to be) — highlights who or what is unexpectedly caught or affected by it",
+    "Reason or occasion (why it is done) — highlights the reason, motive, or trigger behind the action",
+    "Affected person (overtaken or impacted) — highlights who is overtaken, caught, or impacted by the event",
+    "Partial target (added to or taken from) — highlights something that a part is added to or removed from",
+    "Thing moved or instrument (will be / was moved or used) — highlights what is moved, given, or used as a tool",
+    "Instrument or means (used for) — highlights the specific tool, material, or means used for the action",
+    "Possible tool or conveyance (can be moved or used) — highlights what can be moved, given, or used for this",
+    "Cause of a state (what causes it) — highlights the thing or event that brings about this feeling or condition",
+    "Ongoing, habitual, or mutual (will / is doing) — continuous/deliberate action or done together with others",
+    "Place, recipient, or reason (where / to whom / why) — highlights the location, recipient, or reason for the action",
+    "Place, recipient, or affected target (where / to whom / affected) — highlights where, to whom, or who is affected by it",
+    "State or possible target (becomes / can be) — subject enters this state, or the object can/accidentally gets acted on",
+  ];
+
+  const GUIDE_FOCUS_AFFIXES = [
+    {
+      affix: "mu- / mi- / ni-",
+      role: "Simple doer focus",
+      meaning: "Highlights the person doing a single, quick, or future/past action (mu- = will, mi-/ni- = did).",
+      example: "lakat (walk) → mulakat (will walk), milakat (walked)",
+    },
+    {
+      affix: "mag- / nag-",
+      role: "Ongoing or habitual doer focus",
+      meaning: "Highlights the person doing a continuous, repeated, or deliberate action (mag- = will/usually, nag- = is/was doing).",
+      example: "lútù (cook) → maglútù (will cook), naglútù (is cooking)",
+    },
+    {
+      affix: "maka- / naka-",
+      role: "Ability or accidental doer focus",
+      meaning: "Means 'can', 'managed to', or 'happened to' do something (maka- = can/will manage, naka- = managed/happened to).",
+      example: "kítà (see) → makakítà (can see), nakakítà (happened to see)",
+    },
+    {
+      affix: "ma- / na-",
+      role: "State or involuntary change",
+      meaning: "Describes becoming a state, feeling an emotion, or something happening to the subject without trying.",
+      example: "lípay (happy) → nalípay (became happy) · húg (fall) → nahúg (fell)",
+    },
+    {
+      affix: "-un / gi-",
+      role: "Direct object focus",
+      meaning: "Puts the spotlight on the thing directly acted on (-un = will be done to it, gi- = was done to it).",
+      example: "bása (read) → basáhun (will be read), gibása (was read) · káun → kan-un (to be eaten)",
+    },
+    {
+      affix: "-an / gi-...-an",
+      role: "Place, recipient, or affected focus",
+      meaning: "Spotlights the location, the person receiving the action, or someone affected by it.",
+      example: "hátag (give) → hatágan (person given to) · palit (buy) → palitan (place to buy from)",
+    },
+    {
+      affix: "i- / gi-",
+      role: "Conveyance or tool focus",
+      meaning: "Spotlights the thing being moved, handed over, thrown, or used as an instrument.",
+      example: "hátag (give) → ihátag (thing to be given) · lábay (throw) → ilábay (thing to throw away)",
+    },
+    {
+      affix: "makig- / magka-",
+      role: "Mutual or joint action",
+      meaning: "Used when two or more people do something together, to each other, or gradually reach a state together.",
+      example: "isturya (talk) → makig-isturya (talk with someone) · kítà → nagkakítà (met each other)",
+    },
+  ];
+
+  const GUIDE_MEANING_AFFIXES = [
+    {
+      affix: "pa-",
+      title: "Causative (“make / let / have someone do”)",
+      meaning: "Turns an action into causing or allowing someone else to do it, or operating something.",
+      example: "káun (eat) → pakáun (feed) · lakat (walk) → palákat (run/operate a business)",
+    },
+    {
+      affix: "maN- / paN-",
+      title: "Plural, habitual, or thorough action",
+      meaning: "Adds a sense of doing something repeatedly, thoroughly, or in a group. The N blends with the root’s first letter (p/b → m, t/d/s → n, k → ng).",
+      example: "palit (buy) → mamalit (go shopping) · káun (eat) → mangáun (eat together)",
+    },
+    {
+      affix: "ka- / ka-...-an",
+      title: "Abstract nouns, collections, or places",
+      meaning: "Turns adjectives into qualities or nouns into a whole group or region.",
+      example: "lípay (happy) → kalípay (joy) · búkid (mountain) → kabukíran (mountains)",
+    },
+    {
+      affix: "pag-",
+      title: "Action noun (“the act of…”)",
+      meaning: "Turns almost any verb root into a noun naming the activity itself.",
+      example: "lakat (walk) → paglakat (walking) · lútù (cook) → paglútù (cooking)",
+    },
+    {
+      affix: "-in-",
+      title: "Result, manner, or language/style",
+      meaning: "Inserted after the first consonant to show the finished result, a way of doing something, or a language/style.",
+      example: "búhat (make) → binúhat (creation) · Sugbu (Cebu) → Sinugbuánun (Cebuano)",
+    },
+    {
+      affix: "tig- / tag- / taga-",
+      title: "Role, owner, price each, or origin",
+      meaning: "tig- = habitual doer; tag- = owner or amount each; taga- = person from a place.",
+      example: "bása → tigbása (reader) · balay → tagbalay (homeowner) · Sugbu → taga-Sugbu (from Cebu)",
+    },
+    {
+      affix: "hiN- / pala-",
+      title: "Fond of or prone to",
+      meaning: "Describes someone who loves doing something or tends to do it constantly.",
+      example: "lakat → hinglákat (fond of going out) · káun → hingáun (big eater) · inum → palainum (heavy drinker)",
+    },
+    {
+      affix: "tali- / -um-",
+      title: "About to happen / on the way",
+      meaning: "Shows an action or event that is just about to begin or is approaching.",
+      example: "lakat → talilákat / lumalákat (about to leave) · abut → umaábut (upcoming)",
+    },
+    {
+      affix: "Repeating syllables",
+      title: "Playful, casual, or “a little bit”",
+      meaning: "Doubling a root (or adding -ulu- like bulubalintung) softens the meaning into casual, repeated, or playful action.",
+      example: "lakat → lakatlakat (stroll around) · bátà → batàbátà (playful / protégé)",
+    },
+  ];
+
+  // Runtime state
+  let loadPromise = null;
+  let dictData = null; // { entries, cardMap, conjRoles }
+  let indexedEntries = null;
+  let anchorMap = new Map();
+  let idMap = new Map();
+  let headFoldMap = new Map();
+  let headAllMap = new Map();
+  let derivedFormMap = new Map();
+  let conjFormMap = new Map();
+
+  let uiWired = false;
+  let currentQuery = "";
+  let visibleCount = PAGE_SIZE;
+  let expandedIds = new Set();
+  let wotdPools = { noun: [], verb: [], adj: [] };
+  let wotdCache = { dateKey: "", items: [] };
+  let redirectBanner = null; // { cardWord, cardRank, entryHw, returnTab }
+  let focusedEntryId = null;
+  let guideActiveTab = "affixes";
+  let debounceTimer = null;
+
+  function escapeHtml(str) {
+    return String(str == null ? "" : str)
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;")
+      .replace(/'/g, "&#39;");
+  }
+
+  function stripDiacritics(str) {
+    return String(str || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+  }
+
+  // Vowel-insensitive & diacritic-insensitive folding: o <-> u, e <-> i
+  function foldWolff(str) {
+    return stripDiacritics(str)
+      .toLowerCase()
+      .replace(/o/g, "u")
+      .replace(/e/g, "i")
+      .replace(/[₀₁₂₃₄₅₆₇₈₉†*’'`]/g, "")
+      .trim();
+  }
+
+  function foldOrthoLoose(str) {
+    return foldWolff(str)
+      .replace(/ch/g, "ts")
+      .replace(/qu/g, "k")
+      .replace(/c(?=[au])/g, "k")
+      .replace(/c(?=[i])/g, "s")
+      .replace(/f/g, "p")
+      .replace(/v/g, "b")
+      .replace(/j/g, "dy")
+      .replace(/z/g, "s")
+      .replace(/ñ/g, "ny")
+      .replace(/ll/g, "ly")
+      .replace(/-/g, "");
+  }
+
+  function formatPosLabel(pos) {
+    if (!pos) return "";
+    return pos
+      .split(/\s*\/\s*/)
+      .map((p) => {
+        const clean = p.toLowerCase().replace(/[.\d]+$/g, "").trim();
+        return POS_NAMES[clean] || p;
+      })
+      .filter(Boolean)
+      .join(" · ");
+  }
+
+  function getConjRoleText(roleId) {
+    const roles = (dictData && Array.isArray(dictData.conjRoles) && dictData.conjRoles) || DEFAULT_CONJ_ROLES;
+    return roles[roleId] || "";
+  }
+
+  function renderConjugationsHtml(conjList, query) {
+    if (!Array.isArray(conjList) || !conjList.length) return "";
+    return `
+      <details class="wolff-conj-box rounded-xl border mt-3 mb-2">
+        <summary class="wolff-conj-summary flex items-center justify-between gap-2 px-3.5 py-2.5 cursor-pointer select-none">
+          <span class="text-[11px] font-extrabold uppercase tracking-wider wolff-pos-label">Verb Conjugations (${conjList.length})</span>
+          <i data-lucide="chevron-down" class="wolff-conj-chevron w-4 h-4 word-sub shrink-0 transition-transform duration-200"></i>
+        </summary>
+        <div class="wolff-conj-body px-3.5 pb-3 pt-2 divide-y wolff-divider border-t">
+          ${conjList
+            .map(([forms, _roleId, enText, tlText]) => {
+              const enLine = enText
+                ? `<div class="flex items-baseline gap-1.5 leading-snug"><span class="wolff-conj-lang shrink-0">EN</span><span class="word-body">${escapeHtml(enText)}</span></div>`
+                : "";
+              const tlLine = tlText
+                ? `<div class="flex items-baseline gap-1.5 leading-snug"><span class="wolff-conj-lang wolff-conj-lang-tl shrink-0">TL</span><span class="word-sub">${escapeHtml(tlText)}</span></div>`
+                : "";
+              return `
+                <div class="wolff-conj-row py-2 first:pt-0.5 last:pb-0.5 text-xs">
+                  <div class="font-extrabold word-headword text-[13.5px] leading-snug">${highlightHtml(forms, query)}</div>
+                  ${enLine || tlLine ? `<div class="mt-1 space-y-0.5">${enLine}${tlLine}</div>` : ""}
+                </div>
+              `;
+            })
+            .join("")}
+        </div>
+      </details>
+    `;
+  }
+
+  function cleanBaseHeadword(hw) {
+    return String(hw || "").split(/[,;]/)[0].replace(/[₀₁₂₃₄₅₆₇₈₉†*]/g, "").trim();
+  }
+
+  function expandWolffText(text, headword, expandAbbr = true) {
+    if (!text) return "";
+    const root = cleanBaseHeadword(headword);
+    let s = String(text);
+    if (root && s.includes("—")) {
+      s = s.replace(/—/g, root);
+    }
+    if (expandAbbr) {
+      s = s
+        .replace(/(^|[^\w])s\.o\.(?=$|[\s,.;:!?)])/g, "$1someone")
+        .replace(/(^|[^\w])s\.t\.(?=$|[\s,.;:!?)])/g, "$1something")
+        .replace(/(^|[^\w])k\.o\.(?=$|[\s,.;:!?)])/g, "$1kind of")
+        .replace(/(^|[^\w])s\.w\.(?=$|[\s,.;:!?)])/g, "$1somewhere")
+        .replace(/(^|[^\w])et al\.(?=$|[\s,.;:!?)])/g, "$1and others")
+        .replace(/(^|[^\w])e\.g\.(?=$|[\s,.;:!?)])/g, "$1for example");
+    }
+    return s.replace(/[ \t]{2,}/g, " ").replace(/\s+([,.;:!?])/g, "$1").trim();
+  }
+
+  // Highlight query matches without discriminating between o/u, e/i, or diacritics
+  function highlightHtml(text, query) {
+    const raw = String(text || "");
+    const qFold = foldWolff(query);
+    if (!qFold || qFold.length < 2) return escapeHtml(raw);
+
+    const chars = Array.from(raw);
+    let foldedStr = "";
+    const idxMap = [];
+    for (let i = 0; i < chars.length; i++) {
+      const fc = foldWolff(chars[i]);
+      for (let j = 0; j < fc.length; j++) {
+        foldedStr += fc[j];
+        idxMap.push(i);
+      }
+    }
+
+    const pos = foldedStr.indexOf(qFold);
+    if (pos === -1) return escapeHtml(raw);
+
+    const startChar = idxMap[pos];
+    const endChar = idxMap[Math.min(pos + qFold.length - 1, idxMap.length - 1)] + 1;
+    return (
+      escapeHtml(chars.slice(0, startChar).join("")) +
+      `<mark class="wolff-match-mark">${escapeHtml(chars.slice(startChar, endChar).join(""))}</mark>` +
+      escapeHtml(chars.slice(endChar).join(""))
+    );
+  }
+
+  async function decompressGzipResponse(res) {
+    const buf = await res.arrayBuffer();
+    const bytes = new Uint8Array(buf);
+    if (bytes.length < 2) {
+      throw new Error("Dictionary archive was empty.");
+    }
+    // Check for raw gzip header (0x1f 0x8b)
+    if (bytes[0] === 0x1f && bytes[1] === 0x8b) {
+      if (typeof DecompressionStream === "function") {
+        const ds = new DecompressionStream("gzip");
+        const stream = new Blob([buf]).stream().pipeThrough(ds);
+        const txt = await new Response(stream).text();
+        return JSON.parse(txt);
+      }
+      throw new Error("This browser does not support gzip DecompressionStream.");
+    }
+    // If already decompressed JSON (starts with '{' or whitespace before '{')
+    const text = new TextDecoder("utf-8").decode(buf).trim();
+    if (text.startsWith("{")) {
+      return JSON.parse(text);
+    }
+    throw new Error("Unexpected response format while loading dictionary.");
+  }
+
+  function buildSearchIndex(entries) {
+    anchorMap = new Map();
+    idMap = new Map();
+    headFoldMap = new Map();
+    headAllMap = new Map();
+    derivedFormMap = new Map();
+    conjFormMap = new Map();
+    const out = new Array(entries.length);
+
+    const indexVcList = (vcList, entry, sec) => {
+      if (!Array.isArray(vcList)) return;
+      for (const [formsStr, roleId, enStr, tlStr] of vcList) {
+        const parts = String(formsStr || "").split(/\s*·\s*/);
+        for (const p of parts) {
+          const fk = foldWolff(p);
+          if (fk) {
+            if (!conjFormMap.has(fk)) conjFormMap.set(fk, []);
+            const arr = conjFormMap.get(fk);
+            if (!arr.some((x) => x.entry.id === entry.id && x.roleId === roleId)) {
+              arr.push({ entry, sec, form: p, forms: formsStr, roleId, en: enStr || "", tl: tlStr || "" });
+            }
+          }
+        }
+      }
+    };
+
+    for (let i = 0; i < entries.length; i++) {
+      const e = entries[i];
+      idMap.set(e.id, e);
+      if (e.a) anchorMap.set(e.a.toLowerCase(), e);
+
+      const hwParts = e.hw.split(/[,;]/).map((p) => foldWolff(p.replace(/\(.*?\)/g, ""))).filter(Boolean);
+      const hwFold = hwParts[0] || foldWolff(e.hw);
+      const hwLoose = foldOrthoLoose(hwParts[0] || e.hw);
+
+      for (const hp of hwParts) {
+        if (!headFoldMap.has(hp)) headFoldMap.set(hp, e);
+        if (!headAllMap.has(hp)) headAllMap.set(hp, []);
+        headAllMap.get(hp).push(e);
+      }
+
+      if (e.vc) indexVcList(e.vc, e, null);
+
+      const derived = [];
+      const baseRoot = cleanBaseHeadword(e.hw);
+      if (e.sec) {
+        for (const sec of e.sec) {
+          if (sec.vc) indexVcList(sec.vc, e, sec);
+          if (sec.h) {
+            const expanded = sec.h.replace(/—/g, baseRoot);
+            derived.push(foldWolff(expanded));
+            const subHeads = expanded.split(/[,;]/);
+            for (const sh of subHeads) {
+              const trimmedSh = sh.replace(/\([^)]*\)/g, "").trim();
+              if (!trimmedSh || trimmedSh.includes(" ")) continue;
+              const sfk = foldWolff(trimmedSh);
+              if (sfk && !derivedFormMap.has(sfk)) {
+                derivedFormMap.set(sfk, { entry: e, sec });
+              }
+            }
+          }
+        }
+      }
+
+      const glossFold = e.gl ? foldWolff(e.gl.join(" ")) : "";
+      out[i] = {
+        e,
+        hwFold,
+        hwParts,
+        hwLoose,
+        derFold: derived.join(" "),
+        glFold: glossFold,
+      };
+    }
+
+    // Build rich Word of the Day pools (Noun, Verb, Adjective)
+    const nouns = [];
+    const verbs = [];
+    const adjs = [];
+    for (let i = 0; i < entries.length; i++) {
+      const e = entries[i];
+      if (!e || e.xr || e.ad || e.sup || !e.hw || e.hw.startsWith("*") || e.hw.startsWith("-") || e.hw.includes(" ")) continue;
+      const firstDef = e.sec?.[0]?.g?.[0]?.s?.[0]?.t;
+      if (!firstDef || firstDef.length < 3) continue;
+      const hasExample = (e.sec || []).some((sec) =>
+        (sec.g || []).some((g) => (g.s || []).some((s) => s.ex && s.ex.length > 0))
+      );
+      if (!hasExample) continue;
+      const primaryPos = String(e.pos || "")
+        .split(/\s*\/\s*/)[0]
+        .toLowerCase()
+        .replace(/[.\d]+$/g, "")
+        .trim();
+      if (primaryPos === "n") nouns.push(e);
+      else if (primaryPos === "v" && e.vc && e.vc.length >= 2) verbs.push(e);
+      else if (primaryPos === "a" || primaryPos === "adj") adjs.push(e);
+    }
+    wotdPools = { noun: nouns, verb: verbs, adj: adjs };
+    wotdCache = { dateKey: "", items: [] };
+    return out;
+  }
+
+  function hashString(str) {
+    let h = 2166136261;
+    for (let i = 0; i < str.length; i++) {
+      h ^= str.charCodeAt(i);
+      h = Math.imul(h, 16777619);
+    }
+    return h >>> 0;
+  }
+
+  function getLocalDateKey() {
+    const d = new Date();
+    const y = d.getFullYear();
+    const m = String(d.getMonth() + 1).padStart(2, "0");
+    const day = String(d.getDate()).padStart(2, "0");
+    return `${y}-${m}-${day}`;
+  }
+
+  function getWordsOfTheDay() {
+    const dateKey = getLocalDateKey();
+    if (wotdCache.dateKey === dateKey && wotdCache.items.length) {
+      return wotdCache.items;
+    }
+    const usedIds = new Set();
+    const pickFrom = (pool, salt) => {
+      if (!pool || !pool.length) return null;
+      const start = hashString(`${dateKey}:${salt}`) % pool.length;
+      for (let step = 0; step < pool.length; step++) {
+        const cand = pool[(start + step) % pool.length];
+        if (!usedIds.has(cand.id)) {
+          usedIds.add(cand.id);
+          return cand;
+        }
+      }
+      return pool[start];
+    };
+
+    const items = [];
+    const nounEntry = pickFrom(wotdPools.noun, "noun-of-the-day");
+    if (nounEntry) items.push({ entry: nounEntry, score: 100, wotdLabel: "Noun of the Day" });
+    const verbEntry = pickFrom(wotdPools.verb, "verb-of-the-day");
+    if (verbEntry) items.push({ entry: verbEntry, score: 100, wotdLabel: "Verb of the Day" });
+    const adjEntry = pickFrom(wotdPools.adj, "adjective-of-the-day");
+    if (adjEntry) items.push({ entry: adjEntry, score: 100, wotdLabel: "Adjective of the Day" });
+
+    wotdCache = { dateKey, items };
+    return items;
+  }
+
+  function ensureLoaded() {
+    if (indexedEntries) return Promise.resolve(dictData);
+    if (loadPromise) return loadPromise;
+
+    loadPromise = (async () => {
+      const res = await fetch(DICT_URL);
+      if (!res.ok) throw new Error(`HTTP ${res.status} loading dictionary`);
+      const data = await decompressGzipResponse(res);
+      dictData = data;
+      indexedEntries = buildSearchIndex(data.entries);
+      return data;
+    })().catch((err) => {
+      loadPromise = null;
+      throw err;
+    });
+
+    return loadPromise;
+  }
+
+  function searchEntries(query) {
+    if (!indexedEntries) return [];
+    const qRaw = String(query || "").trim();
+    if (!qRaw) {
+      return getWordsOfTheDay();
+    }
+
+    const qFold = foldWolff(qRaw);
+    const qLoose = foldOrthoLoose(qRaw);
+    const qLower = stripDiacritics(qRaw).toLowerCase().trim();
+    if (!qFold) return [];
+
+    const scored = [];
+    for (let i = 0; i < indexedEntries.length; i++) {
+      const it = indexedEntries[i];
+      const e = it.e;
+      let score = 0;
+
+      if (it.hwParts.includes(qFold)) {
+        score = e.xr ? 920 : e.ad ? 960 : 1000;
+      } else if (qLoose && it.hwLoose === qLoose) {
+        score = e.xr ? 860 : 940;
+      } else if (it.hwFold.startsWith(qFold)) {
+        score = 800 - Math.min(100, it.hwFold.length - qFold.length);
+      } else if (qLoose && qLoose.length >= 3 && it.hwLoose.startsWith(qLoose)) {
+        score = 720 - Math.min(100, it.hwLoose.length - qLoose.length);
+      } else if (it.derFold && it.derFold.includes(qFold)) {
+        score = 620;
+      } else if (qFold.length >= 3 && it.hwFold.includes(qFold)) {
+        score = 520;
+      } else if (qLower.length >= 3 && it.glFold && it.glFold.includes(qFold)) {
+        // Word-boundary boost for English gloss searches
+        const wordRe = new RegExp(`(?:^|[^a-z])${qFold.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}(?:$|[^a-z])`);
+        score = wordRe.test(it.glFold) ? 460 : 320;
+      }
+
+      if (score > 0) {
+        // Slight boost for non-supplement, main entries with richer senses
+        if (!e.sup && !e.ad && !e.xr) score += 12;
+        scored.push({ entry: e, score });
+      }
+    }
+
+    scored.sort((a, b) => b.score - a.score || a.entry.hw.length - b.entry.hw.length);
+    return scored;
+  }
+
+  function renderEntryCardHtml(entry, query, wotdLabel = "") {
+    const isExpanded = expandedIds.has(entry.id) || focusedEntryId === entry.id;
+    const posDisplay = formatPosLabel(entry.pos);
+    const previewGloss = entry.xr
+      ? `See ${entry.xr.l}`
+      : expandWolffText(
+          (entry.gl && entry.gl[0]) ||
+            (entry.sec?.[0]?.g?.[0]?.s?.[0]?.t) ||
+            "",
+          entry.hw,
+          true
+        );
+
+    const wotdEyebrowHtml = wotdLabel
+      ? `<div class="wolff-wotd-eyebrow text-[11px] font-black uppercase tracking-wider mb-1">${escapeHtml(wotdLabel)}</div>`
+      : "";
+
+    const rootBtnHtml = entry.r
+      ? `<button type="button" data-wolff-jump="${escapeHtml(entry.r)}" class="wolff-inline-link text-xs font-semibold">from ${escapeHtml(entry.r)} &rarr;</button>`
+      : "";
+
+    const suppLabelHtml = entry.sup
+      ? `<span class="text-[11px] font-semibold word-sub">Supplemental (Wolff style)</span>`
+      : entry.sp
+        ? `<span class="text-[11px] font-semibold word-sub">&dagger; Addenda</span>`
+        : "";
+
+    const metaBits = [];
+    if (posDisplay) metaBits.push(`<span class="wolff-pos-label text-[11px] font-extrabold uppercase tracking-wider">${escapeHtml(posDisplay)}</span>`);
+    if (rootBtnHtml) metaBits.push(rootBtnHtml);
+    if (suppLabelHtml) metaBits.push(suppLabelHtml);
+
+    if (!isExpanded) {
+      return `
+        <article class="wolff-entry-card surface-card rounded-2xl border-2 border-slate-200 hover:border-emerald-400 p-4 sm:p-5 transition cursor-pointer" data-wolff-toggle="${escapeHtml(entry.id)}">
+          <div class="flex items-start justify-between gap-3">
+            <div class="min-w-0 flex-1 space-y-1">
+              ${wotdEyebrowHtml}
+              <div class="flex items-baseline gap-2.5 flex-wrap">
+                <h3 class="wolff-headword word-headword text-xl sm:text-2xl font-extrabold tracking-tight leading-snug break-words">${highlightHtml(entry.hw, query)}</h3>
+                ${posDisplay ? `<span class="wolff-pos-label text-[11px] font-extrabold uppercase tracking-wider">${escapeHtml(posDisplay)}</span>` : ""}
+              </div>
+              ${previewGloss ? `<p class="word-body text-sm leading-relaxed line-clamp-2">${highlightHtml(previewGloss, query)}</p>` : ""}
+            </div>
+            <span class="p-1.5 rounded-xl word-sub shrink-0 mt-0.5" aria-hidden="true">
+              <i data-lucide="chevron-down" class="w-4 h-4"></i>
+            </span>
+          </div>
+        </article>
+      `;
+    }
+
+    // Expanded rich entry view (Rosas-inspired detailed readability)
+    let bodyHtml = "";
+    if (entry.xr) {
+      bodyHtml = `
+        <div class="wolff-divider mt-3 pt-3 border-t flex items-center gap-2 flex-wrap text-sm word-body">
+          <span>Variant form of</span>
+          <button type="button" data-wolff-jump="${escapeHtml(entry.xr.l)}" data-wolff-anchor="${escapeHtml(entry.xr.a || "")}" class="wolff-xref-btn inline-flex items-center gap-1 font-extrabold hover:underline underline-offset-2">
+            <span>${escapeHtml(entry.xr.l)}</span>
+            <span aria-hidden="true">&rarr;</span>
+          </button>
+        </div>
+      `;
+    } else if (entry.sec && entry.sec.length) {
+      const rootConjHtml = entry.vc ? renderConjugationsHtml(entry.vc, query) : "";
+      bodyHtml = `${rootConjHtml}<div class="mt-3.5 space-y-4">${entry.sec
+        .map((sec, sIdx) => {
+          const secHeading = sec.h
+            ? `<h4 class="wolff-subhead word-headword text-base sm:text-lg font-extrabold leading-snug mb-1.5">${highlightHtml(expandWolffText(sec.h, entry.hw, false), query)}</h4>`
+            : "";
+          const secConjHtml = sec.vc ? renderConjugationsHtml(sec.vc, query) : "";
+
+          const groupsHtml = (sec.g || [])
+            .map((grp, gIdx) => {
+              const gPos = grp.p ? formatPosLabel(grp.p) : "";
+
+              const groupHeader = gPos
+                ? `<div class="${gIdx > 0 ? "mt-3" : ""} mb-2">
+                     <span class="wolff-pos-label text-[11px] font-extrabold uppercase tracking-wider">${escapeHtml(gPos)}</span>
+                   </div>`
+                : "";
+
+              const sensesHtml = (grp.s || [])
+                .map((sense) => {
+                  const defText = sense.t
+                    ? `<div class="word-body text-[14.5px] leading-relaxed">${highlightHtml(expandWolffText(sense.t, entry.hw, true), query)}</div>`
+                    : "";
+
+                  const expandedSenseDef = sense.t ? expandWolffText(sense.t, entry.hw, true) : "";
+                  const examplesHtml =
+                    sense.ex && sense.ex.length
+                      ? `<div class="wolff-example-list mt-2 space-y-2 pl-3 border-l-2">
+                           ${sense.ex
+                             .map((ex) => {
+                               const cebEx = expandWolffText(ex.c, entry.hw, false);
+                               const enEx = ex.e ? expandWolffText(ex.e, entry.hw, true) : "";
+                               const cebHtml =
+                                 window.SugboSentenceGloss && typeof window.SugboSentenceGloss.renderClickableSentence === "function"
+                                   ? window.SugboSentenceGloss.renderClickableSentence(cebEx, {
+                                       en: enEx,
+                                       searchQuery: query,
+                                       wolffEntryId: entry.id,
+                                       wolffSenseText: expandedSenseDef,
+                                       wolffPos: grp.p || entry.pos || "",
+                                     })
+                                   : highlightHtml(cebEx, query);
+                               return `
+                               <div class="text-[13.5px] leading-relaxed space-y-0.5">
+                                 <p class="italic font-semibold word-headword">${cebHtml}</p>
+                                 ${enEx ? `<p class="word-sub">${highlightHtml(enEx, query)}</p>` : ""}
+                               </div>`;
+                             })
+                             .join("")}
+                         </div>`
+                      : "";
+
+                  const xrefsHtml =
+                    sense.xr && sense.xr.length
+                      ? `<div class="mt-2 flex items-center gap-2 flex-wrap text-xs word-sub">
+                           <span>See:</span>
+                           ${sense.xr
+                             .map(
+                               (x) =>
+                                 `<button type="button" data-wolff-jump="${escapeHtml(x.l)}" data-wolff-anchor="${escapeHtml(x.a || "")}" class="wolff-xref-btn font-bold hover:underline underline-offset-2">${escapeHtml(x.l)} &rarr;</button>`
+                             )
+                             .join("")}
+                         </div>`
+                      : "";
+
+                  if (sense.n) {
+                    return `
+                      <div class="flex items-start gap-2.5 mt-2.5">
+                        <span class="wolff-sense-num font-mono-num w-6 shrink-0 text-right font-extrabold text-xs pt-1">${escapeHtml(sense.n)}</span>
+                        <div class="flex-1 min-w-0">
+                          ${defText}
+                          ${examplesHtml}
+                          ${xrefsHtml}
+                        </div>
+                      </div>
+                    `;
+                  }
+                  return `
+                    <div class="mt-2">
+                      ${defText}
+                      ${examplesHtml}
+                      ${xrefsHtml}
+                    </div>
+                  `;
+                })
+                .join("");
+
+              return `<div>${groupHeader}${sensesHtml}</div>`;
+            })
+            .join("");
+
+          return `<div class="${sIdx > 0 ? "wolff-divider pt-4 border-t" : ""}">${secHeading}${secConjHtml}${groupsHtml}</div>`;
+        })
+        .join("")}</div>`;
+    }
+
+    return `
+      <article class="wolff-entry-card is-expanded surface-card rounded-2xl border-2 p-4 sm:p-6 shadow-sm" data-wolff-entry-id="${escapeHtml(entry.id)}">
+        <div class="flex items-start justify-between gap-3">
+          <div class="min-w-0 flex-1 space-y-1">
+            ${wotdEyebrowHtml}
+            ${metaBits.length ? `<div class="flex items-center gap-2.5 flex-wrap">${metaBits.join('<span class="word-sub opacity-50" aria-hidden="true">&middot;</span>')}</div>` : ""}
+            <h3 class="wolff-headword word-headword text-2xl sm:text-3xl font-black tracking-tight leading-snug break-words">${highlightHtml(entry.hw, query)}</h3>
+          </div>
+          <div class="flex items-center gap-1 shrink-0">
+            <button type="button" data-wolff-copy="${escapeHtml(entry.id)}" aria-label="Copy dictionary entry" title="Copy entry" class="wolff-icon-btn p-2 rounded-xl word-sub min-w-[40px] min-h-[40px] flex items-center justify-center transition">
+              <i data-lucide="copy" class="w-4 h-4"></i>
+            </button>
+            <button type="button" data-wolff-toggle="${escapeHtml(entry.id)}" aria-label="Collapse entry" title="Collapse" class="wolff-icon-btn p-2 rounded-xl word-sub min-w-[40px] min-h-[40px] flex items-center justify-center transition">
+              <i data-lucide="chevron-up" class="w-4 h-4"></i>
+            </button>
+          </div>
+        </div>
+        ${bodyHtml}
+      </article>
+    `;
+  }
+
+  function buildPlainTextCopy(entry) {
+    const lines = [entry.hw + (entry.pos ? ` (${entry.pos})` : "")];
+    if (entry.xr) {
+      lines.push(`= ${entry.xr.l}`);
+      return lines.join("\n");
+    }
+    const formatVcCopyLine = ([forms, _rId, enText, tlText]) => {
+      const parts = [];
+      if (enText) parts.push(`EN: ${enText}`);
+      if (tlText) parts.push(`TL: ${tlText}`);
+      return parts.length ? `  ${forms} — ${parts.join(" | ")}` : `  ${forms}`;
+    };
+    if (entry.vc && entry.vc.length) {
+      lines.push("Verb Conjugations:");
+      for (const row of entry.vc) {
+        lines.push(formatVcCopyLine(row));
+      }
+    }
+    for (const sec of entry.sec || []) {
+      if (sec.h) lines.push(`\n${expandWolffText(sec.h, entry.hw, false)}`);
+      if (sec.vc && sec.vc.length) {
+        lines.push("Verb Conjugations:");
+        for (const row of sec.vc) {
+          lines.push(formatVcCopyLine(row));
+        }
+      }
+      for (const g of sec.g || []) {
+        if (g.p) lines.push(formatPosLabel(g.p));
+        for (const s of g.s || []) {
+          const num = s.n ? `${s.n}. ` : "• ";
+          if (s.t) lines.push(`${num}${expandWolffText(s.t, entry.hw, true)}`);
+          for (const ex of s.ex || []) {
+            lines.push(`   ${ex.c} — ${ex.e}`);
+          }
+        }
+      }
+    }
+    return lines.join("\n");
+  }
+
+  function renderResults() {
+    const listEl = document.getElementById("wolffResultsList");
+    const statusWrap = document.getElementById("wolffStatusWrap");
+    const statusEl = document.getElementById("wolffStatusLine");
+    const moreWrap = document.getElementById("wolffLoadMoreWrap");
+    const bannerEl = document.getElementById("wolffRedirectBanner");
+    if (!listEl || !indexedEntries) return;
+
+    // Redirect context banner (when jumped from a word card)
+    if (bannerEl) {
+      if (redirectBanner) {
+        const sameForm = foldWolff(redirectBanner.cardWord) === foldWolff(cleanBaseHeadword(redirectBanner.entryHw));
+        const desc = sameForm
+          ? `Showing dictionary entry for word card <strong>${escapeHtml(redirectBanner.cardWord)}</strong>`
+          : `Word card <strong>${escapeHtml(redirectBanner.cardWord)}</strong> is defined under Wolff root <strong>${escapeHtml(redirectBanner.entryHw)}</strong>`;
+        bannerEl.innerHTML = `
+          <div class="wolff-redirect-card rounded-2xl border-2 px-4 py-3 flex items-center justify-between gap-3 flex-wrap">
+            <div class="text-xs sm:text-sm word-body leading-snug">${desc}</div>
+            <button type="button" id="wolffBackToCardBtn" class="wolff-xref-btn text-xs font-extrabold hover:underline underline-offset-2 whitespace-nowrap min-h-[36px] px-2">
+              &larr; Back to Cards
+            </button>
+          </div>
+        `;
+        bannerEl.classList.remove("hidden");
+        const backBtn = document.getElementById("wolffBackToCardBtn");
+        if (backBtn) {
+          backBtn.addEventListener("click", () => {
+            if (typeof window.__sugboSwitchTab === "function") {
+              window.__sugboSwitchTab("dictionary");
+            }
+          });
+        }
+      } else {
+        bannerEl.classList.add("hidden");
+        bannerEl.innerHTML = "";
+      }
+    }
+
+    let results = [];
+    const trimmed = currentQuery.trim();
+    if (focusedEntryId && !trimmed) {
+      const target = idMap.get(focusedEntryId);
+      if (target) results = [{ entry: target, score: 2000 }];
+    } else {
+      results = searchEntries(trimmed);
+      if (focusedEntryId && trimmed) {
+        const idx = results.findIndex((r) => r.entry.id === focusedEntryId);
+        if (idx > 0) {
+          const [item] = results.splice(idx, 1);
+          results.unshift(item);
+        } else if (idx === -1) {
+          const target = idMap.get(focusedEntryId);
+          if (target) results.unshift({ entry: target, score: 2000 });
+        }
+      }
+    }
+
+    if (statusWrap && statusEl) {
+      if (trimmed) {
+        statusEl.textContent = `${results.length.toLocaleString()} ${results.length === 1 ? "match" : "matches"} for “${trimmed}”`;
+        statusWrap.classList.remove("hidden");
+      } else {
+        statusEl.textContent = "";
+        statusWrap.classList.add("hidden");
+      }
+    }
+
+    if (!results.length) {
+      listEl.innerHTML = `
+        <div class="surface-card bg-white rounded-2xl border-2 border-slate-200 p-8 text-center space-y-2">
+          <p class="word-headword text-base font-extrabold">No matches found for “${escapeHtml(trimmed)}”</p>
+          <p class="word-sub text-xs sm:text-sm max-w-md mx-auto leading-relaxed">
+            Try searching by root word (for example, <em>lakat</em>, <em>gámit</em>, or <em>balay</em>) or an English meaning. Spelling with o/u, e/i, or without accents all match automatically.
+          </p>
+        </div>
+      `;
+      if (moreWrap) moreWrap.classList.add("hidden");
+      return;
+    }
+
+    const slice = results.slice(0, visibleCount);
+    listEl.innerHTML = slice.map((r) => renderEntryCardHtml(r.entry, trimmed, r.wotdLabel || "")).join("");
+
+    if (moreWrap) {
+      const rem = results.length - slice.length;
+      if (rem > 0) {
+        moreWrap.classList.remove("hidden");
+        const btn = document.getElementById("wolffLoadMoreBtn");
+        if (btn) btn.textContent = `Show more entries (${rem.toLocaleString()} remaining)`;
+      } else {
+        moreWrap.classList.add("hidden");
+      }
+    }
+
+    if (window.lucide && typeof window.lucide.createIcons === "function") {
+      try {
+        window.lucide.createIcons({ root: listEl });
+      } catch (_) {}
+    }
+  }
+
+  function renderGuideModal() {
+    const bodyEl = document.getElementById("wolffGuideBody");
+    if (!bodyEl) return;
+
+    document.querySelectorAll("[data-wolff-guide-tab]").forEach((btn) => {
+      const active = btn.dataset.wolffGuideTab === guideActiveTab;
+      btn.setAttribute("aria-selected", active ? "true" : "false");
+      btn.classList.toggle("is-active", active);
+    });
+
+    if (guideActiveTab === "affixes") {
+      bodyEl.innerHTML = `
+        <div class="space-y-5 text-xs sm:text-[13.5px] leading-relaxed word-body">
+          <div class="entry-field rounded-2xl p-4 space-y-1.5">
+            <h4 class="word-headword text-sm font-black">Why Affixes Matter in Cebuano</h4>
+            <p>
+              In Cebuano, a single root word (like <em>lakat</em> “walk” or <em>káun</em> “eat”) can become dozens of words simply by attaching prefixes, infixes, or suffixes.
+              Affixes do two jobs: they choose <strong>who or what the sentence spotlights (focus)</strong>, and they <strong>create new related meanings</strong>.
+            </p>
+          </div>
+
+          <div class="space-y-2">
+            <h4 class="text-[11px] font-extrabold uppercase tracking-wider word-sub">1. Verb Focus Affixes (Who or What Is the Spotlight?)</h4>
+            <div class="wolff-guide-table divide-y border rounded-2xl overflow-hidden">
+              ${GUIDE_FOCUS_AFFIXES.map(
+                (item) => `
+                  <div class="p-3.5 space-y-1">
+                    <div class="flex items-baseline gap-2 flex-wrap">
+                      <span class="wolff-pos-label font-mono text-xs sm:text-sm font-black">${escapeHtml(item.affix)}</span>
+                      <span class="word-headword font-extrabold text-xs sm:text-[13px]">${escapeHtml(item.role)}</span>
+                    </div>
+                    <p class="word-body text-xs sm:text-[13px]">${escapeHtml(item.meaning)}</p>
+                    <p class="italic word-sub text-xs">${escapeHtml(item.example)}</p>
+                  </div>
+                `
+              ).join("")}
+            </div>
+          </div>
+
+          <div class="space-y-2">
+            <h4 class="text-[11px] font-extrabold uppercase tracking-wider word-sub">2. Meaning-Changing Affixes (Building New Words)</h4>
+            <div class="wolff-guide-table divide-y border rounded-2xl overflow-hidden">
+              ${GUIDE_MEANING_AFFIXES.map(
+                (item) => `
+                  <div class="p-3.5 space-y-1">
+                    <div class="flex items-baseline gap-2 flex-wrap">
+                      <span class="wolff-pos-label font-mono text-xs sm:text-sm font-black">${escapeHtml(item.affix)}</span>
+                      <span class="word-headword font-extrabold text-xs sm:text-[13px]">${escapeHtml(item.title)}</span>
+                    </div>
+                    <p class="word-body text-xs sm:text-[13px]">${escapeHtml(item.meaning)}</p>
+                    <p class="italic word-sub text-xs">${escapeHtml(item.example)}</p>
+                  </div>
+                `
+              ).join("")}
+            </div>
+          </div>
+        </div>
+      `;
+      return;
+    }
+
+    if (guideActiveTab === "accents") {
+      bodyEl.innerHTML = `
+        <div class="space-y-4 text-xs sm:text-[13.5px] leading-relaxed word-body">
+          <div class="entry-field rounded-2xl p-4 space-y-2">
+            <h4 class="word-headword text-sm font-black">Three Vowels: a, i, u</h4>
+            <p>
+              John U. Wolff’s dictionary writes Cebuano with three vowels: <strong>a</strong>, <strong>i</strong> (for spoken <em>i / e</em>), and <strong>u</strong> (for spoken <em>u / o</em>).
+              You can search however you normally spell—<strong>o</strong> matches <strong>u</strong>, <strong>e</strong> matches <strong>i</strong>, and accent marks are optional.
+            </p>
+          </div>
+
+          <div class="space-y-2">
+            <h4 class="text-[11px] font-extrabold uppercase tracking-wider word-sub">How to Read Accent Marks</h4>
+            <div class="wolff-guide-table divide-y border rounded-2xl overflow-hidden">
+              <div class="p-3.5 flex items-baseline gap-3">
+                <span class="wolff-pos-label font-mono text-sm font-black w-20 shrink-0">á · í · ú</span>
+                <div>
+                  <strong class="word-headword">Long stressed vowel</strong>
+                  <p class="word-sub mt-0.5">Hold this syllable slightly longer and stress it: <em>bátà</em> (child), <em>káun</em> (eat), <em>maáyu</em> (good), <em>túig</em> (year).</p>
+                </div>
+              </div>
+              <div class="p-3.5 flex items-baseline gap-3">
+                <span class="wolff-pos-label font-mono text-sm font-black w-20 shrink-0">à · ì · ù</span>
+                <div>
+                  <strong class="word-headword">Glottal stop (short catch in the throat)</strong>
+                  <p class="word-sub mt-0.5">Ends the vowel crisply, like the break in “uh-oh”: <em>walà</em> (none), <em>dílì</em> (not), <em>bátà</em> (child), <em>bàbà</em> (mouth).</p>
+                </div>
+              </div>
+              <div class="p-3.5 flex items-baseline gap-3">
+                <span class="wolff-pos-label font-mono text-sm font-black w-20 shrink-0">No mark</span>
+                <div>
+                  <strong class="word-headword">Regular short-vowel stress</strong>
+                  <p class="word-sub mt-0.5">When there is no acute mark, stress falls on the <strong>last syllable</strong> if the second-to-last syllable is open (<em>lakat</em> = la-KÁT, <em>balay</em> = ba-LÁY), or on the <strong>second-to-last syllable</strong> if it ends in a consonant (<em>sulti</em> = SÚL-ti, <em>laktun</em> = LÁK-tun).</p>
+                </div>
+              </div>
+              <div class="p-3.5 flex items-baseline gap-3">
+                <span class="wolff-pos-label font-mono text-sm font-black w-20 shrink-0">- (hyphen)</span>
+                <div>
+                  <strong class="word-headword">Glottal stop after a consonant</strong>
+                  <p class="word-sub mt-0.5">Pause briefly between the consonant and vowel: <em>tan-aw</em> (look), <em>kan-un</em> (be eaten), <em>nag-inum</em> (drinking).</p>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div class="entry-field rounded-2xl p-4 space-y-2">
+            <h4 class="word-headword text-sm font-black">Why Accents Sometimes Move</h4>
+            <p>
+              Changing a word’s meaning or adding an affix can shift where stress lands:
+            </p>
+            <ul class="list-disc list-inside space-y-1.5 word-sub">
+              <li><strong class="word-headword">lakat</strong> (to walk) vs. <strong class="word-headword">lákat</strong> (going on foot) vs. <strong class="word-headword">palákat</strong> (running a business).</li>
+              <li><strong class="word-headword">mukáun</strong> (will eat, long <em>á</em>) vs. <strong class="word-headword">nagkaun</strong> (eating, stress moves to the end).</li>
+              <li>Adding <strong class="word-headword">-un</strong> or <strong class="word-headword">-an</strong> often shifts a long vowel onto the new second-to-last syllable: <em>bása</em> &rarr; <em>basáhun</em>, <em>gámit</em> &rarr; <em>gamítun</em>.</li>
+              <li>Adding linkers (<strong class="word-headword">-ng</strong>, <strong class="word-headword">-y</strong>) drops a final glottal stop: <em>bátà</em> &rarr; <em>bátang</em>, <em>walà</em> &rarr; <em>walay</em>.</li>
+            </ul>
+          </div>
+        </div>
+      `;
+      return;
+    }
+
+    // Reading Entries tab
+    bodyEl.innerHTML = `
+      <div class="space-y-4 text-xs sm:text-[13.5px] leading-relaxed word-body">
+        <div class="entry-field rounded-2xl p-4 space-y-1.5">
+          <h4 class="word-headword text-sm font-black">How Each Dictionary Entry Is Organized</h4>
+          <p>
+            Entries are grouped by <strong>root word</strong>. Under each root you will see its main meanings first, followed by common derived words built from that root.
+          </p>
+        </div>
+
+        <div class="wolff-guide-table divide-y border rounded-2xl overflow-hidden">
+          <div class="p-3.5 space-y-1">
+            <strong class="word-headword">Conjugated Verb Forms</strong>
+            <p class="word-sub">Right under a verb meaning, you will see ready-to-use affixed forms (like <em>mulakat · naglakat · makalakat</em> or <em>laktun · gilakat</em>) along with a short note telling you whether that form focuses on the doer, object, place, or thing conveyed.</p>
+          </div>
+          <div class="p-3.5 space-y-1">
+            <strong class="word-headword">Numbered Meanings &amp; Italic Examples</strong>
+            <p class="word-sub">Different senses of a word are numbered (1, 1a, 2…). Beneath each meaning, italic Cebuano sentences show how native speakers actually use the word, followed by the English translation.</p>
+          </div>
+          <div class="p-3.5 space-y-1">
+            <strong class="word-headword">Derived Words Below the Root</strong>
+            <p class="word-sub">Common derived words (such as <em>palákat</em>, <em>hinglákat</em>, <em>talilákat</em> under <em>lakat</em>) appear in separate sub-sections below the main root—and you can search for any of them directly.</p>
+          </div>
+          <div class="p-3.5 space-y-1">
+            <strong class="word-headword">Small Numbers (báta₁, báta₂) &amp; Links</strong>
+            <p class="word-sub">Small subscript numbers separate unrelated words that happen to be spelled the same. Tap any green link to jump straight to that related entry.</p>
+          </div>
+        </div>
+      </div>
+    `;
+  }
+
+  function openGuide(tab = "affixes") {
+    guideActiveTab = tab === "accents" || tab === "reading" ? tab : "affixes";
+    renderGuideModal();
+    const modal = document.getElementById("wolffGuideModal");
+    if (modal) {
+      modal.classList.remove("hidden");
+      const body = document.getElementById("wolffGuideBody");
+      if (body) body.scrollTop = 0;
+      if (window.lucide && typeof window.lucide.createIcons === "function") {
+        try { window.lucide.createIcons({ root: modal }); } catch (_) {}
+      }
+    }
+  }
+
+  function closeGuide() {
+    const modal = document.getElementById("wolffGuideModal");
+    if (modal) modal.classList.add("hidden");
+  }
+
+  function jumpToWord(label, anchorId) {
+    if (!indexedEntries) return;
+    let target = null;
+    if (anchorId && anchorMap.has(anchorId.toLowerCase())) {
+      target = anchorMap.get(anchorId.toLowerCase());
+    }
+    if (!target) {
+      const cleaned = cleanBaseHeadword(label);
+      const folded = foldWolff(cleaned);
+      target = headFoldMap.get(folded);
+    }
+
+    const input = document.getElementById("wolffSearchInput");
+    const clearBtn = document.getElementById("wolffClearSearchBtn");
+    const searchLabel = target ? cleanBaseHeadword(target.hw) : cleanBaseHeadword(label);
+
+    redirectBanner = null;
+    currentQuery = searchLabel;
+    visibleCount = PAGE_SIZE;
+    focusedEntryId = target ? target.id : null;
+    expandedIds.clear();
+    if (target) expandedIds.add(target.id);
+
+    if (input) input.value = searchLabel;
+    if (clearBtn) clearBtn.classList.toggle("hidden", !searchLabel);
+    renderResults();
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  }
+
+  function wireUiOnce() {
+    if (uiWired) return;
+    uiWired = true;
+
+    const input = document.getElementById("wolffSearchInput");
+    const clearBtn = document.getElementById("wolffClearSearchBtn");
+    const guideBtn = document.getElementById("wolffGuideBtn");
+    const loadMoreBtn = document.getElementById("wolffLoadMoreBtn");
+    const listEl = document.getElementById("wolffResultsList");
+    const guideModal = document.getElementById("wolffGuideModal");
+    const closeGuideBtn = document.getElementById("closeWolffGuideModal");
+
+    if (input) {
+      input.addEventListener("input", () => {
+        const val = input.value;
+        if (clearBtn) clearBtn.classList.toggle("hidden", !val.trim());
+        clearTimeout(debounceTimer);
+        debounceTimer = setTimeout(() => {
+          currentQuery = val;
+          visibleCount = PAGE_SIZE;
+          focusedEntryId = null;
+          redirectBanner = null;
+          expandedIds.clear();
+          // Auto-expand top match if exact headword match!
+          if (indexedEntries && val.trim()) {
+            const top = searchEntries(val.trim())[0];
+            if (top && top.score >= 900) expandedIds.add(top.entry.id);
+          }
+          renderResults();
+        }, 90);
+      });
+    }
+
+    if (clearBtn) {
+      clearBtn.addEventListener("click", () => {
+        if (input) {
+          input.value = "";
+          input.focus();
+        }
+        clearBtn.classList.add("hidden");
+        currentQuery = "";
+        visibleCount = PAGE_SIZE;
+        focusedEntryId = null;
+        redirectBanner = null;
+        expandedIds.clear();
+        renderResults();
+      });
+    }
+
+    if (guideBtn) {
+      guideBtn.addEventListener("click", () => {
+        if (window.SugboFX) window.SugboFX.click();
+        openGuide("affixes");
+      });
+    }
+
+    if (loadMoreBtn) {
+      loadMoreBtn.addEventListener("click", () => {
+        visibleCount += PAGE_SIZE;
+        renderResults();
+      });
+    }
+
+    if (listEl) {
+      listEl.addEventListener("click", (e) => {
+        const jumpBtn = e.target.closest("[data-wolff-jump]");
+        if (jumpBtn) {
+          e.stopPropagation();
+          if (window.SugboFX) window.SugboFX.click();
+          jumpToWord(jumpBtn.dataset.wolffJump || "", jumpBtn.dataset.wolffAnchor || "");
+          return;
+        }
+        const copyBtn = e.target.closest("[data-wolff-copy]");
+        if (copyBtn) {
+          e.stopPropagation();
+          const entry = idMap.get(copyBtn.dataset.wolffCopy);
+          if (entry && navigator.clipboard && navigator.clipboard.writeText) {
+            navigator.clipboard.writeText(buildPlainTextCopy(entry)).catch(() => {});
+            if (typeof window.__sugboShowToast === "function") {
+              window.__sugboShowToast(`Copied “${entry.hw}”`);
+            }
+          }
+          return;
+        }
+        const toggleEl = e.target.closest("[data-wolff-toggle]");
+        if (toggleEl) {
+          const id = toggleEl.dataset.wolffToggle;
+          if (!id) return;
+          if (expandedIds.has(id) || focusedEntryId === id) {
+            expandedIds.delete(id);
+            if (focusedEntryId === id) focusedEntryId = null;
+          } else {
+            expandedIds.add(id);
+          }
+          renderResults();
+        }
+      });
+    }
+
+    if (closeGuideBtn) closeGuideBtn.addEventListener("click", closeGuide);
+    if (guideModal) {
+      guideModal.addEventListener("click", (e) => {
+        if (e.target === guideModal) closeGuide();
+      });
+      guideModal.querySelectorAll("[data-wolff-guide-tab]").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          guideActiveTab = btn.dataset.wolffGuideTab || "affixes";
+          renderGuideModal();
+        });
+      });
+    }
+  }
+
+  async function renderView() {
+    wireUiOnce();
+    const listEl = document.getElementById("wolffResultsList");
+    const statusWrap = document.getElementById("wolffStatusWrap");
+    const statusEl = document.getElementById("wolffStatusLine");
+    if (!indexedEntries) {
+      if (statusWrap) statusWrap.classList.remove("hidden");
+      if (statusEl) statusEl.textContent = "Loading Wolff Cebuano dictionary (22,160 entries)…";
+      if (listEl) {
+        listEl.innerHTML = `
+          <div class="surface-card bg-white rounded-2xl border-2 border-slate-200 p-8 text-center space-y-2">
+            <div class="w-8 h-8 mx-auto rounded-full border-4 border-emerald-200 border-t-emerald-500 animate-spin"></div>
+            <p class="word-headword text-sm font-extrabold">Opening Wolff’s Cebuano Dictionary…</p>
+            <p class="word-sub text-xs">Indexing 22,160 entries for instant offline search</p>
+          </div>
+        `;
+      }
+      try {
+        await ensureLoaded();
+      } catch (err) {
+        if (statusWrap) statusWrap.classList.remove("hidden");
+        if (statusEl) statusEl.textContent = "Dictionary failed to load";
+        if (listEl) {
+          listEl.innerHTML = `
+            <div class="surface-card bg-white rounded-2xl border-2 border-rose-200 p-6 text-center space-y-3">
+              <p class="word-headword text-sm font-extrabold text-rose-600">Could not load dictionary archive</p>
+              <p class="word-sub text-xs">${escapeHtml(err && err.message ? err.message : "Please try again.")}</p>
+              <button type="button" id="wolffRetryLoadBtn" class="wolff-card-jump-btn inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-extrabold min-h-[38px] transition">
+                <span>Try Again</span>
+              </button>
+            </div>
+          `;
+          const retryBtn = document.getElementById("wolffRetryLoadBtn");
+          if (retryBtn) {
+            retryBtn.addEventListener("click", () => {
+              loadPromise = null;
+              renderView();
+            });
+          }
+        }
+        return;
+      }
+    }
+    renderResults();
+  }
+
+  // Open the dictionary directly to the exact entry for any of the 5,000 word cards!
+  async function openForCardRank(rank, cardWord) {
+    wireUiOnce();
+    if (typeof window.__sugboSwitchTab === "function") {
+      window.__sugboSwitchTab("lexicon");
+    }
+    await renderView();
+    if (!dictData || !indexedEntries) return;
+
+    const entryIdx = dictData.cardMap ? dictData.cardMap[rank - 1] : -1;
+    let target = entryIdx >= 0 ? dictData.entries[entryIdx] : null;
+    if (!target && cardWord) {
+      const hits = searchEntries(cardWord);
+      if (hits.length) target = hits[0].entry;
+    }
+
+    const input = document.getElementById("wolffSearchInput");
+    const clearBtn = document.getElementById("wolffClearSearchBtn");
+
+    if (target) {
+      const displayTerm = cleanBaseHeadword(target.hw);
+      currentQuery = "";
+      if (input) input.value = "";
+      if (clearBtn) clearBtn.classList.add("hidden");
+      focusedEntryId = target.id;
+      expandedIds.clear();
+      expandedIds.add(target.id);
+      redirectBanner = {
+        cardWord: cardWord || displayTerm,
+        cardRank: rank,
+        entryHw: target.hw,
+      };
+      renderResults();
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    } else if (cardWord) {
+      currentQuery = cardWord;
+      if (input) input.value = cardWord;
+      if (clearBtn) clearBtn.classList.remove("hidden");
+      focusedEntryId = null;
+      redirectBanner = null;
+      renderResults();
+    }
+  }
+
+  function lookupWord(word) {
+    if (!indexedEntries) return null;
+    const fk = foldWolff(word);
+    if (!fk) return null;
+    const heads = headAllMap.get(fk) || [];
+    const derived = derivedFormMap.get(fk) || null;
+    const conjs = conjFormMap.get(fk) || [];
+    if (!heads.length && !derived && !conjs.length) return null;
+    return { heads, derived, conj: conjs[0] || null, conjs };
+  }
+
+  function getEntryById(id) {
+    return idMap.get(id) || null;
+  }
+
+  function isLoaded() {
+    return Boolean(indexedEntries);
+  }
+
+  async function openEntryOrSearch(entryId, word) {
+    wireUiOnce();
+    if (!indexedEntries) {
+      await renderView();
+    }
+    if (!indexedEntries) return;
+    const input = document.getElementById("wolffSearchInput");
+    const clearBtn = document.getElementById("wolffClearSearchBtn");
+    const target = entryId ? idMap.get(entryId) : (word ? headFoldMap.get(foldWolff(word)) : null);
+    if (target) {
+      currentQuery = "";
+      if (input) input.value = "";
+      if (clearBtn) clearBtn.classList.add("hidden");
+      focusedEntryId = target.id;
+      expandedIds.clear();
+      expandedIds.add(target.id);
+      redirectBanner = null;
+      renderResults();
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    } else if (word) {
+      currentQuery = word;
+      if (input) input.value = word;
+      if (clearBtn) clearBtn.classList.remove("hidden");
+      focusedEntryId = null;
+      redirectBanner = null;
+      expandedIds.clear();
+      const top = searchEntries(word)[0];
+      if (top && top.score >= 900) expandedIds.add(top.entry.id);
+      renderResults();
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    }
+  }
+
+  window.SugboWolffDict = {
+    renderView,
+    openForCardRank,
+    openEntryOrSearch,
+    openGuide,
+    ensureLoaded,
+    isLoaded,
+    lookupWord,
+    getEntryById,
+    getConjRole: getConjRoleText,
+    foldWolff,
+  };
+})();
