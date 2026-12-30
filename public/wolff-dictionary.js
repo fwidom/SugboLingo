@@ -13,7 +13,7 @@
 (function () {
   "use strict";
 
-  const DICT_URL = "/wolff-dict.bin?v=9";
+  const DICT_URL = "/wolff-dict.bin?v=11";
   const PAGE_SIZE = 24;
 
   const POS_NAMES = {
@@ -302,15 +302,13 @@
         </summary>
         <div class="wolff-conj-box wolff-conj-body rounded-xl border mt-2 px-3.5 py-2.5 divide-y wolff-divider">
           ${conjList
-            .map(([forms, _roleId, enText, tlText, senseNum]) => {
+            .map(([forms, _roleId, enText, _tlText, senseNum]) => {
+              // Note: The developer has decided to remove Tagalog translations of verb conjugations for simplicity.
               const senseBadge = senseNum
                 ? `<span class="wolff-conj-sense font-mono-num shrink-0">${escapeHtml(senseNum)}</span>`
                 : "";
               const enLine = enText
                 ? `<div class="flex items-baseline gap-1.5 leading-snug"><span class="wolff-conj-lang shrink-0">EN</span><span class="word-body">${escapeHtml(enText)}</span></div>`
-                : "";
-              const tlLine = tlText
-                ? `<div class="flex items-baseline gap-1.5 leading-snug"><span class="wolff-conj-lang wolff-conj-lang-tl shrink-0">TL</span><span class="word-sub">${escapeHtml(tlText)}</span></div>`
                 : "";
               return `
                 <div class="wolff-conj-row py-2 first:pt-0.5 last:pb-0.5 text-xs">
@@ -318,7 +316,7 @@
                     ${senseBadge}
                     <div class="font-extrabold word-headword text-[13.5px] leading-snug">${highlightHtml(forms, query)}</div>
                   </div>
-                  ${enLine || tlLine ? `<div class="mt-1 space-y-0.5">${enLine}${tlLine}</div>` : ""}
+                  ${enLine ? `<div class="mt-1 space-y-0.5">${enLine}</div>` : ""}
                 </div>
               `;
             })

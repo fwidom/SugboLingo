@@ -1,7 +1,7 @@
 import fs from "fs";
 import path from "path";
 import zlib from "zlib";
-import { EN_IRREGULAR, TL_VERB_IRREG } from "./data/en-tl-verb-lexicon.mjs";
+import { EN_IRREGULAR, TL_VERB_IRREG, EN_TO_TL_ROOT } from "./data/en-tl-verb-lexicon.mjs";
 import { TL_PARADIGM_OVERRIDES, CEB_TO_TL_VERBS } from "./data/ceb-to-tl-verbs.mjs";
 
 const ROOT = process.cwd();
@@ -115,6 +115,20 @@ function stripFinalGrave(word) {
   const last = vowels[vowels.length - 1];
   if (!last.grave) return word;
   return word.slice(0, last.start) + last.base + word.slice(last.end);
+}
+
+// Wolff (1972) rule: polysyllabic words NEVER take a final-syllable acute accent.
+// Strip any acute on the last vowel when a monosyllabic or final-acute root is affixed.
+function stripFinalSyllableAcute(word) {
+  if (!word) return word;
+  return word.normalize("NFC").split(/(\s+)/).map((tok) => {
+    if (!tok || /^\s+$/.test(tok)) return tok;
+    const vowels = findVowels(tok);
+    if (vowels.length < 2) return tok;
+    const last = vowels[vowels.length - 1];
+    if (!last.acute) return tok;
+    return (tok.slice(0, last.start) + last.base + tok.slice(last.end)).normalize("NFC");
+  }).join("");
 }
 
 function applyLeftShift(word) {
@@ -344,19 +358,19 @@ function makePrefForm(pref, stem, shiftRight, entryExMap, corpusMap, mode = "roo
   if (mode === "p_base" && /^p/i.test(stem)) {
     const s = shiftRight ? stripAcuteAndCaron(stem) : stem;
     if (pref === "mu" || pref === "mag") {
-      return lookupOracle("m" + s.slice(1), stem, "", "", entryExMap, corpusMap);
+      return stripFinalSyllableAcute(lookupOracle("m" + s.slice(1), stem, "", "", entryExMap, corpusMap));
     }
     if (pref === "mi" || pref === "nag") {
-      return lookupOracle("n" + s.slice(1), stem, "", "", entryExMap, corpusMap);
+      return stripFinalSyllableAcute(lookupOracle("n" + s.slice(1), stem, "", "", entryExMap, corpusMap));
     }
   }
-  return lookupOracle(applyPrefix(pref, stem, shiftRight), stem, pref, "", entryExMap, corpusMap);
+  return stripFinalSyllableAcute(lookupOracle(applyPrefix(pref, stem, shiftRight), stem, pref, "", entryExMap, corpusMap));
 }
 
 function makeSuffForm(pref, stem, suffix, shiftRight, entryExMap, corpusMap) {
   if (stem.includes(" ")) return null;
   const base = pref ? applyPrefix(pref, stem, shiftRight) : stem;
-  return lookupOracle(applyCebSuffix(base, suffix, shiftRight), stem, pref, suffix, entryExMap, corpusMap);
+  return stripFinalSyllableAcute(lookupOracle(applyCebSuffix(base, suffix, shiftRight), stem, pref, suffix, entryExMap, corpusMap));
 }
 
 function makeSuffPair(pref1, pref2, stem, suffix, shiftRight, entryExMap, corpusMap) {
@@ -636,7 +650,8 @@ const BAD_START_WORDS = new Set([
   "the", "a", "an", "this", "that", "these", "those", "which", "who", "whom", "whose", "what",
   "how", "why", "not", "no", "never", "only", "just", "also", "very", "too", "so", "than", "then",
   "there", "here", "one", "some", "any", "each", "every", "all", "both", "much", "many", "such",
-  "to", "up", "down", "out", "off", "over", "under", "through", "between", "among", "s", "st", "so"
+  "to", "up", "down", "out", "off", "over", "under", "through", "between", "among", "s", "st", "so",
+  "usually", "especially", "commonly", "generally", "normally", "often", "always", "sometimes", "rarely", "seldom"
 ]);
 
 const DANGLING_END_WORDS = new Set([
@@ -716,8 +731,89 @@ const LIKELY_NON_VERB_START = new Set([
   "pregnant", "naked", "bare", "empty", "crowded", "steep", "flat", "round", "square", "pointed",
   "blunt", "slippery", "sticky", "oily", "greasy", "muddy", "dusty", "smoky", "foggy", "cloudy",
   "sunny", "windy", "rainy", "stormy", "calm", "fresh", "stale", "rotten", "spoiled", "fragrant",
-  "smelly", "itchy", "sore", "painful", "numb", "blind", "deaf", "mute", "lame", "bald", "hairy"
+  "smelly", "itchy", "sore", "painful", "numb", "blind", "deaf", "mute", "lame", "bald", "hairy",
+  "tough", "careless", "moldy", "dusty", "rusty", "cloudy", "murky", "foul", "bitter", "sour",
+  "crisp", "crispy", "brittle", "fragile", "sturdy", "solid", "hollow", "dense", "sparse", "scarce",
+  "abundant", "excessive", "sudden", "abrupt", "gradual", "steady", "constant", "frequent", "rare",
+  "common", "ordinary", "unusual", "strange", "odd", "weird", "funny", "comical", "serious", "grave",
+  "severe", "strict", "harsh", "mild", "gentle", "polite", "courteous", "vulgar", "obscene", "coarse",
+  "fine", "delicate", "tender", "juicy", "greasy", "oily", "watery", "runny", "gooey", "gummy",
+  "chewy", "stringy", "fibrous", "gritty", "sandy", "stony", "rocky", "hilly", "steep", "level",
+  "even", "uneven", "slanted", "tilted", "crooked", "twisted", "tangled", "messy", "untidy", "neat",
+  "tidy", "orderly", "chaotic", "wild", "tame", "fierce", "ferocious", "timid", "cowardly", "bold",
+  "daring", "reckless", "cautious", "careful", "alert", "vigilant", "heedless", "negligent", "sloppy",
+  "clumsy", "awkward", "graceful", "elegant", "handsome", "attractive", "charming", "ugly", "homely",
+  "pale", "flushed", "rosy", "tanned", "swarthy", "fair", "brunette", "blonde", "gray", "grey",
+  "brown", "orange", "purple", "violet", "pink", "gold", "silver", "shiny", "glossy", "dull",
+  "faded", "stained", "spotted", "striped", "checkered", "plain", "fancy", "ornate", "lavish",
+  "frugal", "thrifty", "stingy", "greedy", "selfish", "generous", "charitable", "helpful", "kind",
+  "friendly", "hostile", "jealous", "envious", "spiteful", "malicious", "wicked", "evil", "sinful",
+  "holy", "sacred", "pious", "devout", "faithful", "loyal", "honest", "truthful", "sincere", "frank",
+  "blunt", "secretive", "sly", "crafty", "tricky", "deceitful", "false", "fake", "phony", "genuine",
+  "real", "authentic", "valid", "legal", "illegal", "lawful", "proper", "improper", "fitting",
+  "suitable", "appropriate", "apt", "capable", "able", "unable", "competent", "skilled", "skillful",
+  "expert", "adept", "clumsy", "inept", "ignorant", "dumb", "silly", "absurd", "ridiculous", "mad",
+  "insane", "crazy", "senile", "forgetful", "absent-minded", "attentive", "obedient", "disobedient",
+  "stubborn", "obstinate", "headstrong", "willful", "rebellious", "unruly", "naughty", "mischievous",
+  "playful", "lively", "energetic", "active", "inactive", "sluggish", "lethargic", "listless", "idle",
+  "industrious", "hardworking", "ambitious", "eager", "keen", "enthusiastic", "indifferent", "apathetic",
+  "reluctant", "unwilling", "willing", "ready", "prepared", "unprepared", "prone", "liable", "likely",
+  "unlikely", "certain", "uncertain", "doubtful", "dubious", "suspicious", "wary", "fearful", "timid",
+  "nervous", "tense", "relaxed", "peaceful", "tranquil", "serene", "still", "motionless", "restless",
+  "uneasy", "uncomfortable", "comfortable", "cozy", "snug", "spacious", "roomy", "cramped", "crowded",
+  "congested", "packed", "jammed", "stuck", "trapped", "stranded", "lost", "missing", "absent",
+  "present", "available", "unavailable", "scarce", "abundant", "plentiful", "ample", "sufficient",
+  "enough", "insufficient", "short", "lacking", "deficient", "excessive", "extra", "spare", "surplus",
+  "leftover", "remaining", "complete", "incomplete", "whole", "entire", "total", "partial", "half",
+  "double", "triple", "single", "sole", "alone", "lonely", "solitary", "isolated", "remote", "distant",
+  "close", "near", "nearby", "adjacent", "next", "opposite", "contrary", "different", "distinct",
+  "separate", "similar", "alike", "identical", "equal", "unequal", "superior", "inferior", "better",
+  "worse", "best", "worst", "main", "chief", "primary", "secondary", "minor", "major", "important",
+  "trivial", "petty", "worthless", "valuable", "precious", "dear", "expensive", "costly", "cheap",
+  "inexpensive", "free", "worth", "due", "overdue", "late", "tardy", "early", "prompt", "punctual",
+  "timely", "untimely", "premature", "ripe", "unripe", "overripe", "green", "raw", "undercooked",
+  "overcooked", "burnt", "charred", "scorched", "scalded", "frozen", "chilled", "lukewarm", "tepid",
+  "boiling", "steaming", "smoking", "blazing", "glowing", "burning", "fiery", "icy", "frosty", "chilly",
+  "breezy", "drafty", "stuffy", "humid", "muggy", "damp", "moist", "soggy", "soaked", "drenched",
+  "parched", "arid", "barren", "fertile", "lush", "luxuriant", "dense", "overgrown", "weedy", "bare",
+  "naked", "nude", "bald", "hairless", "shaggy", "bushy", "furry", "feathery", "scaly", "slimy",
+  "sticky", "tacky", "gooey", "slippery", "slick", "greasy", "oily", "soapy", "foamy", "frothy",
+  "bubbly", "fizzy", "flat", "stale", "rancid", "putrid", "foul", "fetid", "musty", "moldy", "mildewed",
+  "wormy", "maggoty", "infested", "contaminated", "polluted", "tainted", "poisonous", "toxic", "venomous",
+  "deadly", "fatal", "lethal", "mortal", "harmful", "harmless", "safe", "dangerous", "risky", "hazardous",
+  "treacherous", "perilous", "secure", "insecure", "stable", "unstable", "shaky", "wobbly", "rickety",
+  "flimsy", "frail", "delicate", "fragile", "brittle", "weak", "feeble", "infirm", "sickly", "unwell",
+  "ill", "ailing", "diseased", "infected", "inflamed", "swollen", "bloated", "puffy", "bruised",
+  "scarred", "maimed", "crippled", "lame", "paralyzed", "numb", "stiff", "cramped", "sore", "tender",
+  "aching", "painful", "itchy", "ticklish", "dizzy", "giddy", "lightheaded", "nauseous", "queasy",
+  "faint", "unconscious", "comatose", "asleep", "awake", "drowsy", "sleepy", "groggy", "weary",
+  "exhausted", "fatigued", "worn", "spent", "drained", "breathless", "winded", "panting", "gasping",
+  "hoarse", "husky", "raspy", "shrill", "piercing", "deafening", "loud", "noisy", "boisterous", "rowdy",
+  "rambunctious", "unruly", "turbulent", "stormy", "rough", "choppy", "calm", "placid", "smooth",
+  "gentle", "soft", "faint", "dim", "murky", "hazy", "foggy", "misty", "cloudy", "overcast", "gloomy",
+  "dreary", "dismal", "bleak", "somber", "dark", "pitch-dark", "dim", "bright", "brilliant", "dazzling",
+  "radiant", "luminous", "vivid", "vibrant", "colorful", "gaudy", "flashy", "loud", "showy", "plain",
+  "modest", "simple", "humble", "lowly", "meek", "timid", "shy", "bashful", "coy", "demure", "reserved",
+  "aloof", "distant", "cold", "cool", "warm", "affectionate", "loving", "fond", "tender", "gentle",
+  "kind", "sweet", "pleasant", "agreeable", "amiable", "cordial", "genial", "cheerful", "jolly",
+  "merry", "jovial", "gleeful", "joyful", "joyous", "glad", "happy", "blissful", "ecstatic", "elated",
+  "thrilled", "delighted", "pleased", "satisfied", "content", "grateful", "thankful", "appreciative",
+  "proud", "arrogant", "haughty", "snobbish", "conceited", "vain", "boastful", "braggart", "cocky",
+  "smug", "bossy", "domineering", "overbearing", "strict", "stern", "harsh", "cruel", "mean", "nasty",
+  "vicious", "spiteful", "vindictive", "bitter", "resentful", "angry", "furious", "irate", "enraged",
+  "livid", "incensed", "indignant", "annoyed", "irritated", "vexed", "exasperated", "frustrated",
+  "upset", "distressed", "troubled", "worried", "anxious", "concerned", "uneasy", "apprehensive",
+  "frightened", "scared", "terrified", "petrified", "horrified", "aghast", "appalled", "shocked",
+  "stunned", "astonished", "amazed", "astounded", "bewildered", "baffled", "perplexed", "puzzled",
+  "confused", "muddled", "dazed", "disoriented", "lost", "helpless", "hopeless", "desperate", "despondent",
+  "dejected", "depressed", "gloomy", "melancholy", "sorrowful", "mournful", "sad", "unhappy", "miserable",
+  "wretched", "pitiful", "pathetic", "sorry", "remorseful", "repentant", "guilty", "ashamed", "embarrassed",
+  "humiliated", "mortified", "abashed", "sheepish", "awkward", "self-conscious", "sexual"
 ]);
+
+const LEADING_ADV_RE = /^(?:usually|often|always|sometimes|frequently|occasionally|generally|commonly|ordinarily|normally|especially|particularly|mainly|mostly|chiefly|nearly|almost|merely|simply|really|actually|literally|figuratively|suddenly|quickly|slowly|gently|loudly|softly|lightly|heavily|closely|tightly|loosely|completely|totally|wholly|partly|partially|slightly|barely|hardly|easily|carefully|repeatedly|continually|constantly|gradually|eventually|finally|accidentally|intentionally|deliberately|secretly|openly|freely|directly|indirectly|forcibly|violently|angrily|happily|sadly|eagerly|quietly|noisily|wildly|deeply|strongly|weakly|very|too|quite|rather|somewhat|extremely|excessively|overly|highly)\s+/i;
+
+const SUBSENSE_LETTER_RE = /^[a-z]\s+(?=(?:be|become|do|make|get|go|come|put|take|give|have|for|use|wear|play|hit|cut|eat|drink|walk|run|say|tell|ask|see|look|feel|hold|keep|set|turn|move|carry|bring|send|throw|pull|push|strike|break|open|close|cover|fill|hang|tie|wrap|cook|boil|fry|wash|clean|dry|wet|grow|fall|rise|sit|stand|sleep|live|stay|work|sing|dance|cry|laugh|shout|call|meet|join|leave|enter|pass|reach|arrive|depart|return|cause|allow|let|try|begin|start|stop|end|finish|act|speak|talk|buy|sell|pay|build|fix|form|gather|pick|catch|grab|hold|press|rub|scratch|pinch|bite|chew|swallow|spit|blow|pour|spill|mix|stir|fold|tear|burn|dig|plant|climb|jump|swim|fly)\b)/i;
 
 function expandWolffAbbrevs(str) {
   return String(str || "")
@@ -738,28 +834,61 @@ function cleanSenseToVerbPhrase(rawSense, preferTransitive = false) {
 
   s = expandWolffAbbrevs(s)
     .replace(/\([^)]*\)/g, " ")
+    .replace(/\([^)]*$/g, " ")
     .replace(/\[[^\]]*\]/g, " ")
     .replace(/\s+/g, " ")
     .trim();
 
-  // Strip leading sense numbers & register labels
+  // Strip leading sense numbers, bare sub-sense letters ("a do s.t."), & register labels
   s = s.replace(/^\d+[a-z]?\s+/i, "");
+  s = s.replace(SUBSENSE_LETTER_RE, "");
   s = s.replace(/^(?:in\s+[a-z\s]{2,24}|of\s+[a-z\s]{2,24}|fig\.?|slang|colloq\.?|humorous|literally|lit\.?|naut\.?|arch\.?|rare|dialectal|euphemism):\s*/i, "");
   s = s.replace(/^\d+[a-z]?\s+/i, "");
+  s = s.replace(SUBSENSE_LETTER_RE, "");
 
-  // Handle Wolff's "for [subject] to [verb...]" pattern -> extract "[verb...]"
-  const forToM = s.match(/^for\s+[^,.;]{2,65}?\s+to\s+(.+)$/i);
+  // Handle Wolff's "for [subject] to [verb...]" pattern (including comma-lists like "for a time, event to approach")
+  const forToM = s.match(/^for\s+[^.;]{2,85}?\s+to\s+(.+)$/i);
   if (forToM) s = forToM[1].trim();
 
-  // Strip leading "to " and English perfect/modal auxiliaries ("have entered" -> "enter", "can be done" -> "")
+  // Normalize "sexual intercourse" -> "have sexual intercourse"
+  if (/^sexual\s+intercourse\b/i.test(s)) {
+    s = "have " + s;
+  }
+
+  // Normalize leading participles/finite copulas ("having ..." -> "have ...", "was/is/are ..." -> "be ...")
+  s = s.replace(/^having\s+/i, "have ");
+  s = s.replace(/^(?:is|are|was|were)\s+/i, "be ");
+
+  // Strip leading "to " and modal auxiliaries
   s = s.replace(/^to\s+/i, "");
   if (/^(?:can|could|may|might|must|shall|should|will|would)\b/i.test(s)) return "";
-  s = s.replace(/^have\s+(?:the\s+\w+\s+)?/i, (full) => (/\bhave\s+a\s+miscarriage\b/i.test(s) ? full : ""));
+
+  // Strip leading adverbs/intensifiers ("usually ...", "very ...", "too ...")
+  while (LEADING_ADV_RE.test(s)) {
+    s = s.replace(LEADING_ADV_RE, "").trim();
+  }
+
+  // Only strip perfect auxiliary "have [past participle]" (e.g. "have entered" -> "enter"), NEVER "have a complaint"!
+  const havePpM = s.match(/^have\s+([a-z]+)\b(.*)$/i);
+  if (havePpM && looksLikePastParticiple(havePpM[1]) && !/^(?:a|an|the|no|some|many|much|one|two|three|his|her|its|their|my|your|our)$/i.test(havePpM[1])) {
+    // Keep as is or skip if irregular pp; safest is only strip if clearly "have + V-ed"
+    if (/ed$/i.test(havePpM[1])) {
+      s = havePpM[1].replace(/ed$/i, "") + havePpM[2];
+    }
+  }
+
   // Strip trailing subordinate clauses ("when his stock runs out", "if ...", "because ...")
   s = s.replace(/\s+\b(?:when|while|if|unless|until|because|although|though|before|after|where|which|who|whom|whose|that)\b.*$/i, "").trim();
 
-  // Take first clause before ; or : or .
-  s = s.split(/[;:.]/)[0].trim();
+  // Take first clause before ; or : or . (fall back to second clause if first is bare "do something")
+  const semiParts = s.split(/[;:.]/).map((x) => x.trim()).filter(Boolean);
+  s = semiParts[0] || "";
+  if (/^(?:do\s+something|be\s+a|be\s+an)\b/i.test(s) && semiParts.length > 1) {
+    const alt = semiParts[1].replace(LEADING_ADV_RE, "").trim();
+    if (alt.length >= 4 && !BAD_START_WORDS.has(alt.split(/\s+/)[0].toLowerCase())) {
+      s = alt;
+    }
+  }
 
   // Fix common Wolff compound copula / inchoative phrasing BEFORE comma splitting!
   s = s.replace(/^(?:be|get|come|turn out),\s*(?:become|get)\s+/i, "become ");
@@ -768,11 +897,7 @@ function cleanSenseToVerbPhrase(rawSense, preferTransitive = false) {
   s = s.replace(/^(?:get|come|grow|turn out)\s+to\s+be\s+/i, "become ");
   s = s.replace(/^(?:get|become)\s+(?:to\s+)/i, "");
 
-  // Fix Wolff shared-complement comma patterns like:
-  //   "go, put to sleep" -> active: "go to sleep" / passive: "put to sleep"
-  //   "make, sew into mourning clothes" -> "sew into mourning clothes"
-  //   "climb, bring down" -> active: "climb down" / passive: "bring down"
-  //   "arrive, reach a place" -> passive: "reach a place"
+  // Fix Wolff shared-complement comma patterns
   const sharedM = s.match(/^([a-z]+),\s*([a-z]+)\s+((?:to|into|in|on|at|out|up|down|off|away|over|back|through|for|with|from|of|by|together|apart)\b.*)$/i);
   if (sharedM) {
     const [, v1, v2, comp] = sharedM;
@@ -784,9 +909,13 @@ function cleanSenseToVerbPhrase(rawSense, preferTransitive = false) {
       const p0 = commaParts[0].trim();
       const p1 = commaParts[1].trim();
       const p0First = p0.split(/\s+/)[0].toLowerCase();
-      if (preferTransitive && INTRANSITIVE_VERBS.has(p0First) && p1.length >= 3 && !INTRANSITIVE_VERBS.has(p1.split(/\s+/)[0].toLowerCase())) {
+      const p1First = p1.split(/\s+/)[0].toLowerCase();
+      const p1IsGoodVerb = p1.length >= 3 && !BAD_START_WORDS.has(p1First) && !/^(?:etc|esp|usu|lit|fig)$/i.test(p1First);
+      if (preferTransitive && (INTRANSITIVE_VERBS.has(p0First) || p0First === "be" || p0First === "become") && p1IsGoodVerb && !INTRANSITIVE_VERBS.has(p1First)) {
         s = p1;
-      } else if (/^(?:go|come|put|get|make|do|be)$/i.test(p0) && p1.split(/\s+/).length >= 2) {
+      } else if (/^(?:do\s+something|be\s+(?:a|an)\s+\w+|be\s+sudden)\b/i.test(p0) && p1IsGoodVerb) {
+        s = p1;
+      } else if (/^(?:go|come|put|get|make|do|be)$/i.test(p0) && p1.split(/\s+/).length >= 2 && p1IsGoodVerb) {
         s = p1;
       } else {
         s = p0;
@@ -803,12 +932,17 @@ function cleanSenseToVerbPhrase(rawSense, preferTransitive = false) {
     .replace(/[.,;:!?"]+$/, "")
     .trim();
 
-  // Strip Cebuano accented tokens that sometimes appear inline in Wolff glosses
+  // Strip leading adverbs again if revealed after comma-split
+  while (LEADING_ADV_RE.test(s)) {
+    s = s.replace(LEADING_ADV_RE, "").trim();
+  }
+
+  // Keep words cleanly (fold rare inline accented Cebuano loan nouns like "áda" -> "ada" instead of aborting)
   const rawWords = s.split(/\s+/).filter(Boolean);
   let words = [];
   for (const w of rawWords) {
-    if (/[àáìíùúâîûÀÁÌÍÙÚǎǐǔ]/.test(w)) break;
-    const cleanW = w.replace(/^[^a-zA-Z]+|[^a-zA-Z'-]+$/g, "");
+    const foldedW = /[àáìíùúâîûÀÁÌÍÙÚǎǐǔ]/.test(w) ? stripDiacritics(w) : w;
+    const cleanW = foldedW.replace(/^[^a-zA-Z]+|[^a-zA-Z'-]+$/g, "");
     if (!cleanW) continue;
     words.push(cleanW);
   }
@@ -907,13 +1041,14 @@ const BROKEN_EN_PATTERNS = [
   /\b(?:will|can|was|were)\s+be\s+(?:to|a|an|the|by|in|on|at|for|from|of|with|into|onto)\b/i,
   /\b(?:be|was|were)\s+made\s+[a-z]+(?:ed|en)\b/i,
   /\b(?:be|was|were)\s+made\s+(?:a|an|the|to|in|on|at|by|for|of|with)\b/i,
-  /\b(?:will|can|to)\s+make\s+(?:be|become|get|make|a|an|the|to)\b/i,
+  /\b(?:will|can|to)\s+make\s+(?:be|become|get|make|to)\b/i,
   /\bmade\s+(?:be|become|get|make)\b/i,
   /\b(?:will|can)\s+get\s+(?:went|came|became|was|were|had|did|slept|ran|sat|stood|fell|flew|grew|knew|saw|spoke|wrote|ate|drank|died|lived|worked|walked|met|arrived|left|stayed|cried|laughed)\b/i,
   /\b(?:be|was|were)\s+(?:been|became|went|came|slept|died|lived|ran|sat|stood|cried|laughed|arrived|departed|canned|had)\b/i,
   /\bwill\s+become\s+(?:gone|come|slept|died|walked|run|sat|stood|cried|laughed|arrived|met|been)\b/i,
   /\btogether\s+together\b/i,
   /[a-z]eded\b/i,
+  /\b(?:wassed|havinged|beinged|been?ed)\b/i,
   /(?:^|\s)s(?:\s|$|[·.,;])/,
 ];
 
@@ -984,49 +1119,89 @@ function buildEnglishForRow(rawSense, fallbackGloss, roleId, forms, isMutualHint
   const ingP = join(inflectEnWord(head, "ing"), rest);
 
   // Clean passive phrase:
-  //   - If already "be [past participle]" (e.g. "be broken", "be filled"): "be broken" / "was broken" (NEVER "be made broken"!)
+  //   - If already "be [past participle]" (e.g. "be broken", "be filled"): "be broken" / "was broken"
   //   - If "be [adjective]" (e.g. "be nimble", "be clean"): "be made nimble" / "was made nimble"
+  //   - If "be a/an [noun]" (e.g. "be a lawyer"): "serve as a lawyer" / "served as a lawyer" (root-specific, never "be done"!)
   //   - If normal transitive verb: "be [pp]" / "was [pp]"
-  //   - If intransitive verb (e.g. "go to sleep", "walk", "run"): clean passive fallback
+  //   - If intransitive verb (e.g. "go", "sleep", "stay", "flow"): root-specific "be caused to [baseP]" / "have someone [baseP]"
+  const isBePrep = isBe && !!rest && /^(?:in|on|at|of|with|by|for|from|into|onto|to|where|under|over|between|near|beside|behind|above|below)\b/i.test(rest);
   let passiveBase = `be ${ppP}`;
   let passivePast = `was ${ppP}`;
+  let isCustomPassive = false;
   if (isBePP) {
     passiveBase = `be ${rest}`;
     passivePast = `was ${rest}`;
   } else if (isBe) {
-    if (rest && !/^(?:a|an|the|to)\b/.test(rest)) {
+    if (isBePrep) {
+      passiveBase = `be kept ${rest}`;
+      passivePast = `was kept ${rest}`;
+      isCustomPassive = true;
+    } else if (rest && !/^(?:a|an|the|to)\b/.test(rest)) {
       passiveBase = `be made ${rest}`;
       passivePast = `was made ${rest}`;
+    } else if (rest) {
+      passiveBase = `serve as ${rest}`;
+      passivePast = `served as ${rest}`;
+      isCustomPassive = true;
     } else {
       passiveBase = "be done";
       passivePast = "was done";
     }
+  } else if (head === "make" && rest && /^(?:a|an|the)\b/i.test(rest)) {
+    passiveBase = `be made into ${rest}`;
+    passivePast = `was made into ${rest}`;
+    isCustomPassive = true;
   } else if (isIntrans) {
-    if (/^(?:go|come|sleep|die|live|stay|arrive|depart|sit|stand|cry|laugh|appear|disappear|happen|occur|exist|fall|congeal|spin)$/.test(head)) {
-      passiveBase = "be acted on";
-      passivePast = "was acted on";
+    if (/^(?:go|come|sleep|die|live|stay|arrive|depart|sit|stand|cry|laugh|appear|disappear|happen|occur|exist|fall|congeal|spin|flow|rain|walk|run)$/.test(head)) {
+      if (roleId === 13 || roleId === 14 || roleId === 15 || roleId === 18 || roleId === 24 || roleId === 25) {
+        passiveBase = `have someone ${baseP}`;
+        passivePast = `had someone ${baseP}`;
+        isCustomPassive = true;
+      } else {
+        passiveBase = `be caused to ${baseP}`;
+        passivePast = `was caused to ${baseP}`;
+        isCustomPassive = true;
+      }
     }
+  } else if (head === "have" && rest) {
+    passiveBase = `be given ${rest}`;
+    passivePast = `was given ${rest}`;
+    isCustomPassive = true;
   }
 
   let out = "";
   switch (roleId) {
     case 0: // mu- · mi-
-      if (isBe && rest) {
+      if (isBePrep) {
+        out = singleForm ? `will stay ${rest}` : `will stay ${rest} · stayed ${rest}`;
+      } else if (isBe && rest) {
         out = singleForm ? `will become ${rest}` : `will become ${rest} · became ${rest}`;
       } else {
         out = singleForm ? `will ${baseP}` : `will ${baseP} · ${pastP}`;
       }
       break;
     case 1: // mag- · nag-
-      if (isBe && rest) {
-        out = singleForm ? `will be ${rest}` : `will be ${rest} · is/was ${rest}`;
+      if (isBePrep) {
+        out = singleForm ? `will remain ${rest}` : `will remain ${rest} · is/was remaining ${rest}`;
+      } else if (isBe && rest) {
+        if (/^(?:a|an|the)\b/i.test(rest)) {
+          out = singleForm ? `will act as ${rest}` : `will act as ${rest} · is/was acting as ${rest}`;
+        } else {
+          out = singleForm ? `will be ${rest}` : `will be ${rest} · is/was ${rest}`;
+        }
       } else {
         out = singleForm ? `will ${baseP}` : `will ${baseP} · is/was ${ingP}`;
       }
       break;
     case 23: // mag-/nag- ongoing or mutual
-      if (isBe && rest) {
-        out = singleForm ? `will be ${rest}` : `will be ${rest} · is/was ${rest}`;
+      if (isBePrep) {
+        out = singleForm ? `will remain ${rest}` : `will remain ${rest} · is/was remaining ${rest}`;
+      } else if (isBe && rest) {
+        if (/^(?:a|an|the)\b/i.test(rest)) {
+          out = singleForm ? `will act as ${rest}` : `will act as ${rest} · is/was acting as ${rest}`;
+        } else {
+          out = singleForm ? `will be ${rest}` : `will be ${rest} · is/was ${rest}`;
+        }
       } else {
         out = singleForm ? `will ${baseP} (together)` : `will ${baseP} · is/was ${ingP}`;
       }
@@ -1141,19 +1316,29 @@ function buildEnglishForRow(rawSense, fallbackGloss, roleId, forms, isMutualHint
       out = singleForm ? `happened to ${passiveBase}` : `happened to ${passiveBase} · unexpectedly ${passivePast}`;
       break;
     case 16: // reason
-      if (isBe && rest) {
+      if (isBePrep) {
+        out = singleForm ? `will remain ${rest} because of` : `will remain ${rest} because of · remained ${rest} because of`;
+      } else if (isBe && rest) {
         out = singleForm ? `will be ${rest} because of` : `will be ${rest} because of · was ${rest} because of`;
       } else {
         out = singleForm ? `will ${baseP} because of` : `will ${baseP} because of · ${pastP} because of`;
       }
       break;
-    case 17: // affected person (b4 / b4(1))
+    case 17: // affected person (b4 / b4(1)) — root-specific English!
       if (/\bmiscarriage\b/i.test(rawSense || "")) {
         out = singleForm ? "will have a miscarriage" : "will have a miscarriage · had a miscarriage";
       } else if (/\boutsmart\b/i.test(rawSense || "")) {
         out = singleForm ? "will be outsmarted" : "will be outsmarted · was outsmarted";
+      } else if (isBePP && rest) {
+        out = singleForm ? `will be ${rest}` : `will be ${rest} · was ${rest}`;
+      } else if (isBe && rest) {
+        out = singleForm ? `will become ${rest}` : `will become ${rest} · became ${rest}`;
+      } else if (isIntrans) {
+        out = singleForm ? `will be caught in ${ingP}` : `will be caught in ${ingP} · was caught in ${ingP}`;
+      } else if (head === "have" && rest) {
+        out = singleForm ? `will suffer ${rest}` : `will suffer ${rest} · suffered ${rest}`;
       } else {
-        out = singleForm ? "will be caught/affected" : "will be caught/affected · was caught/affected";
+        out = singleForm ? `will ${passiveBase}` : `will ${passiveBase} · ${passivePast}`;
       }
       break;
     case 19: // i- · gi- (conveyance / instrument)
@@ -1549,22 +1734,30 @@ function loadVocabLexicon() {
     const wf = foldPlain(word);
     vocabFormSet.add(wf);
 
-    const isVerb = /^\((?:[^)]*\b)?v\b/i.test(enRaw);
+    const isVerbOrAdj = /^\((?:[^)]*\b)?(?:v|adj)\b/i.test(enRaw);
     const isBare = !morph || (!morph[1] && !morph[2] && !morph[3]);
-    if (!isVerb || !isBare) continue;
+    if (!isVerbOrAdj || !isBare) continue;
 
-    const tlFirst = stripPosAndParens(tlRaw).split(/\s*\/\s*/)[0].trim().toLowerCase();
-    if (!tlFirst || tlFirst.includes(" ")) continue;
+    const tlCandidates = stripPosAndParens(tlRaw).split(/\s*\/\s*/).map((x) => x.trim().toLowerCase()).filter(Boolean);
     let verifiedTl = "";
-    if (MERGED_TL_IRREG[tlFirst]) {
-      verifiedTl = tlFirst;
-    } else {
+    for (const tlFirst of tlCandidates) {
+      if (!tlFirst || tlFirst.includes(" ") || tlFirst.length < 3 || !/^[a-z-]+$/.test(tlFirst)) continue;
+      if (MERGED_TL_IRREG[tlFirst]) {
+        verifiedTl = tlFirst;
+        break;
+      }
       const stripped = tlFirst
         .replace(/^(?:makipag|nakipag|magpapa|nagpapa|magka|nagka|magpa|nagpa|mag|nag|maka|naka|ma|na)-?/, "")
         .replace(/^([bcdfghjklmnpqrstvwxyz])(?:um|in)/, "$1")
         .replace(/^(?:um|in|ni)/, "")
         .replace(/(hin|han|in|an)$/, "");
-      if (MERGED_TL_IRREG[stripped]) verifiedTl = stripped;
+      if (MERGED_TL_IRREG[stripped]) {
+        verifiedTl = stripped;
+        break;
+      }
+      if (!verifiedTl && stripped.length >= 3 && /^[a-z]+$/.test(stripped) && !/^(?:ang|mga|sa|ng|na|ay|at|o|ni|si|ko|mo|ka|niya|sila|kami|tayo|kayo|ito|iyan|iyon)$/.test(stripped)) {
+        verifiedTl = stripped;
+      }
     }
     if (!verifiedTl) continue;
 
@@ -1582,8 +1775,87 @@ function loadVocabLexicon() {
   return { vocabFormSet, bareVerbCardByExact };
 }
 
+// Ambiguous English light verbs that MUST NOT blindly map to a single Tagalog root
+// unless matched as an exact phrasal verb or bare sense!
+const AMBIGUOUS_EN_LIGHT_VERBS = new Set([
+  "do", "make", "get", "have", "be", "become", "go", "come", "put", "set", "take",
+  "give", "keep", "let", "turn", "hold", "run", "bring", "move", "use", "act", "work"
+]);
+
+function resolveTlFromEnglishPhrase(rawSense, fallbackGloss) {
+  const tryPhrase = (txt) => {
+    const phrase = cleanSenseToVerbPhrase(txt, false);
+    if (!phrase) return null;
+    const parts = phrase.split(/\s+/).filter(Boolean);
+    if (!parts.length) return null;
+
+    // 1. Exact full phrase match (e.g. "have sexual intercourse", "go home", "give birth")
+    if (EN_TO_TL_ROOT[phrase]) return { tl: EN_TO_TL_ROOT[phrase] };
+
+    // 2. Two-word phrasal verb match (e.g. "put on", "take off", "cut down", "go out")
+    if (parts.length >= 2) {
+      const two = `${parts[0]} ${parts[1]}`;
+      if (EN_TO_TL_ROOT[two]) return { tl: EN_TO_TL_ROOT[two] };
+    }
+
+    // 3. Copula / inchoative / causative + adjective ("be angry", "become dry", "get tired", "make clean")
+    if ((parts[0] === "be" || parts[0] === "become" || parts[0] === "get" || parts[0] === "make") && parts.length >= 2) {
+      const adj = parts[1];
+      if (EN_TO_TL_ROOT[adj] && !AMBIGUOUS_EN_LIGHT_VERBS.has(adj)) {
+        return { tl: EN_TO_TL_ROOT[adj], forceCaus: parts[0] === "make" };
+      }
+      // Also check "be made [adj]"
+      if (parts[0] === "be" && parts[1] === "made" && parts[2] && EN_TO_TL_ROOT[parts[2]]) {
+        return { tl: EN_TO_TL_ROOT[parts[2]] };
+      }
+    }
+
+    // 4. Unambiguous single-word head verb/adjective in EN_TO_TL_ROOT
+    const h = parts[0];
+    if (!AMBIGUOUS_EN_LIGHT_VERBS.has(h) && EN_TO_TL_ROOT[h]) {
+      return { tl: EN_TO_TL_ROOT[h] };
+    }
+
+    // 5. Carefully guarded core meanings of select light verbs when NOT idiomatic
+    if (h === "use") return { tl: "gamit" };
+    if (h === "give") return { tl: "bigay" };
+    if (h === "put") return { tl: "lagay" };
+    if (h === "set" && (parts.length <= 2 || /^(?:a|an|the|up|in|on|out)$/.test(parts[1]))) return { tl: "lagay" };
+    if (h === "go" && (parts.length === 1 || /^(?:to|toward|towards|into|in|out|up|down|away|back|on|through|around|along)$/.test(parts[1]))) return { tl: "punta" };
+    if (h === "come" && (parts.length === 1 || /^(?:to|toward|towards|here|in|out|up|down|back|near)$/.test(parts[1]))) return { tl: "dating" };
+    if (h === "hold") return { tl: "hawak" };
+    if (h === "move") return { tl: "galaw" };
+    if (h === "run" && (parts.length === 1 || /^(?:fast|away|after|to|into|around|along|out|through)$/.test(parts[1]))) return { tl: "takbo" };
+    if (h === "work") return { tl: "trabaho" };
+    if (h === "take" && (parts.length === 1 || /^(?:a|an|the|in|out|away|up|down|off|over|back)$/.test(parts[1]))) return { tl: "kuha" };
+    if (h === "make" && (parts.length === 1 || /^(?:a|an|the|into|of|out)$/.test(parts[1]))) return { tl: "gawa" };
+    if (h === "bring") return { tl: "dala" };
+    if (h === "turn") return { tl: "liko" };
+    if (h === "keep") return { tl: "tago" };
+    if (h === "have" && parts.length >= 2 && /^(?:a|an|the|no|some|many|much)$/.test(parts[1])) return { tl: "karoon" };
+
+    return null;
+  };
+
+  const direct = tryPhrase(rawSense);
+  if (direct) return direct;
+
+  // Try secondary clauses separated by comma/semicolon in rawSense (e.g. "be sudden, plunge...")
+  if (rawSense) {
+    const clauses = expandWolffAbbrevs(rawSense).split(/[;,]/).slice(1, 3);
+    for (const cl of clauses) {
+      const hit = tryPhrase(cl);
+      if (hit) return hit;
+    }
+  }
+  return tryPhrase(fallbackGloss);
+}
+
 // ---------------------------------------------------------------------------
-// Strict Cebuano-Root -> Verified Tagalog Resolver (ZERO English Light-Verb Guessing!)
+// Multi-Tier Cebuano -> Verified Tagalog Resolver
+//   Tier 1: Curated exact Cebuano-root lexicon (CEB_TO_TL_VERBS)
+//   Tier 2: Verified 5,000 trilingual VOCAB cards (semantic-overlap gated)
+//   Tier 3: Precision-guarded EN_TO_TL_ROOT (phrasal + unambiguous verbs/adj)
 // ---------------------------------------------------------------------------
 function resolveTlSpec(entryHw, stem, isRootLevel, senseText, fallbackGloss, lex) {
   const sText = expandWolffAbbrevs(senseText || fallbackGloss || "");
@@ -1610,10 +1882,10 @@ function resolveTlSpec(entryHw, stem, isRootLevel, senseText, fallbackGloss, lex
     return { tl: spec.tl, forceCaus: Boolean(spec.forceCaus) };
   };
 
+  // Tier 1: Exact linguist-curated Cebuano root
   if (Object.prototype.hasOwnProperty.call(CEB_TO_TL_VERBS, stemNorm)) {
     const res = evalSpec(CEB_TO_TL_VERBS[stemNorm]);
     if (res && !res.rejected) return res;
-    if (res && res.rejected) return null;
   }
 
   if (isRootLevel) {
@@ -1621,11 +1893,11 @@ function resolveTlSpec(entryHw, stem, isRootLevel, senseText, fallbackGloss, lex
       if (Object.prototype.hasOwnProperty.call(CEB_TO_TL_VERBS, key)) {
         const res = evalSpec(CEB_TO_TL_VERBS[key]);
         if (res && !res.rejected) return res;
-        if (res && res.rejected) return null;
       }
     }
   }
 
+  // Tier 2: Verified 5,000 trilingual VOCAB card with semantic overlap
   const cardHit = lex.bareVerbCardByExact.get(stemNorm.toLowerCase());
   if (cardHit) {
     const sLow = sText.toLowerCase();
@@ -1634,6 +1906,10 @@ function resolveTlSpec(entryHw, stem, isRootLevel, senseText, fallbackGloss, lex
       return { tl: cardHit.tl };
     }
   }
+
+  // Tier 3: Precision-guarded English verb/adjective -> Tagalog root
+  const enHit = resolveTlFromEnglishPhrase(senseText, fallbackGloss);
+  if (enHit) return enHit;
 
   return null;
 }
@@ -1717,7 +1993,8 @@ function consolidateGroupItems(rawItems, stem, entryHw, isRootLevel, fallbackGlo
     }
   }
 
-  // Step 3: Sort into pedagogical order & build accurate EN + TL per row
+  // Step 3: Sort into pedagogical order & build accurate EN per row
+  // Note: The developer has decided to remove Tagalog translations of verb conjugations for simplicity.
   const ORDER = [0, 1, 23, 2, 3, 4, 27, 5, 6, 26, 7, 8, 9, 10, 11, 12, 13, 24, 25, 14, 15, 16, 17, 18, 19, 20, 21, 22];
   const rows = [];
   const seenFormSigs = new Set();
@@ -1732,8 +2009,8 @@ function consolidateGroupItems(rawItems, stem, entryHw, isRootLevel, fallbackGlo
     seenFormSigs.add(sig);
 
     const en = buildEnglishForRow(senseText, fallbackGloss, r, cleanPair, isMutualHint);
-    const tlSpec = resolveTlSpec(entryHw, stem, isRootLevel, senseText, fallbackGloss, lex);
-    const tl = tlSpec ? conjugateTagalogRoot(tlSpec, r, cleanPair, cleanSenseToVerbPhrase(senseText || fallbackGloss), isMutualHint) : "";
+    // Tagalog translations intentionally omitted per developer decision for simplicity.
+    const tl = "";
 
     rows.push({ formsStr: cleanPair.join(" · "), roleId: r, en, tl, senseNum });
   }
@@ -1807,13 +2084,14 @@ function enrichStandardCebuanoEntries(dict) {
                 ],
               },
             ],
+            // Note: The developer has decided to remove Tagalog translations of verb conjugations for simplicity.
             vc: [
-              ["molakaw · milakaw", 0, "will walk / leave · walked / left", "lalakad · lumakad", "1"],
-              ["maglakaw · naglakaw", 1, "will walk · is/was walking", "lalakad · lumalakad", "1"],
-              ["makalakaw · nakalakaw", 2, "can walk / leave · managed to walk / leave", "makakalakad · nakalakad", "1"],
-              ["lakáwon / laktun · gilakaw", 10, "will be walked · was walked", "lalakarin · nilakad", "1"],
-              ["lakáwan / laktan · gilakáwan", 13, "will be walked on/to · was walked on/to", "lalakaran · nilakaran", "2"],
-              ["ilakaw · gilakaw", 19, "will be taken along / walked with · was walked with", "ilalakad · inilakad", "2"],
+              ["molakaw · milakaw", 0, "will walk / leave · walked / left", "", "1"],
+              ["maglakaw · naglakaw", 1, "will walk · is/was walking", "", "1"],
+              ["makalakaw · nakalakaw", 2, "can walk / leave · managed to walk / leave", "", "1"],
+              ["lakáwon / laktun · gilakaw", 10, "will be walked · was walked", "", "1"],
+              ["lakáwan / laktan · gilakáwan", 13, "will be walked on/to · was walked on/to", "", "2"],
+              ["ilakaw · gilakaw", 19, "will be taken along / walked with · was walked with", "", "2"],
             ],
           },
           {
@@ -1844,10 +2122,11 @@ function enrichStandardCebuanoEntries(dict) {
                 ],
               },
             ],
+            // Note: The developer has decided to remove Tagalog translations of verb conjugations for simplicity.
             vc: [
-              ["mopalakaw · mipalakaw", 4, "will make walk / run · made walk / ran", "magpapalakad · nagpalakad"],
-              ["magpalakaw · nagpalakaw", 27, "will run / operate · is/was running / operating", "magpapalakad · nagpapalakad"],
-              ["ipalakaw · gipalakaw", 19, "will be run / put into motion · was run / put into motion", "ipapalakad · ipinalakad"],
+              ["mopalakaw · mipalakaw", 4, "will make walk / run · made walk / ran", ""],
+              ["magpalakaw · nagpalakaw", 27, "will run / operate · is/was running / operating", ""],
+              ["ipalakaw · gipalakaw", 19, "will be run / put into motion · was run / put into motion", ""],
             ],
           },
           {
@@ -1884,30 +2163,252 @@ function enrichStandardCebuanoEntries(dict) {
     }
   }
 
-  // 3. Repair any remaining addenda/generated entries whose gl was truncated on s.o./s.t.
-  const TRUNC_RE = /(?:^|\s)(?:s|k|lit|esp|usu|fig|var|cf|coll)$/;
+  // 3. Repair ALL 26 completely empty gl entries where parse-wolff put the definition inside s.ex[0]
+  const EMPTY_GL_POS = {
+    "w-a-693": "interj", "w-b-1162": "interj", "w-b-1177": "a", "w-d-1091": "n",
+    "w-g-2": "n", "w-g-3": "affix", "w-g-6": "n", "w-hut": "interj",
+    "w-h-1246": "interj", "w-i-874": "expr", "w-l-442": "n", "w-l-798": "expr",
+    "w-m-812": "expr", "w-n-274": "a", "w-p-103": "expr", "w-p-1955": "prep",
+    "w-s-226": "a", "w-s-536": "expr", "w-s-1305": "n", "w-s-1487": "n",
+    "w-t-857": "affix", "w-t-860": "expr", "w-t-894": "expr", "w-u-474": "expr",
+    "w-w-80": "interj", "w-addenda-456": "interj",
+  };
+  for (const e of dict.entries) {
+    if (Array.isArray(e.gl) && e.gl.length > 0) continue;
+    const s0 = e.sec?.[0]?.g?.[0]?.s?.[0];
+    if (s0 && Array.isArray(s0.ex) && s0.ex.length > 0) {
+      let defText = "";
+      if (e.id === "w-g-6" && s0.ex.length >= 2) {
+        defText = `${s0.ex[0].c} ${s0.ex[0].e} ${s0.ex[1].c} ${s0.ex[1].e}`;
+        s0.ex = s0.ex.slice(2);
+      } else {
+        defText = `${s0.ex[0].c} ${s0.ex[0].e}`;
+        s0.ex = s0.ex.slice(1);
+      }
+      defText = expandWolffAbbrevs(defText).replace(/\s+/g, " ").trim();
+      if (!s0.t) s0.t = defText;
+      if (s0.ex.length === 0) delete s0.ex;
+      const cleanGl = defText.replace(/[.;:\s]+$/, "").trim();
+      if (cleanGl) e.gl = [cleanGl];
+      if (!e.pos && EMPTY_GL_POS[e.id]) {
+        e.pos = EMPTY_GL_POS[e.id];
+        if (e.sec?.[0]?.g?.[0] && !e.sec[0].g[0].p) {
+          e.sec[0].g[0].p = EMPTY_GL_POS[e.id];
+        }
+      }
+    }
+  }
+
+  // 4. Repair ALL malformed, unbalanced, stray-paren, or dangling-truncated gl strings across the entire dictionary
+  const WOLFF_GLOSS_DOT_ABBR = /\b(lit|esp|fig|coll|colloq|usu|var|cf|etc|pl|sg|abbr|arch|obs|hum|naut|dial|sl|approx|prob|orig|trans|intrans|fem|masc|sing|vs|vol|no|pp|ft|in|lb|sq|ca|gen|dat|nom|spp|sp|al|Mr|Mrs|Ms|Dr|St|Sr|Jr|Prof|Rev|Gov|Pres|Gen|Capt|Sgt|Lt|Col|Hon|Fr|Mt|Ave|Blvd|Rd|Co|Inc|Ltd|Dept|Univ|Est|Jan|Feb|Mar|Apr|Aug|Sept|Sep|Oct|Nov|Dec|Mon|Tue|Wed|Thu|Fri|Sat|Sun|U\.S|U\.S\.A|Ph\.D|A\.D|B\.C|A\.M|P\.M|a\.m|p\.m|n|v|a)\./gi;
+  const DANGLING_TAIL_RE = /(?:^|\s)(?:a|an|the|of|to|in|on|at|for|with|by|from|or|and|as|into|onto|that|which|who|whose|his|her|its|their|one’s|one's|be|than|above|below|between|during|under|over|about|without|within|through|around|across|behind|beside|near|upon|esp\.|lit\.|usu\.|fig\.|cf\.|var\.|coll\.|etc\.|s|k|lit|esp|usu|fig|var|cf|coll)$/i;
+
+  function balanceAndCleanGloss(rawText) {
+    let s = String(rawText || "").trim();
+    if (!s) return "";
+    if (/^(?:short forms?:|\(from\b)/i.test(s)) return "";
+    // Strip Wolff's "(not without l)" phonological prefix while keeping the actual definition!
+    s = s.replace(/^\(not without [^)]*\)\s*/i, "").trim();
+    if (!s) return "";
+    // Strip stray leading closing brackets/punctuation (e.g. w-x-an ".) Not all verbs...")
+    s = s.replace(/^[)\].,;:\s]+/, "").trim();
+    if (!s) return "";
+    // Skip bare quoted etymology fragments like "‘fat walleted’)"
+    if (/^[‘'"]/.test(s) && /[’'"]\)?$/.test(s) && s.length < 30) return "";
+    // Expand Wolff multi-dot abbreviations cleanly
+    s = s
+      .replace(/(^|[^\w])s\.o\.\s*[’']s(?=$|[\s,.;:!?)”"])/g, "$1someone’s")
+      .replace(/(^|[^\w])s\.t\.\s*[’']s(?=$|[\s,.;:!?)”"])/g, "$1something’s")
+      .replace(/(^|[^\w])s\.o\.?(?=$|[\s,.;:!?)’'”"])/g, "$1someone")
+      .replace(/(^|[^\w])s\.t\.?(?=$|[\s,.;:!?)’'”"])/g, "$1something")
+      .replace(/(^|[^\w])s\.w\.?(?=$|[\s,.;:!?)’'”"])/g, "$1somewhere")
+      .replace(/(^|[^\w])k\.o\.?(?=$|[\s,.;:!?)’'”"])/g, "$1kind of")
+      .replace(/(^|[^\w])e\.g\.?(?=$|[\s,.;:!?)’'”"])/g, "$1for example")
+      .replace(/(^|[^\w])i\.e\.?(?=$|[\s,.;:!?)’'”"])/g, "$1that is")
+      .replace(/(^|[^\w])et al\.(?=$|[\s,.;:!?)’'”"])/g, "$1and others")
+      .replace(/(^|[^\w])f\.e\.?(?=$|[\s,.;:!?)’'”"])/g, "$1for example")
+      .replace(/(^|[^\w])q\.v\.?(?=$|[\s,.;:!?)’'”"])/g, "$1which see")
+      .replace(/\[gen\.\]/gi, "[genitive]")
+      .replace(/\[dat\.\]/gi, "[dative]")
+      .replace(/\[nom\.\]/gi, "[nominative]")
+      .replace(/\bI\.U\.D\./g, "IUD");
+
+    // Protect abbreviation dots and decimals before splitting on first sentence
+    const PH = "\uE000";
+    let masked = s
+      .replace(/\b([A-Za-z])\.([A-Za-z])\.([A-Za-z])\./g, `$1${PH}$2${PH}$3${PH}`)
+      .replace(/\b([A-Za-z])\.([A-Za-z])\./g, `$1${PH}$2${PH}`)
+      .replace(WOLFF_GLOSS_DOT_ABBR, (m) => m.replace(/\./g, PH))
+      .replace(/\b([A-Za-z])\.(?=\s+[A-Za-z])/g, `$1${PH}`)
+      .replace(/(\d)\.(\d)/g, `$1${PH}$2`);
+
+    let depthP = 0, depthB = 0, splitIdx = -1;
+    for (let i = 0; i < masked.length; i++) {
+      const ch = masked[i];
+      if (ch === "(") depthP++;
+      else if (ch === ")" && depthP > 0) depthP--;
+      else if (ch === "[") depthB++;
+      else if (ch === "]" && depthB > 0) depthB--;
+      else if (depthP === 0 && depthB === 0 && (ch === "." || ch === ";")) {
+        splitIdx = i;
+        break;
+      }
+    }
+    let out = (splitIdx === -1 ? masked : masked.slice(0, splitIdx))
+      .replace(new RegExp(PH, "g"), ".")
+      .replace(/\s+/g, " ")
+      .replace(/[,:\s]+$/, "")
+      .trim();
+
+    // Strip any unclosed trailing parenthetical/bracket fragment
+    const stripUnbalanced = (str) => {
+      let t = str.trim();
+      // Remove unmatched trailing open "(" or "["
+      let pDepth = 0, bDepth = 0, firstUnclosedP = -1, firstUnclosedB = -1;
+      for (let i = 0; i < t.length; i++) {
+        if (t[i] === "(") { if (pDepth === 0) firstUnclosedP = i; pDepth++; }
+        else if (t[i] === ")") { if (pDepth > 0) pDepth--; }
+        else if (t[i] === "[") { if (bDepth === 0) firstUnclosedB = i; bDepth++; }
+        else if (t[i] === "]") { if (bDepth > 0) bDepth--; }
+      }
+      if (pDepth > 0 && firstUnclosedP >= 0) {
+        const before = t.slice(0, firstUnclosedP).trim();
+        t = before.length >= 6 ? before : t.replace(/[()]/g, "").trim();
+      }
+      if (bDepth > 0 && firstUnclosedB >= 0) {
+        const before = t.slice(0, firstUnclosedB).trim();
+        t = before.length >= 6 ? before : t.replace(/[\[\]]/g, "").trim();
+      }
+      // Remove any stray unmatched closing ")" or "]"
+      let openP = (t.match(/\(/g) || []).length;
+      let closeP = (t.match(/\)/g) || []).length;
+      if (closeP > openP) {
+        while (closeP > openP && t.endsWith(")")) { t = t.slice(0, -1).trim(); closeP--; }
+        if (closeP !== openP) t = t.replace(/[()]/g, "").trim();
+      }
+      let openB = (t.match(/\[/g) || []).length;
+      let closeB = (t.match(/\]/g) || []).length;
+      if (closeB > openB) {
+        while (closeB > openB && t.endsWith("]")) { t = t.slice(0, -1).trim(); closeB--; }
+        if (closeB !== openB) t = t.replace(/[\[\]]/g, "").trim();
+      }
+      return t.replace(/^[)\].,;:\s]+/, "").replace(/[,;:\s]+$/, "").trim();
+    };
+
+    out = stripUnbalanced(out);
+    if (!out) return "";
+
+    // If still very long (> 135 chars), first drop optional parenthetical asides cleanly, then trim at a clean clause boundary
+    if (out.length > 135) {
+      const noParen = out.replace(/\s*\([^)]{8,}\)/g, "").replace(/\s+/g, " ").trim();
+      if (noParen.length >= 20 && noParen.length <= 135) {
+        out = noParen;
+      }
+    }
+    if (out.length > 135) {
+      let cut = out.slice(0, 128);
+      // Prefer cutting at last comma/colon after char 55, else last space
+      const lastComma = cut.lastIndexOf(",");
+      if (lastComma >= 55) {
+        cut = cut.slice(0, lastComma);
+      } else {
+        const lastSpace = cut.lastIndexOf(" ");
+        if (lastSpace >= 55) cut = cut.slice(0, lastSpace);
+      }
+      cut = stripUnbalanced(cut);
+      // Peel off any dangling function words so we never end in "of…", "the…", "in…"
+      while (DANGLING_TAIL_RE.test(cut) && cut.includes(" ")) {
+        cut = cut.replace(/\s+\S+$/, "").replace(/[,;:\s]+$/, "").trim();
+      }
+      cut = stripUnbalanced(cut);
+      out = cut ? cut + "…" : out.slice(0, 120).trim();
+    }
+    return out;
+  }
+
+  function glossNeedsRepair(g) {
+    const t = String(g || "").trim();
+    if (!t) return true;
+    const openP = (t.match(/\(/g) || []).length;
+    const closeP = (t.match(/\)/g) || []).length;
+    const openB = (t.match(/\[/g) || []).length;
+    const closeB = (t.match(/\]/g) || []).length;
+    if (openP !== closeP || openB !== closeB) return true;
+    if (/^[)\]]/.test(t)) return true;
+    if (/…$/.test(t)) return true;
+    if (/(?:^|\s)(?:s|k|lit|esp|usu|fig|var|cf|coll)$/.test(t) && !/d,\s*e,\s*and\s*s$/i.test(t)) return true;
+    return false;
+  }
+
   for (const e of dict.entries) {
     if (!Array.isArray(e.gl) || !e.gl.length) continue;
-    const hasTrunc = e.gl.some((g) => TRUNC_RE.test(String(g).trim()) && !/d,\s*e,\s*and\s*s$/i.test(String(g).trim()));
-    if (!hasTrunc) continue;
+    if (!e.gl.some(glossNeedsRepair)) continue;
     const rebuilt = [];
     for (const sec of e.sec || []) {
       for (const g of sec.g || []) {
         for (const s of g.s || []) {
           if (!s.t) continue;
-          const clean = expandWolffAbbrevs(s.t).replace(/\s+/g, " ").replace(/[.;:,\s]+$/, "").trim();
+          const clean = balanceAndCleanGloss(s.t);
           if (clean && !rebuilt.includes(clean)) rebuilt.push(clean);
-          if (rebuilt.length >= 5) break;
+          if (rebuilt.length >= 4) break;
         }
-        if (rebuilt.length >= 5) break;
+        if (rebuilt.length >= 4) break;
       }
-      if (rebuilt.length >= 5) break;
+      if (rebuilt.length >= 4) break;
     }
     if (rebuilt.length) {
       e.gl = rebuilt;
     } else {
-      // Fallback for gloss-only addenda like w-addenda-513 ("said to s" -> "said to someone")
-      e.gl = e.gl.map((g) => String(g).replace(/\b(said to|shouted at|for)\s+s$/i, "$1 someone"));
+      e.gl = e.gl
+        .map((g) => balanceAndCleanGloss(String(g).replace(/\b(said to|shouted at|for)\s+s$/i, "$1 someone")))
+        .filter(Boolean);
+    }
+  }
+
+  // 5. Fix the 2 supplemental final-acute headwords (w-sup-1841 padúng -> padung, w-sup-3006 padóng -> padong)
+  for (const e of dict.entries) {
+    if (e.id === "w-sup-1841") {
+      e.hw = "padung";
+      e.hwPlain = "padung";
+      for (const sec of e.sec || []) {
+        for (const g of sec.g || []) {
+          for (const s of g.s || []) {
+            for (const ex of s.ex || []) {
+              if (ex.c) ex.c = ex.c.replace(/Padúng/g, "Padung").replace(/padúng/g, "padung");
+            }
+          }
+        }
+      }
+    } else if (e.id === "w-sup-3006") {
+      e.hw = "padong";
+      e.hwPlain = "padong";
+      for (const sec of e.sec || []) {
+        for (const g of sec.g || []) {
+          for (const s of g.s || []) {
+            for (const ex of s.ex || []) {
+              if (ex.c) ex.c = ex.c.replace(/Padóng/g, "Padong").replace(/padóng/g, "padong");
+            }
+          }
+        }
+      }
+    }
+  }
+
+  // 6. Keep cardMap #3381 (usa'g) aligned with w-usa (numeral one)
+  if (Array.isArray(dict.cardMap)) {
+    const usaIdx = dict.entries.findIndex((x) => x.id === "w-usa");
+    if (usaIdx >= 0) dict.cardMap[3380] = usaIdx;
+  }
+
+  // 7. Safety sweep: guarantee zero Tagalog translations remain on any vc row
+  // (The developer has decided to remove Tagalog translations of verb conjugations for simplicity.)
+  for (const e of dict.entries) {
+    for (const sec of e.sec || []) {
+      for (const g of sec.g || []) {
+        for (const row of g.vc || []) {
+          if (row.length >= 4 && row[3]) row[3] = "";
+        }
+      }
     }
   }
 }

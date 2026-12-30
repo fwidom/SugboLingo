@@ -1115,7 +1115,7 @@
     pagpaminaw: { word: "pagpamínaw", pos: "noun", en: "listening / paying attention", tl: "pakikinig", pills: ["action noun", "root: pamínaw"] },
     panghitabu: { word: "panghitabò", pos: "noun", en: "event / happening / incident", tl: "pangyayari", pills: ["root: hitabò"] },
     panghitabug: { word: "panghitabò’g", pos: "noun", en: "event / incident (+ marker)", tl: "pangyayaring", pills: ["panghitabò + ug"] },
-    panghitabung: { word: "panghitabóng", pos: "noun", en: "event / incident (+ linker)", tl: "pangyayaring", pills: ["panghitabò + -ng"] },
+    panghitabung: { word: "panghitabòng", pos: "noun", en: "event / incident (+ linker)", tl: "pangyayaring", pills: ["panghitabò + -ng"] },
     // English/Spanish loanword traps where Wolff homographs would otherwise mislead
     lati: null, // handled contextually below (late vs calf)
   };
@@ -1973,7 +1973,7 @@
         if (syn !== w) add(syn, null, ["colloquial form", ...b.extraPills], 0.35);
       }
 
-      // Demonstrative noun suffix -a / -ha (e.g. karong panahóna -> panahón, kining libroha -> libro)
+      // Demonstrative noun suffix -a / -ha (e.g. karong panahóna -> panahon, kining libroha -> libro)
       if (DEMONSTRATIVE_LEAD.has(prevFold)) {
         if (w.endsWith("ha") && w.length >= 5) {
           add(w.slice(0, -2), "noun", ["+ demonstrative -ha", ...b.extraPills], 0.25);
