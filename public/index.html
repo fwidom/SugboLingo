@@ -3342,6 +3342,27 @@
       background: linear-gradient(135deg, rgba(49, 46, 129, 0.34), rgba(30, 41, 59, 0.72));
       border-color: rgba(129, 140, 248, 0.32);
     }
+    .attribution-link {
+      color: #4f46e5;
+      text-decoration: underline;
+      text-underline-offset: 2px;
+      font-weight: 700;
+    }
+    .attribution-link:hover {
+      color: #3730a3;
+    }
+    body.dark-mode .attribution-link {
+      color: #a5b4fc;
+    }
+    body.dark-mode .attribution-link:hover {
+      color: #c7d2fe;
+    }
+    .attribution-divider {
+      border-top: 1px solid rgba(148, 163, 184, 0.28);
+    }
+    body.dark-mode .attribution-divider {
+      border-top-color: rgba(148, 163, 184, 0.22);
+    }
 
     /* =========================================================================
      * LOGIN PLACARD & ANIMATED PEEKING TARSIER MASCOT (FAITHFUL TO LOGO)
@@ -5953,7 +5974,7 @@
         <div class="flex items-start justify-between gap-3 flex-wrap">
           <div class="min-w-0">
             <h2 class="word-headword text-xl sm:text-2xl font-black tracking-tight leading-tight">Cebuano Dictionary</h2>
-            <p class="word-sub text-xs sm:text-sm mt-0.5 leading-snug">John U. Wolff&rsquo;s <em>A Dictionary of Cebuano Visayan</em> (1972)</p>
+            <p class="word-sub text-xs sm:text-sm mt-0.5 leading-snug">John U. Wolff, <em>A Dictionary of Cebuano Visayan</em> (1972) &middot; Public Domain</p>
           </div>
           <button id="wolffGuideBtn" type="button" class="wolff-card-jump-btn inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-extrabold whitespace-nowrap min-h-[40px] transition shrink-0">
             <i data-lucide="book-marked" class="w-4 h-4 shrink-0"></i>
@@ -5988,8 +6009,15 @@
         </button>
       </div>
 
-      <footer class="text-center text-[11px] word-sub px-2 pt-1 pb-2 leading-relaxed">
-        Lexical data from John U. Wolff, <em>A Dictionary of Cebuano Visayan</em> (Cornell University Southeast Asia Program, 1972; Project Gutenberg / GITenberg #40074), with supplemental Wolff-style entries for modern vocabulary cards.
+      <footer id="wolffCitationFooter" class="surface-card bg-white rounded-2xl border border-slate-200/90 px-4 py-3 text-[11px] word-sub leading-relaxed space-y-1.5">
+        <div class="font-extrabold uppercase tracking-wider text-[10px] word-headword">Dictionary Citation &amp; Public Domain Notice</div>
+        <p>
+          Wolff, John U. (1972). <em>A Dictionary of Cebuano Visayan</em> (2 vols.). Ithaca, NY: Southeast Asia Program, Department of Asian Studies, Cornell University (Data Paper No. 87) &amp; Manila: Linguistic Society of the Philippines (<em>Philippine Journal of Linguistics</em>, Special Monograph Issue No. 4). Digital edition via
+          <a href="https://www.gutenberg.org/ebooks/40074" target="_blank" rel="noopener noreferrer" class="attribution-link">Project Gutenberg #40074</a>.
+        </p>
+        <p>
+          John U. Wolff&rsquo;s <em>A Dictionary of Cebuano Visayan</em> is in the <strong>public domain</strong>. Supplemental modern vocabulary entries and verb conjugation tables in this app are independent educational additions created for SugboLingo and do not imply endorsement by the author or original publishers.
+        </p>
       </footer>
     </section>
 
@@ -6062,6 +6090,34 @@
           <span>Reset Progress</span>
         </button>
       </div>
+
+      <!-- About & Attributions (Full CC BY-NC-SA 4.0 TASL Notice) -->
+      <section id="accountAttributionCard" aria-labelledby="accountAttributionHeading" class="surface-card bg-white rounded-3xl border-2 border-slate-200 p-4 sm:p-6 space-y-3">
+        <div class="flex items-center gap-2">
+          <i data-lucide="book-open-check" class="w-4 h-4 text-indigo-600 shrink-0"></i>
+          <h3 id="accountAttributionHeading" class="word-headword font-black text-base">About &amp; Attributions</h3>
+        </div>
+
+        <div class="space-y-2.5 text-xs word-body leading-relaxed">
+          <p>
+            Grammar explanations, structural notes, and interactive lesson exercises in SugboLingo are adapted from
+            <a href="https://manifold.uhpress.hawaii.edu/projects/cebuano-for-beginners" target="_blank" rel="noopener noreferrer" class="attribution-link"><em>Cebuano for Beginners</em></a>
+            by <strong>Maria Victoria R. Bunye</strong> and <strong>Elsa Paula Yap</strong>, published by
+            <strong>University of Hawai&#x02BB;i Press</strong> (1971; Open Access digital edition 2018).
+          </p>
+          <p>
+            The original work is licensed under
+            <a href="https://creativecommons.org/licenses/by-nc-sa/4.0/" target="_blank" rel="noopener noreferrer" class="attribution-link">Creative Commons Attribution-NonCommercial-ShareAlike 4.0 International (CC BY-NC-SA 4.0)</a>.
+            In accordance with the ShareAlike terms of this license, all grammar content in this app adapted from
+            <em>Cebuano for Beginners</em> is likewise shared under
+            <a href="https://creativecommons.org/licenses/by-nc-sa/4.0/" target="_blank" rel="noopener noreferrer" class="attribution-link">CC BY-NC-SA 4.0</a>
+            for non-commercial use.
+          </p>
+          <p class="text-[11px] word-sub attribution-divider pt-2">
+            SugboLingo is an independent educational adaptation and is not affiliated with, sponsored by, or endorsed by Maria Victoria R. Bunye, Elsa Paula Yap, or University of Hawai&#x02BB;i Press.
+          </p>
+        </div>
+      </section>
     </section>
 
     <!-- VIEW 4B: GAMES ARCADE (8 VOCABULARY RECALL MINI-GAMES) -->
@@ -6208,6 +6264,10 @@
             <i data-lucide="arrow-right" class="w-4 h-4"></i>
           </button>
         </div>
+
+        <p id="introGrammarAttribution" class="text-[11px] word-sub leading-relaxed attribution-divider pt-2.5">
+          Adapted from <a href="https://manifold.uhpress.hawaii.edu/projects/cebuano-for-beginners" target="_blank" rel="noopener noreferrer" class="attribution-link"><em>Cebuano for Beginners</em></a> by Maria Victoria R. Bunye &amp; Elsa Paula Yap (University of Hawai&#x02BB;i Press, 1971/2018), licensed under <a href="https://creativecommons.org/licenses/by-nc-sa/4.0/" target="_blank" rel="noopener noreferrer" class="attribution-link">CC BY-NC-SA 4.0</a>.
+        </p>
       </div>
 
       <!-- Prompt Card -->
@@ -6722,6 +6782,10 @@
           </summary>
           <div id="ggUnitReferenceBody" class="pt-3 space-y-3"></div>
         </details>
+
+        <p class="text-[11px] word-sub leading-relaxed attribution-divider pt-2.5">
+          Adapted from <a href="https://manifold.uhpress.hawaii.edu/projects/cebuano-for-beginners" target="_blank" rel="noopener noreferrer" class="attribution-link"><em>Cebuano for Beginners</em></a> by Maria Victoria R. Bunye &amp; Elsa Paula Yap (University of Hawai&#x02BB;i Press, 1971/2018), licensed under <a href="https://creativecommons.org/licenses/by-nc-sa/4.0/" target="_blank" rel="noopener noreferrer" class="attribution-link">CC BY-NC-SA 4.0</a>.
+        </p>
       </div>
 
       <div class="px-4 sm:px-6 py-3 border-t border-slate-200/80 flex items-center justify-between gap-2 shrink-0">
@@ -10054,6 +10118,9 @@
               </button>
             </div>
             <p class="word-body text-xs leading-relaxed">${escapeHtml(lessonGr.summary)}</p>
+            <p class="grammar-card-attribution text-[10.5px] word-sub leading-relaxed attribution-divider pt-2">
+              Adapted from <a href="https://manifold.uhpress.hawaii.edu/projects/cebuano-for-beginners" target="_blank" rel="noopener noreferrer" class="attribution-link"><em>Cebuano for Beginners</em></a> by Maria Victoria R. Bunye &amp; Elsa Paula Yap (University of Hawai&#x02BB;i Press, 1971/2018), licensed under <a href="https://creativecommons.org/licenses/by-nc-sa/4.0/" target="_blank" rel="noopener noreferrer" class="attribution-link">CC BY-NC-SA 4.0</a>.
+            </p>
           </div>
         </div>
       ` : "";

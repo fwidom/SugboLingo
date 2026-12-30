@@ -1,4 +1,4 @@
-const SHELL_CACHE = 'sugbolingo-shell-v117';
+const SHELL_CACHE = 'sugbolingo-shell-v118';
 const ASSETS_CACHE = 'sugbolingo-assets-v1';
 
 const PRECACHE_URLS = [
