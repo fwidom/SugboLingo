@@ -237,8 +237,10 @@ checkDiacriticText('public/grammar-data.js', grammarSrc);
 checkDiacriticText('public/archipelago-data.js', archSrc);
 checkDiacriticText('public/sentence-gloss.js', glossSrc);
 
-// Gate 5b: Enforce Wolff Cebuano diacritics (zero Tagalog circumflexes across app files & VOCAB!)
+// Gate 5b: Enforce Wolff Cebuano diacritics (zero Tagalog circumflexes & zero loanword carons across app files & VOCAB!)
 const CIRCUMFLEX_RE = /[âêîôûÂÊÎÔÛ]/;
+const CARON_RE = /[ǎěǐǒǔǍĚǏǑǓ]/;
+const NON_LATIN_RE = /[\u0980-\u09FF\u3000-\u9FFF\uAC00-\uD7AF\u0400-\u04FF\u0600-\u06FFőűöüÖÜ]/;
 for (const [label, text] of [
   ['VOCAB_GZ_B64', allVocabText],
   ['public/grammar-data.js', grammarSrc],
@@ -249,34 +251,61 @@ for (const [label, text] of [
   if (CIRCUMFLEX_RE.test(text)) {
     fail('WOLFF_DIACRITIC', `${label} contains non-Wolff circumflex diacritic(s)`);
   }
+  if (CARON_RE.test(text)) {
+    fail('WOLFF_DIACRITIC', `${label} contains non-standard Wolff caron diacritic(s)`);
+  }
+}
+if (NON_LATIN_RE.test(allVocabText)) {
+  fail('UNICODE_LEAK', 'VOCAB_GZ_B64 contains corrupted non-Latin/foreign Unicode characters');
 }
 
 // ---------------------------------------------------------------------------
 // Gate 6: Morphosyntax & Enclitic Consistency Across All 15,000 Sentences
 // ---------------------------------------------------------------------------
 const BA_1SYL_RE = /\bba\s+(ko|ka|ta|mi|mo)\b/i;
-const KIN_GEN_OG_RE = /\bkinahanglan(?:\s+ba)?\s+(?:ni\s+[A-Z][a-z]+|nato|namo|nimo|nako|niya|nila)\s+og\b/i;
+const KIN_GEN_OG_RE = /\b(kinahanglan|gusto|ganahan)(?:\s+(?:ba|pa|na|lang|ra|gyud|jud))?\s+(?:ni\s+[A-Z][a-z]+|nato|namo|nimo|nako|niya|nila)\s+og\b/i;
 const WALA_NIMI_RE = /\bwal[aà](?:\s+(?:pa|na|man|gyud|jud|gihapon|ka|ko|siya|sila|kami|kita|kamo|ta|mi|mo|bay|ra|lang|diay|daw|kaha)){0,4}\s+(ni|mi)([a-z]{3,})\b/i;
+const WALA_NAKA_RE = /\bwal[aà](?:\s+(?:pa|na|man|gyud|jud|ba|ko|ka|siya|sila|kami|kita|kamo|ta|mi|mo|niya|nako|nimo|nato|namo|nila)){0,3}\s+naka([a-z]{3,})\b/i;
 const SPLIT_PREF_RE = /\b(mag|nag)\s+(tanom|sayaw|tiaw|bakuna|tigum|luto|matumat|rampa|kaon|basa|degamo|mugna|lungag|tinda)\b/i;
 const NON_VERB_NIMI = /^(nindot|nipis|nimo|nila|niya|niana|niini|niadtong|niining|niadto|nito|ninong|ninang|nigo|miting|milyon|minuto|misa|mister|mismo|mikrobyo|militar|minahan|mina|miyembro|midya)$/;
+const BAD_ENG_ACCENT_RE = /\b(cáke|pízza|videò|íce|swímming|flát|ríng|cútter|cárrot|jóke|fée|chéf|pancáke|fán|sálad|medía|dáte|réd|ápp|pér|papér|lóttò|párty)\b/i;
 
 for (const c of vocab) {
   const [rank, hw, , , , , s1, s2, s3] = c;
+  const hwBare = strip(hw);
   for (const [si, sent] of [s1, s2, s3].entries()) {
-    const ceb = sent.split(' || ')[0];
+    const [ceb, en] = sent.split(' || ');
     const pCeb = strip(ceb);
     if (BA_1SYL_RE.test(pCeb)) {
       fail('BA_ORDER', `#${rank} ${hw} S${si + 1} puts [ba] before 1-syllable pronoun: ${ceb}`);
     }
     if (KIN_GEN_OG_RE.test(pCeb)) {
-      fail('KINAHANGLAN', `#${rank} ${hw} S${si + 1} uses Kinahanglan + genitive + og: ${ceb}`);
+      fail('KINAHANGLAN', `#${rank} ${hw} S${si + 1} uses Gusto/Ganahan/Kinahanglan + genitive + og: ${ceb}`);
     }
     const wn = pCeb.match(WALA_NIMI_RE);
     if (wn && !NON_VERB_NIMI.test((wn[1] + wn[2]).toLowerCase())) {
       fail('WALA_NIMI', `#${rank} ${hw} S${si + 1} uses *walà + ${wn[1]}${wn[2]}: ${ceb}`);
     }
+    if (!hwBare.startsWith('naka') && WALA_NAKA_RE.test(pCeb)) {
+      fail('WALA_NAKA', `#${rank} ${hw} S${si + 1} uses *walà + naka- (use maka-): ${ceb}`);
+    }
     if (SPLIT_PREF_RE.test(pCeb)) {
       fail('SPLIT_PREFIX', `#${rank} ${hw} S${si + 1} splits verb prefix: ${ceb}`);
+    }
+    if (BAD_ENG_ACCENT_RE.test(ceb)) {
+      fail('ENG_ACCENT', `#${rank} ${hw} S${si + 1} accents English loanword "${ceb.match(BAD_ENG_ACCENT_RE)[0]}": ${ceb}`);
+    }
+    if (/\bnaghímo\b/i.test(ceb)) {
+      fail('WOLFF_DIACRITIC', `#${rank} ${hw} S${si + 1} drops grave on naghímò: ${ceb}`);
+    }
+    if (/\btúnà\b/i.test(ceb) && /\btuna\b/i.test(en || '')) {
+      fail('HOMOGRAPH', `#${rank} ${hw} S${si + 1} uses túnà (wallow) for tuna fish: ${ceb}`);
+    }
+    if (/\bsalà\b/i.test(ceb) && /\b(living room|parlor)\b/i.test(en || '')) {
+      fail('HOMOGRAPH', `#${rank} ${hw} S${si + 1} uses salà (sin) for living room sála: ${ceb}`);
+    }
+    if (/\bwalà'y\b/i.test(ceb)) {
+      fail('WOLFF_DIACRITIC', `#${rank} ${hw} S${si + 1} keeps grave before 'y in Wala'y: ${ceb}`);
     }
     if (/\bkag\b/i.test(pCeb)) {
       fail('ORTHO', `#${rank} ${hw} S${si + 1} uses unhyphenated "kag" (use "ka’g"): ${ceb}`);
@@ -286,6 +315,9 @@ for (const c of vocab) {
     }
     if (/\bpo\b/i.test(pCeb)) {
       fail('TL_IN_SENT', `#${rank} ${hw} S${si + 1} uses Tagalog honorific "po": ${ceb}`);
+    }
+    if (/\b(pat Reigni|katol nga butiki|gaddang|kadlisit|Ninakod|Namipperpekto|maghininlos|madenyot|Nastruck|saganigan|gisakkdan|kupera|konabot|Nindotlingkod|Walako|mamaigawas|brihante|cyle|cge|cgeg|sgeg)\b/i.test(ceb)) {
+      fail('GARBLED_SENT', `#${rank} ${hw} S${si + 1} contains garbled/corrupted token: ${ceb}`);
     }
   }
 }
@@ -303,6 +335,12 @@ for (const c of vocab) {
   if (BAD_POS_RE.test(c[4])) {
     fail('POS_NORM', `#${c[0]} ${c[1]} uses non-canonical POS tag: ${c[4].slice(0, 35)}`);
   }
+}
+if (/muslim woman/i.test(vocab[1480]?.[4] || '')) {
+  fail('BAD_DEF', `#1481 mura still misdefined as muslim woman: ${vocab[1480]?.[4]}`);
+}
+if (/cuttlefish/i.test(vocab[2970]?.[4] || '')) {
+  fail('BAD_DEF', `#2971 bukubuko still includes unrelated cuttlefish gloss: ${vocab[2970]?.[4]}`);
 }
 
 // ---------------------------------------------------------------------------
@@ -342,6 +380,33 @@ if (!Array.isArray(wb.cardMap) || wb.cardMap.length !== 5000) {
     'pagkawálà': 'w-walaq',
     'púnò': 'w-puxnuq',
     'punò': 'w-p-1929',
+    // Deep Audit v3 & v3.1 homograph targets
+    'tálì': 'w-taxliq2',
+    'sáko': 'w-s-227',
+    'tika': 'w-t-1014',
+    'abága': 'w-abaxga',
+    'púli': 'w-puxli',
+    'puyò': 'w-p-2145',
+    'lúib': 'w-l-1279',
+    'tínà': 'w-t-1203',
+    'túbò': 'w-tuxbuq',
+    'púsò': 'w-p-2067',
+    'títì': 'w-t-1416',
+    'gusò': 'w-g-606',
+    'pásò': 'w-p-746',
+    'páre': 'w-paxri',
+    'lambò': 'w-lambuq',
+    'ólì': 'w-uxliq',
+    'túna': 'w-sup-577',
+    'momò': 'w-sup-1268',
+    'karong': 'w-karun',
+    'ánà': 'w-a-826',
+    'tag': 'w-t-109',
+    'ming': 'w-kami',
+    'mura': 'w-m-774',
+    'bukubuko': 'w-b-1771',
+    'sákong': 'w-aku',
+    'pilay': 'w-sup-4429',
   };
   for (const [hw, expectedId] of Object.entries(REQUIRED_CARDMAP_TARGETS)) {
     const idx = vocab.findIndex((c) => c[1] === hw);
@@ -375,6 +440,7 @@ for (const e of wb.entries) {
     const supStr = JSON.stringify(e);
     checkDiacriticText(`wolff-dict.bin(${e.id})`, supStr);
     if (CIRCUMFLEX_RE.test(supStr)) fail('WOLFF_DIACRITIC', `Supplemental entry ${e.id} contains circumflex`);
+    if (CARON_RE.test(supStr)) fail('WOLFF_DIACRITIC', `Supplemental entry ${e.id} contains caron`);
   }
   if (e.vc) rootVcCount++;
   for (const gl of e.gl || []) {
@@ -415,12 +481,47 @@ if (/lakat\s*\(walk\)|lakat\s*→\s*(?:hinglákat|talilákat|lakatlakat)/i.test(
 }
 
 // ---------------------------------------------------------------------------
-// Gate 10: Archipelago Cultural Marker Density & Schema
+// Gate 9: Grammar Track (50 Units / 4,000 Questions) Wolff Diacritics & Integrity
+// ---------------------------------------------------------------------------
+if (/WAIT\s*[—-]\s*NO!/i.test(grammarSrc)) {
+  fail('GRAMMAR', 'Draft text "WAIT — NO!" found in public/grammar-data.js');
+}
+const gLines = grammarSrc.split('\n');
+const gUnitsLine = gLines.find((l) => l.trim().startsWith('const UNITS = ['));
+if (!gUnitsLine) {
+  fail('GRAMMAR', 'Could not parse const UNITS in public/grammar-data.js');
+} else {
+  const gUnits = JSON.parse(gUnitsLine.slice(gUnitsLine.indexOf('['), gUnitsLine.lastIndexOf(']') + 1));
+  const HAS_WOLFF_ACC = /[áéíóúàèìòùÁÉÍÓÚÀÈÌÒÙ]/;
+  let gDlgAcc = 0, gPatAcc = 0, gQAcc = 0, gQTotal = 0;
+  for (const u of gUnits) {
+    for (const d of u.dialogue || []) if (HAS_WOLFF_ACC.test(d.ceb || '')) gDlgAcc++;
+    for (const les of u.lessons || []) {
+      for (const p of les.patterns || []) if (HAS_WOLFF_ACC.test(p.ceb || '')) gPatAcc++;
+      for (const q of les.questions || []) {
+        gQTotal++;
+        if (HAS_WOLFF_ACC.test(q.prompt || '') || (q.choices || []).some((ch) => HAS_WOLFF_ACC.test(ch || ''))) gQAcc++;
+        if (new Set(q.choices || []).size < (q.choices || []).length) {
+          fail('GRAMMAR', `Duplicate choice found in question "${q.prompt?.slice(0, 50)}"`);
+        }
+      }
+    }
+  }
+  if (gUnits.length !== 50) fail('GRAMMAR', `Expected 50 grammar units, found ${gUnits.length}`);
+  if (gQTotal !== 4000) fail('GRAMMAR', `Expected 4000 grammar questions, found ${gQTotal}`);
+  if (gDlgAcc < 180) fail('GRAMMAR', `Low Wolff diacritic coverage in grammar dialogues: ${gDlgAcc}/200`);
+  if (gPatAcc < 900) fail('GRAMMAR', `Low Wolff diacritic coverage in grammar patterns: ${gPatAcc}/1066`);
+  if (gQAcc < 3200) fail('GRAMMAR', `Low Wolff diacritic coverage in grammar questions: ${gQAcc}/4000`);
+}
+
+// ---------------------------------------------------------------------------
+// Gate 10: Archipelago Cultural Marker Density, Schema & Linguistic Purity
 // ---------------------------------------------------------------------------
 const archSandbox = {};
 new Function('window', archSrc)(archSandbox);
 const archIslands = (archSandbox.SUGBO_ARCHIPELAGO_DATA && archSandbox.SUGBO_ARCHIPELAGO_DATA.ISLANDS) || [];
 const ARCH_MIN_PER_SUBREGION = { bohol: 4, leyte: 3, negros: 3, cebu: 2, mindanao: 2 };
+const BAD_ARCH_PHRASE_RE = /\b(Sógod|Bantáyan|Bógò|Baríli|Tingkò|Máti|Dapítan|dè|Óro|T'nalák|Kadayáwan|túnà|tukì|mohábol|dakòng|simbáhan|mangíngisdà|mga gamay)\b/;
 const seenLandmarkIds = new Set();
 let totalArchLandmarks = 0;
 for (const isl of archIslands) {
@@ -434,6 +535,9 @@ for (const isl of archIslands) {
     }
     if (/\b(?:kag|kung|po)\b/i.test(strip(lm.phraseCeb || ''))) {
       fail('ARCH_LANDMARK', `Non-standard Cebuano token in landmark ${lm.id}: ${lm.phraseCeb}`);
+    }
+    if (BAD_ARCH_PHRASE_RE.test(lm.phraseCeb || '')) {
+      fail('ARCH_LANDMARK', `Linguistic/proper-noun/diacritic regression in landmark ${lm.id}: ${lm.phraseCeb}`);
     }
   }
   const minReq = ARCH_MIN_PER_SUBREGION[isl.id];

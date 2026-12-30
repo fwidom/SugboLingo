@@ -22,17 +22,19 @@ const ARCHIPELAGO_JS_PATH = 'public/archipelago-data.js';
 const OUT_DICT_GZ = 'public/wolff-dict.gz';
 
 const VOWEL_RE = /[aeiouAEIOU]/;
+// Pure John U. Wolff (1972) Cebuano diacritics ONLY: acute (long penult/contracted) + grave (glottal stop).
+// ZERO Tagalog circumflexes (âêîôû), ZERO loanword carons (ǎěǐǒǔ), ZERO stacked macrons.
 const ACCENT_MAP = {
-  a: { acute: 'á', grave: 'à', circ: 'â', caron: 'ǎ', macAcute: 'ā́' },
-  e: { acute: 'é', grave: 'è', circ: 'ê', caron: 'ě', macAcute: 'ḗ' },
-  i: { acute: 'í', grave: 'ì', circ: 'î', caron: 'ǐ', macAcute: 'ī́' },
-  o: { acute: 'ó', grave: 'ò', circ: 'ô', caron: 'ǒ', macAcute: 'ṓ' },
-  u: { acute: 'ú', grave: 'ù', circ: 'û', caron: 'ǔ', macAcute: 'ū́' },
-  A: { acute: 'Á', grave: 'À', circ: 'Â', caron: 'Ǎ', macAcute: 'Ā́' },
-  E: { acute: 'É', grave: 'È', circ: 'Ê', caron: 'Ě', macAcute: 'Ḗ' },
-  I: { acute: 'Í', grave: 'Ì', circ: 'Î', caron: 'Ǐ', macAcute: 'Ī́' },
-  O: { acute: 'Ó', grave: 'Ò', circ: 'Ô', caron: 'Ǒ', macAcute: 'Ṓ' },
-  U: { acute: 'Ú', grave: 'Ù', circ: 'Û', caron: 'Ǔ', macAcute: 'Ū́' },
+  a: { acute: 'á', grave: 'à' },
+  e: { acute: 'é', grave: 'è' },
+  i: { acute: 'í', grave: 'ì' },
+  o: { acute: 'ó', grave: 'ò' },
+  u: { acute: 'ú', grave: 'ù' },
+  A: { acute: 'Á', grave: 'À' },
+  E: { acute: 'É', grave: 'È' },
+  I: { acute: 'Í', grave: 'Ì' },
+  O: { acute: 'Ó', grave: 'Ò' },
+  U: { acute: 'Ú', grave: 'Ù' },
 };
 
 function stripDiacritics(s) {
@@ -52,11 +54,14 @@ function classifyDiacritic(ch, nextCh = '') {
   const nfd = (ch + (nextCh && /[\u0300-\u036f]/.test(nextCh) ? nextCh : '')).normalize('NFD');
   const marks = nfd.slice(1);
   if (!marks) return null;
-  if (marks.includes('\u0304') && marks.includes('\u0301')) return 'macAcute';
+  // Normalize Wolff combining macron+acute (e.g. mahū́g -> mahúg) to single NFC acute
+  if (marks.includes('\u0304') && marks.includes('\u0301')) return 'acute';
   if (marks.includes('\u0301')) return 'acute';
   if (marks.includes('\u0300')) return 'grave';
-  if (marks.includes('\u0302')) return 'circ';
-  if (marks.includes('\u030c')) return 'caron';
+  // Normalize any stray circumflex OCR artifact (e.g. makasâ -> makasà) to pure Wolff grave
+  if (marks.includes('\u0302')) return 'grave';
+  // Strip Wolff loanword carons (ǎ ě ǐ ǒ ǔ)
+  if (marks.includes('\u030c')) return null;
   return null;
 }
 
@@ -131,36 +136,29 @@ function loadResources() {
       for (const sec of e.sec) {
         if (sec.h && /\bpa-\(←\)|pa-,\s*pa-\(←\)/.test(sec.h)) shiftLeftPa.add(fk);
         for (const g of sec.g) {
-          if (g.i && /A[123]*S/.test(g.i)) shiftRightDurative.add(fk);
+          if (g.i && /A1*23*S/.test(g.i)) shiftRightDurative.add(fk);
           for (const s of g.s) {
-            if (s.i && /A[123]*S/.test(s.i)) shiftRightDurative.add(fk);
+            if (s.i && /A1*23*S/.test(s.i)) shiftRightDurative.add(fk);
           }
         }
       }
     }
   }
 
-  // Also register supplemental generated headwords (only if not already in Wolff wordforms)
-  for (const ge of Object.values(genEntries)) {
-    const fk = foldWolff(ge.hw);
-    if (fk && !wordforms[fk] && !ge.hw.includes(' ')) {
-      wordforms[fk] = [[ge.hw.toLowerCase(), 3]];
-    }
-  }
-
   return { wolffEntries, wordforms, genEntries, audit, shiftRightDurative, shiftLeftPa, headwordCanonical };
 }
 
-// High-precision context-aware homograph resolver for Cebuano's key Wolff minimal pairs
+// High-precision context-aware homograph resolver for Cebuano's key Wolff (1972) minimal pairs
 function resolveHomograph(folded, origLower, ctx) {
   const prev = (ctx.prev || '').toLowerCase();
   const next = (ctx.next || '').toLowerCase();
   const rawEn = (ctx.en || '').toLowerCase();
   const isCardHead = !!ctx.isCardHead;
-  // On card headwords, ignore parenthetical contrast notes (e.g., "distinct from 'basâ' = wet")
+  // On card headwords, ignore parenthetical contrast notes (e.g., "distinct from 'basà' = wet")
   const en = isCardHead ? rawEn.replace(/\([^)]*\)/g, ' ') : rawEn;
 
   switch (folded) {
+    // --- Core pronouns, particles & negators ---
     case 'aku': {
       // aku (I, subject) vs ákù (my/mine, possessive)
       if (isCardHead) return /\b(mine|my|possess)\b/.test(en) && !/\b(i\b|me\b)/.test(en) ? 'ákù' : 'aku';
@@ -171,11 +169,23 @@ function resolveHomograph(folded, origLower, ctx) {
       return 'aku';
     }
     case 'kita': {
-      // kita (we inclusive) vs kítà (see / earnings / income)
-      if (isCardHead) return /\b(see|find|meet|earn|income|profit|vision)\b/.test(en) ? 'kítà' : 'kita';
+      // kita (we inclusive) vs kítà (see / visible / earnings / income)
+      if (isCardHead) return /\b(see|seen|visible|find|meet|earn|income|profit|vision)\b/.test(en) ? 'kítà' : 'kita';
       if (/^(og|ug|sa|ang|iyang|akong|imong|among|atong|ilang|dako|dakong|gamay|walay|may|adunay|nag|mag|pag)$/.test(prev)) return 'kítà';
-      if (/\b(income|earn|profit|salary|revenue|saw|seen)\b/.test(en) && /^(ang|sa|og|ug|walay)$/.test(prev)) return 'kítà';
+      if (!prev && next === 'ang' && /\b(see|seen|visible|view)\b/.test(en)) return 'kítà';
+      if (/\b(income|earn|profit|salary|revenue|saw|seen|visible)\b/.test(en) && (!prev || /^(ang|sa|og|ug|walay)$/.test(prev))) return 'kítà';
       return 'kita';
+    }
+    case 'nakigkita':
+    case 'makigkita':
+    case 'pakigkita':
+    case 'gikita':
+    case 'nagkita':
+    case 'magkita':
+    case 'nakita':
+    case 'makita':
+    case 'ikita': {
+      return folded.slice(0, -4) + 'kítà';
     }
     case 'siya': {
       // siya (he/she) vs síya (chair)
@@ -183,11 +193,17 @@ function resolveHomograph(folded, origLower, ctx) {
       if (/\bchair\b/.test(en) && /^(sa|ang|og|ug|usa|kining|kanang|mga)$/.test(prev)) return 'síya';
       return 'siya';
     }
+    case 'tika': {
+      // tika (ta + ikaw contraction) vs tíka (sticky) vs tíkà (cough)
+      if (/\bsticky\b/.test(en)) return 'tíka';
+      if (/\bcough\b/.test(en)) return 'tíkà';
+      return 'tika';
+    }
     case 'usa': {
       // usa (one) vs úsà (first / for a moment / before / deer)
       if (isCardHead) return /\b(first|moment|before|deer|wait)\b/.test(en) && !/\bone\b/.test(en) ? 'úsà' : 'usa';
       if (next === 'ka') return 'usa';
-      if (/^(lingkod|lingkud|kaon|kaun|inom|inum|hulat|huwat|pahuway|tan-aw|paminaw|hunong|undang|pa|lang|ra|ko|ku|ta|mi|mo|mu|siya|sila|kami|kita|kamo|kami|ayaw|palihog|palihug)$/.test(prev)) return 'úsà';
+      if (/^(lingkod|lingkud|kaon|kaun|inom|inum|hulat|huwat|pahuway|tan-aw|paminaw|hunong|undang|pa|lang|ra|ko|ku|ta|mi|mo|mu|siya|sila|kami|kita|kamo|ayaw|palihog|palihug|puyo|puyu|largo)$/.test(prev)) return 'úsà';
       if (/^(ta|ko|ku|mi|mo|mu|ka|siya|sila|ba|man|bay|day|dong|noy|inday|manang|manong)$/.test(next)) return 'úsà';
       if (/\b(first|for a moment|for a while|before|deer)\b/.test(en) && next !== 'ka' && !/\b(one|a single|1)\b/.test(en)) return 'úsà';
       return 'usa';
@@ -199,11 +215,22 @@ function resolveHomograph(folded, origLower, ctx) {
       if (/^(nga)$/.test(next) && /\bleft\b/.test(en)) return 'wala';
       return 'walà';
     }
+    case 'mawa': return 'mawà';
+    case 'nawa': return 'nawà';
+    case 'pagkawa': return 'pagkawà';
+    case 'taliwa': return 'taliwà';
+    case 'kundili': return 'kundílì';
+    case 'bag': {
+      // bag (ba + ug contraction, or modern bag unmarked) — always unmarked in modern Cebuano
+      return 'bag';
+    }
+
+    // --- Pure Wolff acute/grave minimal pairs (NO circumflexes, NO false final acutes!) ---
     case 'basa': {
-      // bása (read — penultimate stress, no glottal) vs basâ (wet — final stress + glottal stop)
-      if (isCardHead) return /\b(wet|damp|moist|soak)\b/.test(en) ? 'basâ' : 'bása';
-      if (/^(ang|kaayo|kaayu|na|pa|man|gyud|jud|pero|piru|ug)$/.test(next) && /\b(wet|damp|moist|rain|soak|drenched)\b/.test(en)) return 'basâ';
-      if (/\b(get wet|got wet|is wet|are wet|was wet|were wet|wet|damp|moist|soak|drenched)\b/.test(en) && !/\b(read|reading)\b/.test(en)) return 'basâ';
+      // bása (read — penultimate stress, no glottal) vs basà (wet — final stress + glottal stop)
+      if (isCardHead) return /\b(wet|damp|moist|soak)\b/.test(en) ? 'basà' : 'bása';
+      if (/^(ang|kaayo|kaayu|na|pa|man|gyud|jud|pero|piru|ug)$/.test(next) && /\b(wet|damp|moist|rain|soak|drenched)\b/.test(en)) return 'basà';
+      if (/\b(get wet|got wet|is wet|are wet|was wet|were wet|wet|damp|moist|soak|drenched)\b/.test(en) && !/\b(read|reading)\b/.test(en)) return 'basà';
       return 'bása';
     }
     case 'nagbasa':
@@ -219,145 +246,474 @@ function resolveHomograph(folded, origLower, ctx) {
     case 'makabasa':
     case 'pagkabasa': {
       const pre = folded.slice(0, -4);
-      if (/\b(get wet|got wet|will wet|wetting|damp|soak|drenched)\b/.test(en)) return pre + 'basâ';
-      if (/\b(wet|rain)\b/.test(en) && !/\b(read|reading|writ)\b/.test(en)) return pre + 'basâ';
+      if (/\b(get wet|got wet|will wet|wetting|damp|soak|drenched|wouldn't get wet|won't get wet)\b/.test(en)) return pre + 'basà';
+      if (/\b(wet|rain)\b/.test(en) && !/\b(read|reading|writ)\b/.test(en)) return pre + 'basà';
       return pre + 'bása';
     }
-    case 'kundili': {
-      return 'kundílì';
+    case 'butu': {
+      // butu (explode / burst / pop — final stress unmarked in Wolff) vs bútu (vote — penult acute)
+      if (/\b(explod|burst|pop|bang|firecracker|blast|tire|balloon)\b/.test(en)) return 'butu';
+      if (/\b(vote|ballot|election)\b/.test(en)) return 'bútu';
+      return 'butu';
     }
+    case 'tuu': {
+      // túu (believe / heed) vs tuu (right side/direction — final stress unmarked in Wolff)
+      if (isCardHead) return /\bright\b/.test(en) && !/\b(believ|faith|obey|trust|heed)\b/.test(en) ? 'tuu' : 'túu';
+      if (/\bright\b/.test(en) && /^(sa|ang|liko|liso|kamot|kilid|dapit|bahin|iyang|akong|imong|atong|among|ilang)$/.test(prev)) return 'tuu';
+      if (/\bright\b/.test(en) && /^(nga)$/.test(next)) return 'tuu';
+      return 'túu';
+    }
+    case 'punu': {
+      // punù (full / filled / add to) vs púnù (tree trunk / chief / leader) vs púnu (phonograph)
+      if (isCardHead) return /\b(trunk|tree|stem|chief|leader|head|president|officer)\b/.test(en) && !/\b(full|filled)\b/.test(en) ? 'púnù' : 'punù';
+      if (/\b(trunk|tree|stem|chief|leader|head|president|officer)\b/.test(en) && !/\b(full|filled)\b/.test(en)) return 'púnù';
+      return 'punù';
+    }
+    case 'pisu': {
+      // pisù (chick — final stress + glottal) vs písu (peso currency — penult acute, no glottal)
+      if (isCardHead) return /\b(peso|currency|centavo|coin)\b/.test(en) && !/\b(chick|chicken)\b/.test(en) ? 'písu' : 'pisù';
+      if (/\b(peso|currency|centavo|coin|cost|price|buy|candy|kendi)\b/.test(en) && !/\b(chick|chicken|hen|bird)\b/.test(en)) return 'písu';
+      if (/^(ka|tag|singko|diyes|bente|baynte|gatos)$/.test(prev) && !/\b(chick|chicken)\b/.test(en)) return 'písu';
+      return 'pisù';
+    }
+    case 'sala': {
+      // sála (living room / parlor / strain / filter) vs salà (sin / fault)
+      if (isCardHead) return /\b(living room|lounge|parlor|strain|filter|sieve)\b/.test(en) ? 'sála' : 'salà';
+      if (/\b(living room|lounge|parlor|sitting room|strain|filter|sieve)\b/.test(en)) return 'sála';
+      if (/^(sa|ang|ilang|among|atong|akong|imong|iyang)$/.test(prev) && /\b(sofa|couch|visitor|guest|light|lamp|bright|box|chair|clean|sweep|floor|tv)\b/.test(en) && !/\b(sin|fault|guilt|forgive|mistake)\b/.test(en)) return 'sála';
+      return 'salà';
+    }
+    case 'tuna': {
+      // túna (tuna fish) vs túnà (wallow in mud / thumbmark)
+      if (/\b(wallow|mud|carabao|buffalo|thumbmark)\b/.test(en)) return 'túnà';
+      return 'túna';
+    }
+    case 'tuki': {
+      // tuki (whale shark) vs tukì (investigate / examine)
+      if (/\b(whale shark|shark)\b/.test(en)) return 'tuki';
+      return 'tukì';
+    }
+    case 'bahu': {
+      // bahù (foul smell / odor) vs báhu (bass / no wonder)
+      if (/\b(bass|no wonder)\b/.test(en)) return 'báhu';
+      return 'bahù';
+    }
+    case 'habul': {
+      // habul (blanket / weave with loom) vs hábul (dull / blunt)
+      if (/\b(dull|blunt|knife|blade|scissors|bolo)\b/.test(en)) return 'hábul';
+      return 'habul';
+    }
+    case 'muhabul':
+    case 'mihabul':
+    case 'nihabul':
+    case 'naghabul':
+    case 'maghabul':
+    case 'gihabul':
+    case 'hinabul':
+    case 'paghabul':
+    case 'pagkahabul': {
+      const pre = folded.slice(0, -5);
+      if (/\b(dull|blunt|knife|blade)\b/.test(en)) return pre + 'hábul';
+      return pre + 'habul';
+    }
+    case 'hilu': {
+      // hilu (poison) vs hílu (thread) vs hilú (hello)
+      if (/\b(thread|spool|sew|needle|yarn|cotton|string)\b/.test(en)) return 'hílu';
+      if (/\bhello\b/.test(en)) return 'hilú';
+      return 'hilu';
+    }
+    case 'pulu': {
+      // pulù (island) vs púlu (polo shirt / handle) vs púlù (ten)
+      if (/\b(polo|shirt|handle|blade|knife|pistol)\b/.test(en)) return 'púlu';
+      if (/\bten\b/.test(en) && !/\bisland\b/.test(en)) return 'púlù';
+      return 'pulù';
+    }
+    case 'tunu': {
+      // tunù (coconut milk) vs túnu (tune / tone / pitch)
+      if (/\b(tune|tone|pitch|melody|music|song|voice|accent|intonation)\b/.test(en)) return 'túnu';
+      return 'tunù';
+    }
+    case 'tuyu': {
+      // túyu (soy sauce) vs túyù (purpose / intention)
+      if (/\b(soy sauce|dipping|sawsawan|adobo|calamansi|vinegar|salty)\b/.test(en)) return 'túyu';
+      return 'túyù';
+    }
+    case 'nana': {
+      // nána (aunt / auntie / older woman) vs nánà (pus)
+      if (/\b(pus|wound|infect|boil|sore|abscess)\b/.test(en)) return 'nánà';
+      return 'nána';
+    }
+    case 'pusu': {
+      // púsù (hanging rice / heart / banana blossom) vs púsu (artesian well / water pump)
+      if (/\b(well|pump|artesian|faucet|fetch water)\b/.test(en) && !/\b(heart|hanging rice|banana|blossom|corn)\b/.test(en)) return 'púsu';
+      return 'púsù';
+    }
+    case 'tubu': {
+      // túbù (grow / profit / interest) vs túbu (pipe / tube) vs tubu (sugarcane)
+      if (/\b(pipe|tube|plumb|drain)\b/.test(en)) return 'túbu';
+      if (/\b(sugar ?cane|cane)\b/.test(en)) return 'tubu';
+      return 'túbù';
+    }
+    case 'laban': {
+      // lában (defend / take sides) vs laban (greater in number / most)
+      if (/\b(most|greater|majority|exceed)\b/.test(en) && !/\b(side|defend|fight|protect|support|against)\b/.test(en)) return 'laban';
+      return 'lában';
+    }
+    case 'labay': {
+      // labay (pass by) vs lábay (throw away)
+      if (isCardHead) return /\b(throw|thrown|threw|toss|tossed|discard|discarded)\b/.test(en) && !/\b(pass by|go past)\b/.test(en) ? 'lábay' : 'labay';
+      if (/\b(throw|thrown|threw|toss|tossed|discard|discarded|trash|garbage|bin|waste|dump)\b/.test(en)) return 'lábay';
+      return 'labay';
+    }
+    case 'mulabay':
+    case 'milabay':
+    case 'nilabay':
+    case 'naglabay':
+    case 'maglabay':
+    case 'gilabay':
+    case 'ilabay':
+    case 'paglabay': {
+      const pre = folded.slice(0, -5);
+      if (/\b(throw|thrown|threw|toss|tossed|discard|discarded|trash|garbage|bin|waste|dump)\b/.test(en)) return pre + 'lábay';
+      return pre + 'labay';
+    }
+    case 'buung':
+    case 'mabuung':
+    case 'nabuung':
+    case 'gibuung': {
+      const pre = folded.slice(0, -5);
+      if (/\bsuicide\b/.test(en)) return pre + 'buung';
+      return pre + 'búung';
+    }
+    case 'lubug': {
+      // lúbug (murky / muddy / cloudy) vs lubug (sit slumped / sun setting)
+      if (/\b(slump|rump|sunset)\b/.test(en) && !/\b(murky|muddy|cloudy|turbid|water|river|stream)\b/.test(en)) return 'lubug';
+      return 'lúbug';
+    }
+    case 'luib':
+    case 'magluib':
+    case 'nagluib':
+    case 'pagluib':
+    case 'miluib':
+    case 'muluib': {
+      const pre = folded.slice(0, -4);
+      if (/\b(burnt|crust)\b/.test(en)) return pre + 'luib';
+      return pre + 'lúib';
+    }
+    case 'bangun':
+    case 'mubangun':
+    case 'mibangun':
+    case 'nibangun':
+    case 'pagbangun': {
+      const pre = folded.slice(0, -6);
+      if (/\b(beam|joist|yam|ubi)\b/.test(en)) return pre + 'bangun';
+      return pre + 'bángun';
+    }
+    case 'tampi': {
+      if (/\b(tuck|fold)\b/.test(en)) return 'tampì';
+      return 'tampi';
+    }
+    case 'palu': {
+      if (/\bmast\b/.test(en)) return 'pálu';
+      if (/\bdisappoint\b/.test(en)) return 'palu';
+      return 'palù';
+    }
+    case 'lambu':
+    case 'mulambu':
+    case 'milambu':
+    case 'nilambu':
+    case 'naglambu':
+    case 'maglambu':
+    case 'paglambu': {
+      const pre = folded.slice(0, -5);
+      if (/\b(cord|string|fishing line)\b/.test(en)) return pre + 'lambu';
+      return pre + 'lambù';
+    }
+    case 'paku': {
+      if (/\b(fern|salad|plaster)\b/.test(en)) return 'paku';
+      return 'pakù';
+    }
+    case 'laya': {
+      if (/\b(wither|dried|wilted)\b/.test(en)) return 'láyà';
+      if (/\bfreshwater fish\b/.test(en)) return 'layà';
+      return 'láya';
+    }
+    case 'luna': {
+      if (/\b(lot|land|vacant|site|property|plot)\b/.test(en)) return 'lunà';
+      return 'lúna';
+    }
+    case 'kunu': {
+      // kunu (hearsay particle) vs kúnu (rice mill)
+      if (/\b(rice mill|mill|milled|milling|warehouse)\b/.test(en)) return 'kúnu';
+      return 'kunu';
+    }
+    case 'una': {
+      if (/\b(salted fish|ooz)\b/.test(en)) return 'unà';
+      return 'úna';
+    }
+    case 'saku': {
+      if (/\b(busy|hectic|occupied|buttock)\b/.test(en)) return 'sakù';
+      return 'sáku';
+    }
+    case 'abaga': {
+      if (/\bsweet potato\b/.test(en)) return 'abaga';
+      return 'abága';
+    }
+    case 'puli':
+    case 'magpuli':
+    case 'nagpuli':
+    case 'mupuli':
+    case 'mipuli':
+    case 'nipuli': {
+      const pre = folded.slice(0, -4);
+      if (/\b(husk|coconut)\b/.test(en)) return pre + 'puli';
+      return pre + 'púli';
+    }
+    case 'tina': {
+      if (/\b(rot|rice plant)\b/.test(en)) return 'tinà';
+      return 'tínà';
+    }
+    case 'sahi': {
+      if (/\b(similar|same as)\b/.test(en)) return 'sáhì';
+      return 'sahì';
+    }
+    case 'kaka': {
+      if (/\b(stammer|stutter|tobacco|tar)\b/.test(en)) return 'kàkà';
+      return 'kakà';
+    }
+    case 'tata': {
+      if (/\b(worn out|bruis|empty a container|pour out)\b/.test(en)) return 'tàtà';
+      return 'táta';
+    }
+    case 'titi': {
+      if (/\b(breast|milk|nurse|suck)\b/.test(en)) return 'títi';
+      if (/\b(drain|last drop)\b/.test(en)) return 'tìtì';
+      return 'títì';
+    }
+    case 'patad': {
+      if (/\b(scatter|pair off|matched)\b/.test(en)) return 'pátad';
+      return 'patad';
+    }
+    case 'agay':
+    case 'muagay':
+    case 'miagay':
+    case 'niagay': {
+      const pre = folded.slice(0, -4);
+      if (!pre && /\b(ouch|ow|pain|hurt)\b/.test(en) && !/\b(flow|faucet|water|tear|stream|drip)\b/.test(en)) return 'agay';
+      return pre + 'ágay';
+    }
+    case 'abat': {
+      if (/\b(hold on|railing|feel with)\b/.test(en)) return 'ábat';
+      return 'abat';
+    }
+    case 'gusu': return 'gusù';
+    case 'bali': {
+      // bálì (broken) vs bali (reversed/ballet) vs báli (never mind / worth it)
+      if (isCardHead) return 'báli';
+      if (/\b(break|broken|fractur|snap)\b/.test(en) && !/\b(never mind|worth)\b/.test(en)) return 'bálì';
+      if (/\b(revers|backward|flip|upside down|ballet|inside out)\b/.test(en) && !/\b(never mind|worth)\b/.test(en)) return 'bali';
+      return 'báli';
+    }
+    case 'sulud': {
+      if (/\b(comb|lice|nit|fine-toothed)\b/.test(en)) return 'súlud';
+      return 'sulud';
+    }
+    case 'pii': {
+      if (/\b(physical education|p\.e\.)\b/.test(en)) return 'píi';
+      return 'pii';
+    }
+    case 'sibu': {
+      if (/\b(exact|fit|precis|match|align)\b/.test(en)) return 'síbù';
+      return 'síbu';
+    }
+    case 'tali': {
+      if (/\b(wean|chick|fowl)\b/.test(en)) return 'tali';
+      return 'tálì';
+    }
+    case 'laki': return 'laki';
+    case 'bukal': {
+      if (/\b(boil|bubbl|pot|soup|agitat)\b/.test(en)) return 'búkal';
+      return 'bukal';
+    }
+    case 'yaya': {
+      if (/\b(nanny|nursemaid|babysit|caregiver|maid|aunt)\b/.test(en)) return 'yáya';
+      return 'yàyà';
+    }
+    case 'litu': {
+      if (/\b(crack|joint|knuckle)\b/.test(en)) return 'litù';
+      return 'litu';
+    }
+    case 'tuk': {
+      if (/\b(stick|marker|poke)\b/.test(en)) return 'túk';
+      return 'tuk';
+    }
+    case 'bayung': {
+      if (/\b(hardwood|wood|timber|tree)\b/.test(en)) return 'báyung';
+      return 'bayung';
+    }
+    case 'bat': {
+      if (/\b(rifle|gun|butt)\b/.test(en)) return 'bát';
+      return 'bat';
+    }
+    case 'tutal': {
+      if (/\b(total|sum|add up)\b/.test(en)) return 'tútal';
+      return 'tutal';
+    }
+    case 'pasu': {
+      // pásù (burn / scald) vs pásu (walk slowly / flower pot / step / expired)
+      if (/\b(burn|scald|oil|hot|blister)\b/.test(en)) return 'pásù';
+      return 'pásu';
+    }
+    case 'pari': {
+      // párì (priest) vs pári (buddy / male friend / co-godparent / kumpadre)
+      if (/\b(buddy|pal|friend|kumpadre|godparent|dude|bro)\b/.test(en) && !/\bpriest\b/.test(en)) return 'pári';
+      return 'párì';
+    }
+
+    // --- Wolff OCR grave-drop overrides & exact canonical forms ---
+    case 'simbahan': return 'simbahan';
+    case 'atiman': return 'atiman';
+    case 'giatiman': return 'giatiman';
+    case 'mangingisda': return 'mangingisdà';
+    case 'balita': {
+      if (/\bignorant\b/.test(en)) return 'balítà';
+      return 'balità';
+    }
+    case 'duul': {
+      // duul (near/close adj/prep, Wolff 36x) vs dúul (approach/come closer verb)
+      if (!isCardHead && /\b(approach|come near|come close|move closer)\b/.test(en) && !/^(sa|nga|ang|kaayo)$/.test(prev)) return 'dúul';
+      return 'duul';
+    }
+    case 'himu':
+    case 'naghimu':
+    case 'maghimu':
+    case 'gihimu':
+    case 'nahimu':
+    case 'mahimu':
+    case 'paghimu':
+    case 'muhimu':
+    case 'mihimu':
+    case 'nihimu':
+    case 'makahimu':
+    case 'nakahimu': {
+      return folded.slice(0, -4) + 'hímù';
+    }
+    case 'madali':
+    case 'nadali':
+    case 'nagdali':
+    case 'magdali':
+    case 'pagdali':
+    case 'mudali':
+    case 'midali':
+    case 'nidali': {
+      return folded.slice(0, -4) + 'dalì';
+    }
+    case 'lutu':
+    case 'naglutu':
+    case 'maglutu':
+    case 'gilutu':
+    case 'milutu':
+    case 'nilutu':
+    case 'mulutu':
+    case 'paglutu': {
+      const pre = folded.slice(0, -4);
+      if (/\bmourn/.test(en)) return pre + 'lútu';
+      return pre + 'lútù';
+    }
+
+    // --- Existing verified minimal pairs ---
     case 'tahung': {
-      // Modern Cebuano tahong (green mussel) has unmarked final stress (distinct from Wolff tàhong 'put over')
       if (/\bmussel\b/.test(en)) return 'tahung';
       return null;
     }
-    case 'butu': {
-      // butó (explode / burst / pop — final stress, no glottal) vs bóto (vote — penultimate stress)
-      if (isCardHead && /\b(explod|burst|pop|bang|firecracker|blast)\b/.test(en)) return 'butú';
-      if (/\b(explod|burst|pop|bang|firecracker|blast|tire|balloon)\b/.test(en)) return 'butú';
-      if (/\b(vote|ballot|election)\b/.test(en)) return 'bútu';
-      return null;
-    }
     case 'hapun': {
-      // hápun (afternoon) vs hapun (Japan / Japanese / fishing line)
       if (isCardHead) return /\b(japan|japanese)\b/.test(en) && !/\bafternoon\b/.test(en) ? 'hapun' : 'hápun';
       if (/\b(japan|japanese)\b/.test(en) && !/\bafternoon\b/.test(en)) return 'hapun';
       return 'hápun';
     }
     case 'tulu': {
-      // tulu (three) vs túlù (drop / drip / leak)
       if (isCardHead) return /\b(drop|drip|leak|trickle)\b/.test(en) ? 'túlù' : 'tulu';
       if (next === 'ka') return 'tulu';
       if (/\b(drip|drop|leak|trickle)\b/.test(en) && !/\b(three|3)\b/.test(en)) return 'túlù';
       return 'tulu';
     }
     case 'pitu': {
-      // pitu (seven) vs pítu (whistle)
       if (isCardHead) return /\bwhistl/.test(en) ? 'pítu' : 'pitu';
       if (next === 'ka') return 'pitu';
       if (/\bwhistl/.test(en) && !/\b(seven|7)\b/.test(en)) return 'pítu';
       return 'pitu';
     }
     case 'lakat': {
-      // lakat (walk/go/depart/course/errand — final stress unmarked) vs lákat (noun: action of going on foot)
       if (isCardHead) return /\bon foot\b/.test(en) && !/\b(walk|go|leave|depart|errand)\b/.test(en) ? 'lákat' : 'lakat';
-      // In Wolff: "Lákat na pud ta kay wà nay sakyanan" (going on foot as predicate noun)
       if (next === 'na' && /\bon foot\b/.test(en) && !prev) return 'lákat';
       return 'lakat';
     }
-    case 'tuu': {
-      // túu (believe / heed) vs tuú (right side/direction — final stress)
-      if (isCardHead) return /\bright\b/.test(en) && !/\b(believ|faith|obey|trust|heed)\b/.test(en) ? 'tuú' : 'túu';
-      if (/\bright\b/.test(en) && /^(sa|ang|liko|liso|kamot|kilid|dapit|bahin|iyang|akong|imong|atong|among|ilang)$/.test(prev)) return 'tuú';
-      if (/\bright\b/.test(en) && /^(nga)$/.test(next)) return 'tuú';
-      return 'túu';
-    }
-    case 'punu': {
-      // punô (full / tree trunk — final stress + glottal stop) vs púnu (add / chief — penultimate stress, no glottal)
-      if (isCardHead) return /\b(add|replenish|chief|leader|head|president|officer)\b/.test(en) && !/\b(full|filled|trunk)\b/.test(en) ? 'púnu' : 'punô';
-      if (/\b(add|more|replenish|chief|leader|head|president)\b/.test(en) && !/\b(full|filled|trunk|tree)\b/.test(en)) return 'púnu';
-      return 'punô';
-    }
-    case 'pisu': {
-      // pisô (chick — final stress + glottal stop) vs písu (peso currency — penultimate stress, no glottal)
-      if (isCardHead) return /\b(peso|currency|centavo|coin)\b/.test(en) && !/\b(chick|chicken)\b/.test(en) ? 'písu' : 'pisô';
-      if (/\b(peso|currency|centavo|coin|cost|price|buy|candy|kendi)\b/.test(en) && !/\b(chick|chicken|hen|bird)\b/.test(en)) return 'písu';
-      if (/^(ka|tag|singko|diyes|bente|baynte|gatos)$/.test(prev) && !/\b(chick|chicken)\b/.test(en)) return 'písu';
-      return 'pisô';
-    }
-    case 'pakauna': {
-      // Patient-focus causative imperative/afactual pa- + kaon + -a NEVER carries final glottal stop!
-      return 'pakaúna';
-    }
+    case 'pakauna': return 'pakaúna';
     case 'labha': {
-      // Patient-focus imperative of laba (launder) has no glottal stop (distinct from noun labhà 'welt')
       if (!/\b(welt|whip|bruise|stripe)\b/.test(en)) return 'labha';
       return 'labhà';
     }
-    case 'tag-usa': {
-      // Distributive 'one each' (tag- + usa 'one') has no glottal stop (distinct from tag-usà)
-      return 'tag-usa';
-    }
-    case 'lutu': {
-      // lútù (cook / cooked food) vs lútu (mourning)
-      if (isCardHead) return /\bmourn/.test(en) ? 'lútu' : 'lútù';
-      if (/\bmourn/.test(en)) return 'lútu';
-      return 'lútù';
-    }
+    case 'tag-usa': return 'tag-usa';
     case 'puyu': {
-      // puyù (live / reside / stay / be quiet) vs púyù (pouch / purse / small bag)
       if (isCardHead) return /\b(pouch|purse|sack|bag)\b/.test(en) ? 'púyù' : 'puyù';
       if (/\b(pouch|purse|sack)\b/.test(en)) return 'púyù';
       return 'puyù';
     }
     case 'bana': {
-      // bána (husband) vs banà (estimate / guess)
       if (isCardHead) return /\b(estimate|guess|reckon)\b/.test(en) ? 'banà' : 'bána';
       return 'bána';
     }
     case 'sakit': {
-      // sakit (pain / sick / disease / hurt) vs sákit (suffering / hardship)
       if (isCardHead) return /\b(hardship|agony|suffer)\b/.test(en) && !/\b(pain|sick|ill|disease|ache|hurt)\b/.test(en) ? 'sákit' : 'sakit';
       return 'sakit';
     }
-    case 'buhi': {
-      // búhì (alive / live / support / pet) — Wolff uses búhì (38x)
-      return 'búhì';
-    }
+    case 'buhi': return 'búhì';
     case 'inum': {
-      // inum (drink) vs ínum (heavy drinking session) — Wolff Section 5.11: inum /ʔinúm/ 'drink' + (←) = ínum 'drink heavily'
       if (isCardHead) return /\b(heavy|session|booze|binge)\b/.test(en) ? 'ínum' : 'inum';
       if (/\b(drinking session|heavy drinking|spree)\b/.test(en)) return 'ínum';
       return 'inum';
     }
-    case 'tulug': {
-      // túlug (sleep) — Wolff uses matúlug/natúlug/túlug
-      return 'túlug';
+    case 'tulug': return 'túlug';
+    case 'sulti': return 'sulti';
+    case 'basahun': return 'basáhun';
+    case 'basahuna': return 'basahúna';
+    case 'panahun': return 'panahun';
+    case 'lulu': return 'lúlu';
+    case 'tiyu': return 'tiyù';
+    case 'tiya': return 'tiyà';
+    case 'matarung': return 'matárung';
+    case 'silag': return 'sílag';
+    case 'intan': return 'intan';
+    case 'kabisay': return 'kabisay';
+    case 'ari': {
+      // ari (come/go here — Wolff ari, unaccented) vs ári₂ (= niíri)
+      if (/\b(come|go here|over here|to the office)\b/.test(en) || isCardHead) return 'ari';
+      return null;
     }
-    case 'himu': {
-      // hímù (make / do / become)
-      return 'hímù';
+    case 'tunub': {
+      if (/\b(step|tread|foot)\b/.test(en) || isCardHead) return 'tunub';
+      return null;
     }
-    case 'sulti': {
-      // sulti (talk / speak / say) — closed penult, unmarked in Wolff!
-      return 'sulti';
+    case 'hubu': {
+      // húbù (take off clothing) vs hubù (naked)
+      if (/\b(naked|nude|bare|unclothed)\b/.test(en)) return 'hubù';
+      return 'húbù';
     }
-    case 'basahun': {
-      // basáhun (be read — Wolff 5.13: bása + -un = basáhun)
-      return 'basáhun';
+    case 'sabut': {
+      // sabut (understand) vs sábut (agreement / arrangement / meeting plan)
+      if (/\b(agree|agreement|arrangement|plan|meeting time|keep your agreement)\b/.test(en)) return 'sábut';
+      return 'sabut';
     }
-    case 'panahun': {
-      return 'panahun';
+    case 'pasabut':
+    case 'gipasabut':
+    case 'nagpasabut':
+    case 'pagpasabut':
+    case 'magpasabut': {
+      return folded;
     }
-    case 'lulu': {
-      return 'lúlu';
-    }
-    case 'tiyu': {
-      return 'tiyù';
-    }
-    case 'tiya': {
-      return 'tiyà';
-    }
+    case 'katung': return 'katung';
+    case 'gisang': return 'gisang';
+    case 'makapangus': return 'makapángus';
     default:
       return null;
   }
@@ -373,6 +729,7 @@ const PREFIXES = [
   'nag', 'mag', 'pag', 'nan', 'man', 'pan', 'nam', 'mam', 'pam',
   'kina', 'pina', 'tali', 'taga', 'tig', 'tag', 'sig',
   'gi', 'mi', 'ni', 'mu', 'na', 'ma', 'ka', 'pa', 'hi', 'ig', 'i',
+  'napa', 'mapa', 'papa', 'nipa', 'mipa', 'mupa',
 ];
 
 const SUFFIXES = [
@@ -380,7 +737,7 @@ const SUFFIXES = [
 ];
 
 function createAccentuator(res) {
-  const { wordforms, shiftRightDurative, shiftLeftPa } = res;
+  const { wordforms, shiftRightDurative, shiftLeftPa, headwordCanonical } = res;
 
   // Lookup unambiguous single dominant form in Wolff wordforms
   function lookupWolffExact(folded) {
@@ -390,7 +747,6 @@ function createAccentuator(res) {
     const total = arr.reduce((s, x) => s + x[1], 0);
     const [topForm, topCount] = arr[0];
     if (topCount / total >= 0.6) return topForm;
-    // If top form has diacritics and second is plain unaccented typo/variant, still pick top
     if (topCount >= arr[1][1] * 1.4) return topForm;
     return topForm;
   }
@@ -439,7 +795,6 @@ function createAccentuator(res) {
 
   // Check if penultimate syllable of folded word is open (ends in vowel) vs closed (followed by 2 consonants / hyphen)
   function isPenultOpen(folded) {
-    // Split into vowel positions
     const vPos = [];
     for (let i = 0; i < folded.length; i++) {
       if (/[aiu]/.test(folded[i])) vPos.push(i);
@@ -448,7 +803,6 @@ function createAccentuator(res) {
     const penIdx = vPos[vPos.length - 2];
     const ultIdx = vPos[vPos.length - 1];
     const between = folded.slice(penIdx + 1, ultIdx);
-    // Open if 0 consonants (VV), 1 consonant (VCV), or 'ng' (treated as 1 phoneme /ŋ/)
     if (between.length <= 1) return true;
     if (between === 'ng') return true;
     return false;
@@ -473,34 +827,60 @@ function createAccentuator(res) {
       if (VOWEL_RE.test(base)) {
         const kind = classifyDiacritic(chars[i]);
         if (kind === 'grave') chars[i] = base;
-        else if (kind === 'circ') chars[i] = ACCENT_MAP[base]?.acute || base;
         break;
       }
     }
     return chars.join('');
   }
 
-  // Proper nouns (personal names & place names) excluded from automated Wolff diacritic stamping
-  // so they never collide with common Cebuano words (e.g., Ana ≠ anà, Manila ≠ manílà, Rosa ≠ rúsa, Lito ≠ líto).
+  // Raw English code-switched words embedded in Cebuano sentences that should NEVER receive Wolff diacritics
+  const ENGLISH_NO_ACCENT = new Set([
+    'cake', 'pizza', 'video', 'ice', 'cream', 'swimming', 'flat', 'ring', 'cutter', 'carrot',
+    'joke', 'fee', 'chef', 'pancake', 'fan', 'salad', 'media', 'date', 'red', 'app', 'per',
+    'paper', 'lotto', 'party', 'sari-sari', 'sari-saring', 't-shirt', 'ice-cream', 'wifi',
+    'email', 'online', 'mall', 'laptop', 'phone', 'coffee', 'movie', 'music', 'hotel',
+    'painting', 'enchanted', 'river', 'falls', 'bay', 'lake', 'falls', 'lanzones',
+  ]);
+
+  // Proper nouns (personal names, Philippine towns/cities/islands/landmarks/festivals) excluded from Wolff diacritic stamping
   const PROPER_NOUN_EXCLUSIONS = new Set([
     'ana', 'manila', 'jose', 'elena', 'rosa', 'rosag', 'lito', 'maria', 'pedro', 'juan',
     'tomas', 'carlos', 'ben', 'benito', 'nena', 'cruz', 'reyes', 'santos', 'garcia', 'mendoza',
-    'diego', 'miguel', 'sofia', 'marco', 'mario', 'paolo', 'liza',
+    'diego', 'miguel', 'sofia', 'marco', 'mario', 'paolo', 'liza', 'sara', 'kardo', 'cardo',
     'cebu', 'bohol', 'sugbo', 'davao', 'iloilo', 'leyte', 'negros', 'mindanao', 'carcar',
     'loon', 'baguio', 'luzon', 'visayas', 'panay', 'samar', 'bicol', 'albay', 'boracay',
     'palawan', 'kanlaon', 'mayon', 'guihulngan', 'tagbilaran', 'bayawan', 'iligan', 'batangas',
     'mactan', 'siquijor', 'camiguin', 'dumaguete', 'ormoc', 'tacloban', 'bacolod', 'cagayan',
+    'oro', 'colon', 'bogo', 'dapitan', 'mati', 'barili', 'bantayan', 'tingko', 'sogod', 'bago',
+    'ilog', 'dagohoy', 'agas', 'agas-agas', 'nalak', 'tnalak', 'kadayawan', 'madayaw',
+    'candijay', 'ubay', 'talibon', 'bilar', 'dimiao', 'calape', 'sagbayan', 'hinunangan',
+    'hindang', 'abuyog', 'burauen', 'palo', 'tanauan', 'carigara', 'tabango', 'tongonan',
+    'victorias', 'mambukal', 'canlaon', 'sipaway', 'kabankalan', 'danjugan', 'manjuyod',
+    'mabinay', 'malapascua', 'tuburan', 'catmon', 'manunggal', 'bojo', 'simala', 'argao',
+    'alcoy', 'tumalog', 'pagadian', 'dipolog', 'tinago', 'cotabato', 'sebu', 'gumasa',
+    'sarangani', 'venado', 'kaamulan', 'agusan', 'sohoton', 'surigao', 'britania', 'hamiguitan',
+    'samal', 'panglao', 'baclayon', 'anda', 'antequera', 'alicia', 'jagna', 'maasin',
+    'palompon', 'limasawa', 'biliran', 'mahagnao', 'silay', 'sipalay', 'sagay', 'bais',
+    'kawasan', 'moalboal', 'oslob', 'danao', 'balamban', 'siargao', 'butuan', 'baras',
+    'santa', 'general', 'zamboanga', 'bukidnon', 'marawi', 'ozamiz', 'tagum', 'digos',
+    'kidapawan', 'koronadal', 'malaybalay', 'tandag', 'bislig', 'gingoog', 'valencia',
+    'panabo', 'polomolok', 'baybay', 'hinoba-an', 'apo', 'pintaflores', 'masskara', 'sinulog',
+    'kuyayang', 'boli', 'salvador', 'benedicto', 'remigio', 'punta', 'padre', 'burgos',
+    'juanico', 'sultan', 'kudarat', 'dahican', 'cristina', 'mag-aso', 'tinuy-an', 'mantayupan',
+    'loboc', 'lake', 'bay', 'falls', 'river', 'enchanted',
+    'tanduay', 'tabogon', 'europa', 'kabisay', 'islam',
   ]);
   const KINSHIP_TITLES = new Set([
     'nanay', 'tatay', 'mama', 'papa', 'lola', 'lolo', 'kuya', 'ate', 'tiyo', 'tiya', 'nang', 'nong', 'iya', 'iyo',
     'ginoo', 'ginoong', 'ginang', 'maestro', 'maestra', 'doktor', 'doktora', 'pari', 'manong', 'manang', 'inday', 'dodong',
+    'titi', 'nana', 'tata',
   ]);
 
   // Main word accentuator: returns Wolff-accented version of `origWord` preserving modern o/e & case
   function accentWord(origWord, ctx = {}) {
     if (!origWord || origWord.length < 2) return origWord;
     // Skip pure numbers, acronyms (ALL CAPS >= 2), or obvious non-Cebuano abbreviations
-    if (/^\d+$/.test(origWord) || (/^[A-Z]{2,}$/.test(origWord) && origWord.length <= 5)) return origWord;
+    if (/^\d+$/.test(origWord) || (/^[A-Z]{2,}$/.test(origWord) && origWord.length <= 6)) return origWord;
     // Skip URLs or emails
     if (/[/@.]/.test(origWord)) return origWord;
 
@@ -508,18 +888,27 @@ function createAccentuator(res) {
     const origLower = cleanOrig.toLowerCase();
     const isCap = /^[A-Z]/.test(cleanOrig);
     const prevLower = (ctx.prev || '').toLowerCase();
+    const nextLower = (ctx.next || '').toLowerCase();
 
-    // Exclude capitalized proper nouns (personal names & place names) from automated diacritic stamping
+    // Capitalized proper nouns (e.g. Carcar, Guihulngan, Tabogon, Islam, Europa, Tanduay) never get Wolff diacritics
+    if (isCap && PROPER_NOUN_EXCLUSIONS.has(origLower)) return cleanOrig;
+
+    // Never stamp Wolff diacritics on raw English code-switched words or Spanish proper-noun particle "de"
     if (!ctx.isCardHead) {
-      if (/^taga-([A-Z][a-z]+)$/.test(cleanOrig)) {
+      if (ENGLISH_NO_ACCENT.has(origLower)) return cleanOrig;
+      if (origLower.includes('-')) {
+        const hyParts = origLower.split('-');
+        if (hyParts.length === 2 && ENGLISH_NO_ACCENT.has(hyParts[1])) return cleanOrig;
+      }
+      if (origLower === 'de' && (/^(cagayan|rio|san|santa|santo|ciudad|puerto|monte|valle)$/.test(prevLower) || /^(oro|mindanao|manila|cebu|davao)$/.test(nextLower))) {
+        return cleanOrig;
+      }
+      if (/^[Tt]aga-([A-Z][a-z]+)$/.test(cleanOrig)) {
         const place = cleanOrig.slice(5).toLowerCase();
         if (PROPER_NOUN_EXCLUSIONS.has(place)) return cleanOrig;
       }
-      if (isCap) {
-        if (PROPER_NOUN_EXCLUSIONS.has(origLower)) return cleanOrig;
-        if (/^(si|ni|kang)$/.test(prevLower) && !KINSHIP_TITLES.has(origLower)) {
-          return cleanOrig;
-        }
+      if (isCap && /^(si|ni|kang)$/.test(prevLower) && !KINSHIP_TITLES.has(origLower)) {
+        return cleanOrig;
       }
     }
 
@@ -532,33 +921,13 @@ function createAccentuator(res) {
       return applyVowelMarks(cleanOrig, extractVowelMarks(homo));
     }
 
-    // 2. Direct Wolff wordform lookup (54,282 exact forms!)
+    // 2. Direct Wolff wordform lookup (authentic Wolff wordforms only!)
     const exact = lookupWolffWithOrtho(folded);
     if (exact) {
       return applyVowelMarks(cleanOrig, extractVowelMarks(exact));
     }
 
-    // 3. Linker-attached forms (-ng, -y, -g after vowel/n):
-    //    Per Wolff phonology: keep penultimate acute, drop final grave before -ng/-y/-g!
-    if (folded.length >= 4) {
-      const linkerBases = [];
-      if (folded.endsWith('ng') && /[aiun]$/.test(folded.slice(0, -2))) {
-        linkerBases.push({ base: folded.slice(0, -2), suf: 'ng' });
-        if (/[aiu]$/.test(folded.slice(0, -2))) linkerBases.push({ base: folded.slice(0, -1), suf: 'g' });
-      } else if (/[aiu][yg]$/.test(folded)) {
-        linkerBases.push({ base: folded.slice(0, -1), suf: folded.slice(-1) });
-      }
-      for (const lb of linkerBases) {
-        if (lb.base.length < 2) continue;
-        const baseHit = resolveHomograph(lb.base, lb.base, ctx) || lookupWolffWithOrtho(lb.base);
-        if (baseHit) {
-          const adjusted = stripFinalGrave(baseHit) + lb.suf;
-          return applyVowelMarks(cleanOrig, extractVowelMarks(adjusted));
-        }
-      }
-    }
-
-    // 4. Reduplicated words with hyphen (e.g. adlaw-adlaw, bata-bata, huna-huna, gamay-gamay)
+    // 3. Hyphenated words BEFORE linker check (so pag-ubog -> pag-úbog, not pag-ubu + g!)
     if (cleanOrig.includes('-')) {
       const parts = cleanOrig.split('-');
       if (parts.length === 2 && parts[0].length >= 2 && parts[1].length >= 2) {
@@ -572,11 +941,10 @@ function createAccentuator(res) {
             return `${applyVowelMarks(parts[0], marks)}-${applyVowelMarks(parts[1], marks)}`;
           }
         }
-        // Prefix + hyphen + root (e.g., nag-andam, pag-abot, mag-uuma, nag-istorya)
+        // Prefix + hyphen + root (e.g., nag-andam, pag-abot, pag-ubog, mag-asawa, na-flat, nag-ring)
         if (PREFIXES.includes(p0f)) {
           const rAcc = accentWord(parts[1], ctx);
-          // Check durative shift-right rule on nag-
-          if ((p0f === 'nag' || p0f === 'mag' || p0f === 'gi') && shiftRightDurative.has(p1f)) {
+          if ((p0f === 'nag' || p0f === 'mag') && shiftRightDurative.has(p1f)) {
             return `${parts[0]}-${stripDiacritics(parts[1])}`;
           }
           return `${parts[0]}-${rAcc}`;
@@ -584,48 +952,62 @@ function createAccentuator(res) {
       }
     }
 
-    // 5. Productive Wolff Morphophonemic Rules (Prefix + Root + Suffix)
-    // 5a. Prefix + known Wolff root (no suffix)
+    // 4. Productive Wolff Morphophonemic Rules — Prefix + Root BEFORE linker (so motawag -> mu+tawag, not mutáwa+g!)
     for (const pre of PREFIXES) {
       if (!folded.startsWith(pre)) continue;
       const stem = folded.slice(pre.length);
-      if (stem.length < 3) continue;
-      const rootHit = resolveHomograph(stem, stem, ctx) || lookupWolffWithOrtho(stem);
+      if (stem.length < 3 || stem.startsWith('-') || stem[1] === '-') continue;
+      const rootHit = resolveHomograph(stem, stem, ctx) || headwordCanonical.get(stem) || lookupWolffWithOrtho(stem);
       if (rootHit) {
-        // Apply Wolff Section 5.11 shift rules!
-        if (/^(nag|mag|gi|gipa|nagpa)$/.test(pre) && shiftRightDurative.has(stem)) {
-          // Shift right: drop acute on penult (like káun -> nagkaun, gikaun)
+        if ((pre === 'nag' || pre === 'mag') && shiftRightDurative.has(stem)) {
           const marks = extractVowelMarks(rootHit).map((m) => (m === 'acute' ? null : m));
           const preVowels = (pre.match(/[aiu]/g) || []).length;
           return applyVowelMarks(cleanOrig, [...new Array(preVowels).fill(null), ...marks]);
         }
         if (/^(pa|mupa|mipa|nipa|nagpa|magpa|pagpa|gipa|ipa)$/.test(pre) && shiftLeftPa.has(stem)) {
-          // Shift left to penult of root (like lakat + pa-(←) -> palákat, mupalákat, pagpalákat)
           return applyVowelMarks(cleanOrig, shiftMarksOnPenult(folded));
         }
-        // Default Section 5.11 rule: prefix preserves root's exact accent marks
         const preVowels = (pre.match(/[aiu]/g) || []).length;
         const rootMarks = extractVowelMarks(rootHit);
         return applyVowelMarks(cleanOrig, [...new Array(preVowels).fill(null), ...rootMarks]);
       }
     }
 
-    // 5b. Suffix (-un/-on, -an, -han, -hun, -a, -i, -anan, -anay) with optional prefix
+    // 5. Linker-attached forms (-ng, -y, -g after vowel/n):
+    //    Per Wolff phonology: keep penultimate acute, drop final grave before -ng/-y/-g!
+    if (folded.length >= 4) {
+      const linkerBases = [];
+      if (folded.endsWith('ng') && /[aiun]$/.test(folded.slice(0, -2))) {
+        linkerBases.push({ base: folded.slice(0, -2), suf: 'ng' });
+        if (/[aiu]$/.test(folded.slice(0, -2))) linkerBases.push({ base: folded.slice(0, -1), suf: 'g' });
+      } else if (/[aiu][yg]$/.test(folded)) {
+        linkerBases.push({ base: folded.slice(0, -1), suf: folded.slice(-1) });
+      }
+      for (const lb of linkerBases) {
+        if (lb.base.length < 2) continue;
+        // For -g clitic, require exact Wolff lookup (no w->l ortho hallucinations like mutawa->mutala!)
+        const baseHit = resolveHomograph(lb.base, lb.base, ctx)
+          || (lb.suf === 'g' ? lookupWolffExact(lb.base) : lookupWolffWithOrtho(lb.base));
+        if (baseHit) {
+          const adjusted = stripFinalGrave(baseHit) + lb.suf;
+          return applyVowelMarks(cleanOrig, extractVowelMarks(adjusted));
+        }
+      }
+    }
+
+    // 6a. Suffix (-un/-on, -an, -han, -hun, -a, -i, -anan, -anay) with optional prefix
     for (const suf of SUFFIXES) {
       if (!folded.endsWith(suf) || folded.length - suf.length < 3) continue;
       const body = folded.slice(0, -suf.length);
-      // Direct root + suffix (e.g., basa + hun, gamit + un, sulti + han, iskwila + han)
       let rootHit = lookupWolffWithOrtho(body);
-      let matchedRootFold = body;
       if (!rootHit) {
-        // Prefix + root + suffix (e.g., ka + tapus + an, ka + lahi + an, gi + sulti + han, gi + gamit + an)
         for (const pre of PREFIXES) {
           if (body.startsWith(pre) && body.length - pre.length >= 3) {
             const st = body.slice(pre.length);
-            const h = lookupWolffWithOrtho(st);
+            if (st.startsWith('-') || st[1] === '-') continue;
+            const h = headwordCanonical.get(st) || lookupWolffWithOrtho(st);
             if (h) {
               rootHit = h;
-              matchedRootFold = st;
               break;
             }
           }
@@ -634,8 +1016,6 @@ function createAccentuator(res) {
       if (rootHit) {
         const rootMarks = extractVowelMarks(rootHit);
         const hasAcuteOrFinalGrave = rootMarks.some((m) => m === 'acute' || m === 'grave');
-        // Wolff rule: if suffixed word has open penult AND root had a long vowel or final glottal stop,
-        // stress/length lands on the new penult (acute); if penult is closed, unmarked!
         if (hasAcuteOrFinalGrave && isPenultOpen(folded)) {
           return applyVowelMarks(cleanOrig, shiftMarksOnPenult(folded));
         }
@@ -643,13 +1023,12 @@ function createAccentuator(res) {
       }
     }
 
-    // 5c. Infix -in- / -um- (e.g., binisayà, sinulat, gumíkan)
+    // 6b. Infix -in- / -um- (e.g., binisayà, sinulat, gumíkan)
     if (/^[bcdfghklmnprstwy](?:in|um)[aiu]/.test(folded) && folded.length >= 5) {
       const deInf = folded[0] + folded.slice(3);
-      const rootHit = lookupWolffWithOrtho(deInf);
+      const rootHit = headwordCanonical.get(deInf) || lookupWolffWithOrtho(deInf);
       if (rootHit) {
         const rMarks = extractVowelMarks(rootHit);
-        // Insert null mark for the infix vowel (position 0 of vowels)
         return applyVowelMarks(cleanOrig, [null, ...rMarks]);
       }
     }
@@ -661,7 +1040,6 @@ function createAccentuator(res) {
     if (!sentence || typeof sentence !== 'string') return sentence;
     // Tokenize preserving punctuation, whitespace, quotes, brackets
     const parts = sentence.split(/([\p{L}\p{M}]+(?:-[\p{L}\p{M}]+)*)/gu);
-    // Collect word token indices for prev/next context lookup
     const wordPositions = [];
     for (let i = 0; i < parts.length; i++) {
       if (i % 2 === 1) wordPositions.push({ idx: i, norm: stripDiacritics(parts[i]).toLowerCase() });
@@ -670,8 +1048,21 @@ function createAccentuator(res) {
       const { idx } = wordPositions[wi];
       const prev = wi > 0 ? wordPositions[wi - 1].norm : '';
       const next = wi + 1 < wordPositions.length ? wordPositions[wi + 1].norm : '';
-      // Preserve contraction apostrophe prefix like 'ta, 'to, 'ni
-      parts[idx] = accentWord(parts[idx], { prev, next, en: enContext, isCardHead: false });
+      // Skip post-apostrophe fragments like T'nalak / T'boli / wala'y ('nalak, 'boli, 'y)
+      const beforeSep = idx > 0 ? parts[idx - 1] : '';
+      if (beforeSep === "'" && wi > 0 && wordPositions[wi - 1].idx === idx - 2) {
+        continue;
+      }
+      let accented = accentWord(parts[idx], { prev, next, en: enContext, isCardHead: false });
+      // Drop final grave before apostrophe enclitic ('y, 'g, 'ng) e.g. Wala'y -> Wala'y (NOT Walà'y)
+      const afterSep = idx + 1 < parts.length ? parts[idx + 1] : '';
+      if (afterSep === "'" && wi + 1 < wordPositions.length && wordPositions[wi + 1].idx === idx + 2) {
+        const encl = wordPositions[wi + 1].norm;
+        if (encl === 'y' || encl === 'g' || encl === 'ng') {
+          accented = stripFinalGrave(accented);
+        }
+      }
+      parts[idx] = accented;
     }
     return parts.join('');
   }
@@ -767,20 +1158,73 @@ function main() {
   const units = JSON.parse(uLine.slice(prefixIdx, suffixIdx + 1));
 
   let gAccentCount = 0;
+  let gChoiceAccented = 0;
+  let gPromptAccented = 0;
 
-  function looksEnglishChoice(str) {
-    if (!str) return true;
-    const s = str.toLowerCase();
-    // Common English indicator words that don't appear in Cebuano sentences
-    const enHits = (s.match(/\b(the|is|are|was|were|have|has|had|this|that|these|those|with|from|what|where|when|which|because|would|could|should|their|there|they|your|you're|don't|doesn't|isn't|aren't|first|meaning|particle|marker|verb|noun|pronoun|subject|object|focus|prefix|suffix|clause|sentence|expresses|indicates|softening|polite|plural|singular|inclusive|exclusive)\b/g) || []).length;
-    return enHits >= 2;
+  const EN_INDICATOR_RE = /\b(the|and|or|to|of|in|on|at|for|as|by|an|is|are|was|were|am|be|been|being|have|has|had|do|does|did|don't|doesn't|didn't|won't|wouldn't|can't|couldn't|shouldn't|isn't|aren't|wasn't|weren't|this|that|these|those|with|from|into|about|between|through|during|before|after|above|below|under|over|where|when|which|what|who|whom|whose|why|how|because|although|though|while|unless|until|would|could|should|will|shall|might|must|their|there|they|they're|your|you're|you|we're|i'm|he's|she's|it's|let's|she|he|him|her|his|its|our|my|me|us|them|yes|not|never|ever|always|often|again|too|but|very|much|many|more|most|some|any|every|each|all|both|few|only|just|also|already|still|yet|here|now|then|today|tomorrow|yesterday|please|thank|sorry|hello|good|morning|afternoon|evening|night|go|get|got|make|made|let|look|see|come|take|give|put|keep|say|tell|ask|eat|drink|sleep|sleepy|walk|run|work|study|play|buy|sell|cook|read|write|speak|talk|listen|wait|sit|stand|live|stay|want|like|love|need|use|home|house|book|water|food|money|time|day|year|friend|mother|father|child|teacher|student|catch|sew|difficult|easy|identical|same|different|meaning|means|particle|marker|verb|noun|pronoun|subject|object|focus|prefix|suffix|infix|clause|sentence|expresses|indicates|softening|polite|plural|singular|inclusive|exclusive|past|present|future|aspect|factual|afactual|neutral|actor|patient|benefactive|locative|instrumental|imperative|negator|linker|enclitic|topic|ergative|nominative|genitive|oblique|dative|definite|indefinite|question|answer|reply|translate|contrast|incorrect|correct|wrong|right|grammar|usage|form|pattern|root|stem|word|phrase|unmarried|woman|girl|boy|elder|older|young|formal|respectful|affectionate|sister|brother|door|instead|joining|others|sitting|turns|attaches|takes|ends|vowel|names|redundant|together|softens|command|warm|invitation|stressed|syllable|first|second|third)\b/gi;
+  const CEB_INDICATOR_RE = /\b(ang|mga|sa|si|ni|kang|ug|og|nga|kay|kon|kun|kung|pero|apan|bisan|aron|tungod|ako|ikaw|siya|kami|kita|kamo|sila|ko|ka|ta|mi|mo|nako|nimo|niya|namo|nato|ninyo|nila|kanako|kanimo|kaniya|kanamo|kanato|kaninyo|kanila|akong|imong|iyang|among|atong|inyong|ilang|kini|kana|kadto|niini|niana|niadto|dinhi|diri|dinha|diha|didto|wala|walay|dili|ayaw|aduna|adunay|duna|dunay|naa|naay|mao|maoy|unsa|unsay|kinsa|kinsay|asa|hain|kanus-a|ngano|nganong|pila|giunsa|unsaon|karon|ugma|gahapon|kagahapon|ganina|kaganina|kagabii|buntag|hapon|gabii|adlaw|balay|bata|tawo|tubig|pagkaon|libro|eskwelahan|merkado|palihog|salamat|maayo|maayong|nindot|dako|gamay|daghan|kaayo|gyud|jud|lagi|kono|kuno|diay|bitaw|man|ba|pa|na|ra|lang|pud|pod|sab|usab|oo|nag|mag|pag|gi|mi|ni|mo|mu|ma|naka|maka|nagka|magka|gipa|nagpa|magpa|nakig|makig|lingkod|palit|kaon|inom|lakaw|adto|abot|hatag|kuha|luto|himo|basa|sulat|sulti|tubag|pangutana|bayad|tabang|tuon|trabaho|puyo|tulog|mata|higugma|gusto|ganahan|kinahanglan|pwede|mahimo|makamao|kahibalo|ambot|sige|tana|dayon|sulod|gawas|duol|layo|taas|mubo|dali|hinay|init|bugnaw|tugnaw|lami|tam-is|asin|parat|aslom|halang|pait|pula|puti|itom|asul|dalag|berde|lunhaw|usa|duha|tulo|upat|lima|unom|pito|walo|siyam|napulo|gatos|libo|gining|ginoo|ginoong|ginang|manong|manang|inday|dodong|bay|dong|day|noy|nang|nong|nanay|tatay|mama|papa|lolo|lola|tiyo|tiya|kuya|ate|igsoon|anak|amahan|inahan|bana|asawa|higala|amigo|amiga|silingan|maestro|maestra|estudyante|doktor|doktora|nars|pulis|drayber)\b|\b(?:nag|mag|pag|gi|naka|maka|nagpa|magpa|gipa|nakig|makig|nagka|magka|nang|mang|pang|mo|mi|ni)[a-z]{3,}/gi;
+
+  // Note: remove hyphenated Cebuano words (like tam-is, tan-aw, nag-ulan) before checking English short words like "is"/"in"/"on"/"at"
+  function isCebuanoText(str) {
+    if (!str) return false;
+    const stripped = stripDiacritics(str)
+      .replace(/\([^)]*\)/g, ' ')
+      .replace(/\[[^\]]*\]/g, ' ')
+      .replace(/\b[a-zA-Z]+-[a-zA-Z]+\b/g, ' cebhyphen ')
+      .trim();
+    if (!stripped || stripped.length < 2) return false;
+    if (/^[()\-/\s.,;:!?*→←]+$/.test(stripped)) return false;
+    const enHits = (stripped.match(EN_INDICATOR_RE) || []).length;
+    const cebHits = (stripped.match(CEB_INDICATOR_RE) || []).length;
+    if (enHits >= 1) return false;
+    if (cebHits >= 1) return true;
+    const words = stripped.match(/[a-zA-Z]+/g) || [];
+    if (words.length >= 1 && words.length <= 3) {
+      return words.some((w) => {
+        const fk = foldWolff(w);
+        return fk.length >= 3 && (res.wordforms[fk] || /^(nag|mag|pag|gi|naka|maka|mo|mi|ni|pa|ka|ma|na)[a-z]{3,}/.test(fk) || /(an|on|un|han|hun|a|i)$/.test(fk));
+      });
+    }
+    return false;
+  }
+
+  function accentMaybeLabeled(seg, enContext, assumeCeb) {
+    const lblM = seg.match(/^(\s*(?:WRONG|RIGHT|TRAP|FIX|Past|Future|Present|Factual|Non-Factual|Afactual|Affirmative|Negative|Direct|Indirect|Formal|Colloquial|A|B)\s*:\s*)([\s\S]+)$/);
+    if (lblM) {
+      const [, lbl, body] = lblM;
+      return lbl + (isCebuanoText(body) ? accentSentence(body, enContext) : body);
+    }
+    return (assumeCeb || isCebuanoText(seg)) ? accentSentence(seg, enContext) : seg;
+  }
+
+  // Accent Cebuano segments while keeping English parenthetical notes, meta-labels & "ceb → en" right-hand glosses untouched
+  function accentGrammarSpan(text, enContext = '', assumeCeb = false) {
+    if (!text || typeof text !== 'string') return text;
+    // Split out parenthetical blocks (...) FIRST so "(noun → para ONLY)" never breaks across arrows!
+    const pieces = text.split(/(\([^)]*\))/g);
+    return pieces.map((part, i) => {
+      if (i % 2 === 1) {
+        const inner = part.slice(1, -1);
+        if (/^(or|e\.g\.|lit\.|i\.e\.|note|past|present|future|neutral|formal|informal|plural|singular|inclusive|exclusive|pol|polite|colloquial|bf|af|pf|lf|if|noun|verb|adj|adv|pron)\b/i.test(inner.trim())) {
+          return part;
+        }
+        return isCebuanoText(inner) ? `(${accentSentence(inner, enContext)})` : part;
+      }
+      if (part.includes('→')) {
+        return part.split('→').map((seg) => accentMaybeLabeled(seg, enContext, false)).join('→');
+      }
+      if (part.includes('|')) {
+        return part.split('|').map((seg) => accentMaybeLabeled(seg, enContext, false)).join('|');
+      }
+      return accentMaybeLabeled(part, enContext, assumeCeb);
+    }).join('');
   }
 
   for (const u of units) {
     if (Array.isArray(u.dialogue)) {
       for (const line of u.dialogue) {
         if (line.ceb) {
-          const nc = accentSentence(line.ceb, line.en || '');
+          const nc = accentGrammarSpan(line.ceb, line.en || '', true);
           if (nc !== line.ceb) { line.ceb = nc; gAccentCount++; }
         }
       }
@@ -790,41 +1234,39 @@ function main() {
         if (Array.isArray(les.patterns)) {
           for (const pat of les.patterns) {
             if (pat.ceb) {
-              const nc = accentSentence(pat.ceb, pat.en || '');
+              // Pattern strings with " | " containing meta-labels like "1st (Topic): ako" keep non-Cebuano labels intact
+              const assume = !/\b(Topic|Preposed|Postposed|Oblique|Intransitive|Aptative|Neutral|Factual|Non-Factual|Goal|Actor|TRAP|FIX|WRONG|RIGHT|Past|Future)\b/.test(pat.ceb);
+              const nc = accentGrammarSpan(pat.ceb, pat.en || '', assume);
               if (nc !== pat.ceb) { pat.ceb = nc; gAccentCount++; }
             }
           }
         }
         if (Array.isArray(les.questions)) {
           for (const q of les.questions) {
-            const drill = (q.drillType || '').toLowerCase();
-            const isCebChoices =
-              drill.includes('dialogue completion') ||
-              drill.includes('grammar construction') ||
-              drill.includes('cloze') ||
-              drill.includes('word order') ||
-              drill.includes('final grammar') ||
-              drill.includes('conjugation') ||
-              drill.includes('affix') ||
-              drill.includes('focus');
-
-            // Accent quoted Cebuano in Cloze / Pattern Translation prompts: e.g. What is the accurate English meaning of "Lingkod usa, Bay."?
+            // Accent Cebuano spans inside double quotes "..." or single quotes '...' in q.prompt
             if (q.prompt) {
-              if (drill.includes('pattern translation') || drill.includes('cloze') || drill.includes('final grammar')) {
-                const np = q.prompt.replace(/"([^"]+)"/g, (m, inner) => {
-                  if (looksEnglishChoice(inner)) return m;
-                  return `"${accentSentence(inner, q.prompt)}"`;
-                });
-                if (np !== q.prompt) { q.prompt = np; gAccentCount++; }
-              }
-            }
-            if (Array.isArray(q.choices) && isCebChoices) {
-              q.choices = q.choices.map((ch) => {
-                if (typeof ch !== 'string' || looksEnglishChoice(ch)) return ch;
-                const nc = accentSentence(ch, q.prompt || '');
-                if (nc !== ch) gAccentCount++;
-                return nc;
+              let np = q.prompt.replace(/"([^"]+)"/g, (m, inner) => {
+                if (!isCebuanoText(inner) && !/[→|]|\b(?:WRONG|RIGHT|TRAP|FIX|Past|Future):/.test(inner)) return m;
+                return `"${accentGrammarSpan(inner, q.prompt)}"`;
               });
+              np = np.replace(/(^|[\s([—:])'([^']+)'/g, (m, lead, inner) => {
+                if (!isCebuanoText(inner)) return m;
+                return `${lead}'${accentGrammarSpan(inner, q.prompt)}'`;
+              });
+              if (np !== q.prompt) { q.prompt = np; gAccentCount++; gPromptAccented++; }
+            }
+            if (Array.isArray(q.choices)) {
+              const nextChoices = q.choices.map((ch) => {
+                if (typeof ch !== 'string') return ch;
+                return accentGrammarSpan(ch, q.prompt || '');
+              });
+              // Guard: never collapse distinct choices into duplicates
+              if (new Set(nextChoices).size === q.choices.length) {
+                for (let ci = 0; ci < nextChoices.length; ci++) {
+                  if (nextChoices[ci] !== q.choices[ci]) { gAccentCount++; gChoiceAccented++; }
+                }
+                q.choices = nextChoices;
+              }
             }
           }
         }
@@ -832,7 +1274,7 @@ function main() {
     }
   }
 
-  console.log(`   Accented ${gAccentCount.toLocaleString()} Cebuano grammar fields across ${units.length} units.`);
+  console.log(`   Accented ${gAccentCount.toLocaleString()} Cebuano grammar fields across ${units.length} units (prompts: ${gPromptAccented}, choices: ${gChoiceAccented}).`);
   grammarLines[uLineIdx] = uLine.slice(0, prefixIdx) + JSON.stringify(units) + uLine.slice(suffixIdx + 1);
   fs.writeFileSync(GRAMMAR_JS_PATH, grammarLines.join('\n'), 'utf8');
 

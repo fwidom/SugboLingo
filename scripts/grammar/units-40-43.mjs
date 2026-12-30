@@ -59,7 +59,7 @@ export const UNITS_40_43 = [
         ],
         [
           p("Nakita ba nimo ang akong bolpen sa lamesa?", "Did you see/find my pen on the table?"),
-          p("Nadalá na ni Tatay ang mga sako ngadto sa bodega.", "Father managed to bring the sacks to the warehouse."),
+          p("Nadala na ni Tatay ang mga sako ngadto sa bodega.", "Father managed to bring the sacks to the warehouse."),
         ],
         [
           q("Perception Verb (na-)", "Translate 'I saw Pedro at the market yesterday.' (Topic = Pedro).", "nakita + nako + si Pedro",
@@ -109,7 +109,7 @@ export const UNITS_40_43 = [
         ],
         [
           p("Wala namo madungog ang imong tawag ganina.", "We couldn't hear your call earlier."),
-          p("Dili na mabasá / mabasa kining daang sulat kay hanap na.", "This old letter can no longer be read because it's faded."),
+          p("Dili na mabása kining daang sulat kay hanap na.", "This old letter can no longer be read because it's faded."),
         ],
         [
           q("Factual Negation of (na-)*", "Negate 'Nakita nako si Pedro sa plasa.' ('I wasn't able to see Pedro at the plaza.')", "na- → wala + ma-",
@@ -635,7 +635,7 @@ export const UNITS_40_43 = [
         [
           "Positive BF Imperative: Hatagi siya ug kwarta! ('Give him/her money!') → Negative: Ayaw siya hatagi ug kwarta! ('Don't give him/her money!').",
           "With 1st person ('me'): Ayaw ako / ko biyai! ('Don't leave me!'); Ayaw ako kalimti! ('Don't forget me!').",
-          "With (-g) contraction when the pronoun ends in a vowel before an indefinite object: Ayaw siyag... WAIT — NO! Only before an indefinite noun, NOT before the (-i) verb! So: Ayaw siya hatagi ug kendi → Ayaw siya hatagig kendi!",
+          "With (-g) contraction, (-g) attaches only immediately before an indefinite noun (never before the (-i) verb): Ayaw siya hatagi ug kendi → Ayaw siya hatagig kendi!",
         ],
         [
           p("Ayaw sila pasagdi dinhi sa gawas!", "Don't neglect/leave them out here!"),
@@ -759,8 +759,8 @@ export const UNITS_40_43 = [
       l(8, "Syntactic Mastery: Stacking Enclitics with Double Pronouns",
         "Test your instinct when enclitics (pa, na, ba, man, kono, lagi) meet double pronouns (niya siya / ko ikaw)!",
         [
-          "Order after Dili/Wala: Negator + Aspect/Q (pa/na/ba) + Report/Emph (kono/lagi) + Pronouns (Actor + Topic, or 1-syll first) + Verb!",
-          "Examples: Wala pa ba niya siya sulati? ('Hasn't he/she written to him/her yet?'); Dili na lagi namo kamo biyaan! ('We really will no longer leave you all!'); Wala pa kono ko niya bayri ('Reportedly he hasn't paid me yet').",
+          "Order after Dili/Wala: Negator + (1-syll pronoun ko/ka/ta/mi/mo) + Aspect/Q (pa/na/ba) + Report/Emph (kono/lagi) + (2-syll pronouns: Actor + Topic) + Verb!",
+          "Examples: Wala pa ba niya siya sulati? ('Hasn't he/she written to him/her yet?'); Dili na lagi namo kamo biyaan! ('We really will no longer leave you all!'); Wala ka pa ba niya bayri? ('Hasn't he paid you yet?').",
         ],
         [
           p("Wala pa ba nimo siya hatagi sa yawe?", "Haven't you given him/her the key yet?"),
@@ -775,10 +775,10 @@ export const UNITS_40_43 = [
             ["Dili lagi ko ikaw kalimtan!", "Lagi dili ko ikaw kalimtan!", "Dili ko ikaw kalimtan lagi!", "Wala lagi ko ikaw kalimti! (past)"], 0,
             "Lesson 42 · [lagi] Before Double Pronouns",
             "Dili + lagi + Actor ko + Topic ikaw + Non-Factual kalimtan!"),
-          q("1-Syllable Interrupts Enclitic Stack", "Translate 'Hasn't he paid you (sg.) yet?' (pay = bayad → bayri, short 'ka').", "Wala pa ba ka niya bayri?",
-            ["Wala pa ba ka niya bayri?", "Wala pa ba niya ka bayri?", "Wala ka pa ba niya bayri?", "Wala pa ba ka niya gibayran?"], 0,
-            "Lesson 42 · Short 'ka' Directly Before 'niya'",
-            "Wala + pa + ba + 1-syllable ka + 2-syllable niya + Afactual bayri — pure native rhythm!"),
+          q("1-Syllable Pronoun Leads the Enclitic Stack", "Translate 'Hasn't he paid you (sg.) yet?' (pay = bayad → bayri, short 'ka').", "Wala ka pa ba niya bayri?",
+            ["Wala ka pa ba niya bayri?", "Wala pa ba niya ka bayri?", "Wala niya ka pa ba bayri?", "Wala ka pa ba niya gibayran?"], 0,
+            "Lesson 42 · Short 'ka' Leads Before pa + ba + niya",
+            "1-syllable pronoun ka precedes pa + ba, while 2-syllable niya follows them before Afactual bayri: Wala ka pa ba niya bayri?"),
         ]),
       l(9, "High-Difficulty Error Clinic: Spotting Subtle Voice & Pronoun Bugs",
         "Challenge yourself with Bunye & Yap Lesson 42's trickiest conversion traps!",

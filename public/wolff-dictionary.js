@@ -13,7 +13,7 @@
 (function () {
   "use strict";
 
-  const DICT_URL = "/wolff-dict.bin?v=8";
+  const DICT_URL = "/wolff-dict.bin?v=9";
   const PAGE_SIZE = 24;
 
   const POS_NAMES = {

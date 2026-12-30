@@ -700,6 +700,7 @@ export const UNITS_16_19 = [
           "Non-specific / Indefinite [ug]: Palit ug libro ('Buy a book / some books — any book'), Pagbasa ug libro ('Read a book').",
           "Specific / Definite [sa]: Pagbasa sa libro ('Read THE book — the specific one we know'), Kaon sa saging sa lamesa ('Eat THE banana on the table'), Pagluto sa isda ni Maria ('Cook Maria's fish').",
           "Rule of thumb: Whenever the object has a possessive (akong/imong/ni Pedro) or is a specific known item, Actor Focus MUST use [sa] (NEVER [ug] — *Pagbasa ug akong libro is ungrammatical!).",
+          "Modern spelling note: Bunye & Yap write [ug] for both 'and' and the indefinite object/adverb marker; modern Cebuano orthography (used in SugboLingo's vocabulary cards and cultural notes) writes [og] for the indefinite object/manner marker and reserves [ug] for 'and'.",
         ],
         [
           p("Pagbasa ug libro. (any book — indefinite)", "Read a book."),

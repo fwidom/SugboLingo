@@ -58,7 +58,7 @@ const NEW_LANDMARKS = [
     region: "Talibon & Getafe, North Bohol",
     summary:
       "One of only six double barrier reefs on Earth, Danajon Bank nurtures rich coral gardens, seagrass beds, and generations of North Bohol fishers.",
-    phraseCeb: "Daghan ang isdà sa dakòng kagasángan sa Talibon.",
+    phraseCeb: "Daghan ang isdà sa dakong kagasángan sa Talibon.",
     phraseEn: "There are many fish in the great coral reef of Talibon.",
     phraseTl: "Maraming isda sa malaking bahura ng Talibon.",
   },
@@ -86,7 +86,7 @@ const NEW_LANDMARKS = [
     region: "Sagbayan, North Bohol",
     summary:
       "A breezy hilltop lookout in northern Bohol offering sweeping views of conical karst hills and gardens fluttering with native butterflies.",
-    phraseCeb: "Nindot ang talan-áwon gikan sa bungtod sa Sagbayan.",
+    phraseCeb: "Nindot ang talan-áwon gíkan sa bungtod sa Sagbayan.",
     phraseEn: "The view from the hill of Sagbayan is lovely.",
     phraseTl: "Maganda ang tanawin mula sa burol ng Sagbayan.",
   },
@@ -100,7 +100,7 @@ const NEW_LANDMARKS = [
     region: "Bilar, Central Bohol",
     summary:
       "A cool two-kilometer canopy of towering mahogany trees hand-planted by Boholano residents in the 1960s to reforest the interior watershed.",
-    phraseCeb: "Bugnaw ang dálan ilawom sa kakahóyan sa Bilar.",
+    phraseCeb: "Bugnaw ang dálan iláwom sa kakahóyan sa Bilar.",
     phraseEn: "The road beneath the trees of Bilar is cool.",
     phraseTl: "Malamig ang daan sa ilalim ng kakahuyan sa Bilar.",
   },
@@ -128,7 +128,7 @@ const NEW_LANDMARKS = [
     region: "Maribojoc, West Bohol",
     summary:
       "Built in 1796 from cut coral stone on a limestone headland overlooking Cebu Strait, this rare triangular watchtower guarded West Bohol's coast.",
-    phraseCeb: "Makítà ang Sugbo gikan sa lantáwan sa Punta Cruz.",
+    phraseCeb: "Makítà ang Sugbo gíkan sa lantáwan sa Punta Cruz.",
     phraseEn: "Cebu can be seen from the Punta Cruz watchtower.",
     phraseTl: "Makikita ang Cebu mula sa bantayan ng Punta Cruz.",
   },
@@ -156,7 +156,7 @@ const NEW_LANDMARKS = [
     region: "Calape, West Bohol",
     summary:
       "A scenic coastal causeway connects mainland Calape to Pangangan Island across tidal flats, lush mangroves, and glowing Visayan sunsets.",
-    phraseCeb: "Nindot kaáyo ang pagsalop sa adlaw sa Calape.",
+    phraseCeb: "Nindot kaáyo ang pagsálop sa adlaw sa Calape.",
     phraseEn: "The sunset in Calape is very beautiful.",
     phraseTl: "Napakaganda ng paglubog ng araw sa Calape.",
   },
@@ -202,7 +202,7 @@ const NEW_LANDMARKS = [
     region: "Hinunangan, Southern Leyte",
     summary:
       "Twin emerald limestone islets facing the Pacific off Hinunangan are treasured for white-sand coves, abaca farms, and calm morning seas.",
-    phraseCeb: "Malinawon ang baybáyon sa lungsod sa Hinunangan.",
+    phraseCeb: "Malináwon ang baybáyon sa lungsod sa Hinunangan.",
     phraseEn: "The shoreline in the town of Hinunangan is peaceful.",
     phraseTl: "Payapa ang baybayin sa bayan ng Hinunangan.",
   },
@@ -230,7 +230,7 @@ const NEW_LANDMARKS = [
     region: "Hindang & Hilongos, West Leyte",
     summary:
       "Cathedral-like limestone caverns with hanging stalactites overlook the bustling Cebuano-speaking coastal towns of Hindang, Hilongos, and Bato.",
-    phraseCeb: "Bugnaw sa sulod sa dakòng lángub sa Hindang.",
+    phraseCeb: "Bugnaw sa sulod sa dakong lángub sa Hindang.",
     phraseEn: "It is cool inside the large cave of Hindang.",
     phraseTl: "Malamig sa loob ng malaking kuweba sa Hindang.",
   },
@@ -244,7 +244,7 @@ const NEW_LANDMARKS = [
     region: "Abuyog, Southeast Leyte",
     summary:
       "Named after the 'buyog' (honeybee), Abuyog's joyful August festival celebrates sweet mountain honey, golden harvests, and rhythmic street dancing.",
-    phraseCeb: "Tam-is ang dugos nga gikan sa kabukíran sa Abuyog.",
+    phraseCeb: "Tam-is ang dugos nga gíkan sa kabukíran sa Abuyog.",
     phraseEn: "The honey from the mountains of Abuyog is sweet.",
     phraseTl: "Matamis ang pulot na galing sa kabundukan ng Abuyog.",
   },
@@ -314,7 +314,7 @@ const NEW_LANDMARKS = [
     region: "Tacloban City, Leyte",
     summary:
       "Anchored along Cancabato Bay, Tacloban's heritage plazas and lively seaside markets bridge Waray and Cebuano coastal communities across the strait.",
-    phraseCeb: "Bíbo kaáyo ang merkado dúol sa baybáyon sa Tacloban.",
+    phraseCeb: "Bíbo kaáyo ang merkádo duol sa baybáyon sa Tacloban.",
     phraseEn: "The market near Tacloban's shoreline is very lively.",
     phraseTl: "Napakasigla ng palengke malapit sa baybayin ng Tacloban.",
   },
@@ -328,7 +328,7 @@ const NEW_LANDMARKS = [
     region: "Tabango & Calubian, NW Leyte",
     summary:
       "Quiet Cebuano-speaking fishing coves along Leyte's northwestern peninsula are lined with thriving mangrove sanctuaries and hand-carved outrigger boats.",
-    phraseCeb: "Moadto ang mga mangíngisdà sa dágat sayo sa buntag.",
+    phraseCeb: "Moadto ang mga mangingisdà sa dágat sayo sa buntag.",
     phraseEn: "The fishers head out to sea early in the morning.",
     phraseTl: "Pumupunta ang mga mangingisda sa dagat nang maaga sa umaga.",
   },
@@ -356,7 +356,7 @@ const NEW_LANDMARKS = [
     region: "Kananga & Ormoc, West Leyte",
     summary:
       "Set in steaming volcanic valleys north of Ormoc, Tongonan's geothermal fields generate clean renewable electricity powering islands across the Visayas.",
-    phraseCeb: "Naghatag og kusog ang init nga yútà sa Tongonan.",
+    phraseCeb: "Naghátag og kusog ang ínit nga yútà sa Tongonan.",
     phraseEn: "The geothermal earth of Tongonan provides energy.",
     phraseTl: "Nagbibigay ng enerhiya ang mainit na lupa ng Tongonan.",
   },
@@ -374,7 +374,7 @@ const NEW_LANDMARKS = [
     region: "Victorias City, North Negros",
     summary:
       "Inside St. Joseph the Worker Chapel glows Alfonso Ossorio's iconic 1950 modern mosaic mural blending bold Visayan folk colors with sacred art.",
-    phraseCeb: "Mabulokon ug talagsaon ang simbáhan sa Victorias.",
+    phraseCeb: "Mabulokon ug talagsaon ang simbahan sa Victorias.",
     phraseEn: "The church in Victorias is colorful and extraordinary.",
     phraseTl: "Makulay at pambihira ang simbahan sa Victorias.",
   },
@@ -388,7 +388,7 @@ const NEW_LANDMARKS = [
     region: "Murcia, Negros Occidental",
     summary:
       "Tucked on Mt. Kanlaon's western flank, Mambukal's sulfur hot springs, fruit-bat canopy, and seven forest waterfalls offer cool mountain respite.",
-    phraseCeb: "Nindot mopahúlay sa mga init nga tubod sa Mambukal.",
+    phraseCeb: "Nindot mopahúlay sa mga ínit nga tubod sa Mambukal.",
     phraseEn: "It is relaxing to rest at the hot springs of Mambukal.",
     phraseTl: "Masarap magpahinga sa mga mainit na bukal ng Mambukal.",
   },
@@ -402,7 +402,7 @@ const NEW_LANDMARKS = [
     region: "Bago City, Negros Occidental",
     summary:
       "Home to the 1898 Cinco de Noviembre historic bluff and stately 19th-century ancestral houses crafted during Negros's golden era of sugar artistry.",
-    phraseCeb: "Daghan ang karáan nga balay nga giatíman sa Bago.",
+    phraseCeb: "Daghan ang karáan nga balay nga giatiman sa Bago.",
     phraseEn: "Many ancestral houses are cared for in Bago.",
     phraseTl: "Maraming lumang bahay ang inaalagaan sa Bago.",
   },
@@ -430,7 +430,7 @@ const NEW_LANDMARKS = [
     region: "Canlaon City, Negros Oriental",
     summary:
       "Standing over 1,300 years old in Barangay Lumapao, this colossal ancient balete tree shelters a hollow trunk large enough to walk inside.",
-    phraseCeb: "Karáan ug dakò kaáyo ang káhoy nga balete sa Canlaon.",
+    phraseCeb: "Karáan ug dakò kaáyo ang káhoy nga balíte sa Canlaon.",
     phraseEn: "The balete tree in Canlaon is very ancient and huge.",
     phraseTl: "Napakaluma at napakalaki ng punong balete sa Canlaon.",
   },
@@ -444,7 +444,7 @@ const NEW_LANDMARKS = [
     region: "San Carlos City, East Negros",
     summary:
       "A calm coral-fringed island just across from San Carlos Port, sheltering peaceful fishing villages and one of Negros's oldest mangrove stands.",
-    phraseCeb: "Malinawon ang baybáyon sa Isla sa Sipaway.",
+    phraseCeb: "Malináwon ang baybáyon sa Isla sa Sipaway.",
     phraseEn: "The beach on Sipaway Island is peaceful.",
     phraseTl: "Payapa ang dalampasigan sa Isla ng Sipaway.",
   },
@@ -458,7 +458,7 @@ const NEW_LANDMARKS = [
     region: "Guihulngan & La Libertad, Negros Oriental",
     summary:
       "A proud Cebuano-speaking coastal corridor facing Cebu across Tañon Strait, where early-morning markets overflow with fresh reef catch and native craft.",
-    phraseCeb: "Lab-as ang isdà sa merkado sa Guihulngan.",
+    phraseCeb: "Lab-as ang isdà sa merkádo sa Guihulngan.",
     phraseEn: "The fish in the Guihulngan market is fresh.",
     phraseTl: "Sariwa ang isda sa palengke ng Guihulngan.",
   },
@@ -486,7 +486,7 @@ const NEW_LANDMARKS = [
     region: "Ilog, Negros Occidental",
     summary:
       "Negros's first Spanish-era capital (1734), where the wide Ilog River winds through fertile sugarcane plains, nipa groves, and coastal fishponds.",
-    phraseCeb: "Lapad ang subà nga nag-ágas sa lungsod sa Ilog.",
+    phraseCeb: "Lapad ang subà nga nag-agas sa lungsod sa Ilog.",
     phraseEn: "The river flowing through the town of Ilog is wide.",
     phraseTl: "Malapad ang ilog na dumadaloy sa bayan ng Ilog.",
   },
@@ -500,7 +500,7 @@ const NEW_LANDMARKS = [
     region: "Cauayan, Southwest Negros",
     summary:
       "A protected 43-hectare limestone island of five turquoise lagoons, coral reefs, sea turtles, and thriving native birdlife off Cauayan.",
-    phraseCeb: "Giampingan ang mga pawíkan ug langgam sa Danjugan.",
+    phraseCeb: "Giampíngan ang mga pawíkan ug langgam sa Danjugan.",
     phraseEn: "Sea turtles and birds are protected on Danjugan.",
     phraseTl: "Iniingatan ang mga pawikan at ibon sa Danjugan.",
   },
@@ -588,7 +588,7 @@ const NEW_LANDMARKS = [
     region: "Tuburan, Northwest Cebu",
     summary:
       "Cool upland slopes above Tuburan grow Cebu's prized homegrown organic coffee beans, roasted fresh by local mountain farming cooperatives.",
-    phraseCeb: "Humot ug lamì ang kape gikan sa búkid sa Tuburan.",
+    phraseCeb: "Humot ug lamì ang kape gíkan sa búkid sa Tuburan.",
     phraseEn: "The coffee from the mountains of Tuburan is fragrant and delicious.",
     phraseTl: "Mabango at masarap ang kape mula sa bundok ng Tuburan.",
   },
@@ -602,7 +602,7 @@ const NEW_LANDMARKS = [
     region: "Catmon & Liloan, North Cebu",
     summary:
       "Travelers along Cebu's northern highway always pause for warm clay-oven 'bibingka' rice cakes in Catmon and buttery 'rosquillos' in Liloan.",
-    phraseCeb: "Palit ta og init nga bibingka sa lungsod sa Catmon.",
+    phraseCeb: "Palit ta og ínit nga bibingka sa lungsod sa Catmon.",
     phraseEn: "Let's buy warm bibingka rice cake in the town of Catmon.",
     phraseTl: "Bumili tayo ng mainit na bibingka sa bayan ng Catmon.",
   },
@@ -644,7 +644,7 @@ const NEW_LANDMARKS = [
     region: "Sibonga, South Cebu",
     summary:
       "Nestled among peaceful coastal hills south of Carcar, Sibonga is famed for its grand hilltop pilgrimage shrine in Simala and century-old belfry.",
-    phraseCeb: "Daghan ang mobisíta sa dakòng simbáhan sa Simala.",
+    phraseCeb: "Daghan ang mobisíta sa dakong simbahan sa Simala.",
     phraseEn: "Many people visit the grand shrine in Simala.",
     phraseTl: "Maraming bumibisita sa malaking simbahan sa Simala.",
   },
@@ -658,7 +658,7 @@ const NEW_LANDMARKS = [
     region: "Argao, Southeast Cebu",
     summary:
       "Completed in 1788 from carved sea-coral blocks, Argao's fortress-like baroque church and stone plaza preserve centuries of southern Cebuano heritage.",
-    phraseCeb: "Karáan ug lig-on ang batong simbáhan sa Argao.",
+    phraseCeb: "Karáan ug lig-on ang batong simbahan sa Argao.",
     phraseEn: "The stone church of Argao is ancient and sturdy.",
     phraseTl: "Luma at matibay ang batong simbahan ng Argao.",
   },
@@ -672,7 +672,7 @@ const NEW_LANDMARKS = [
     region: "Alcoy, South Cebu",
     summary:
       "Cebu's largest remaining native cloud forest in Nug-as shelters the endangered Cebu Black Shama ('siloy'), whose sweet song inspires Alcoy's Siloy Festival.",
-    phraseCeb: "Nindot ang áwit sa langgam nga siloy sa Alcoy.",
+    phraseCeb: "Nindot ang áwit sa langgam nga síloy sa Alcoy.",
     phraseEn: "The song of the siloy bird in Alcoy is lovely.",
     phraseTl: "Maganda ang awit ng ibong siloy sa Alcoy.",
   },
@@ -704,7 +704,7 @@ const NEW_LANDMARKS = [
     region: "Pagadian City, Zamboanga del Sur",
     summary:
       "Built on steep amphitheater hills sloping toward Illana Bay, Pagadian is uniquely famous across the Philippines for its custom-angled tricycles engineered for hillside streets.",
-    phraseCeb: "Talagsaon ang mga traysikol nga mosaka sa bungtod sa Pagadian.",
+    phraseCeb: "Talagsaon ang mga traysikol nga mosáka sa bungtod sa Pagadian.",
     phraseEn: "The tricycles climbing the hills of Pagadian are unique.",
     phraseTl: "Pambihira ang mga traysikel na umaakyat sa burol ng Pagadian.",
   },
@@ -774,7 +774,7 @@ const NEW_LANDMARKS = [
     region: "Lake Sebu, South Cotabato",
     summary:
       "Seven thunderous waterfalls linked by forest trails cascade out of misty Lake Sebu, flowing through the ancestral T'boli highlands of South Cotabato.",
-    phraseCeb: "Pito ka nindot nga busay ang nag-ágas sa Lake Sebu.",
+    phraseCeb: "Pito ka nindot nga busay ang nag-agas sa Lake Sebu.",
     phraseEn: "Seven beautiful waterfalls flow at Lake Sebu.",
     phraseTl: "Pitong magagandang talon ang dumadaloy sa Lake Sebu.",
   },
@@ -802,7 +802,7 @@ const NEW_LANDMARKS = [
     region: "Kidapawan & Digos Foothills",
     summary:
       "Perched 2,194 meters high beneath Mt. Apo's summit, serene Lake Venado sits above lush Kidapawan and Digos orchards brimming with mangosteen, lanzones, and rambutan.",
-    phraseCeb: "Tugnaw ug malinawon ang Dánaw sa Venado sa Búkid Apo.",
+    phraseCeb: "Tugnaw ug malináwon ang Dánaw sa Venado sa Búkid Apo.",
     phraseEn: "Lake Venado on Mount Apo is chilly and serene.",
     phraseTl: "Malamig at payapa ang Lawa ng Venado sa Bundok Apo.",
   },
@@ -816,7 +816,7 @@ const NEW_LANDMARKS = [
     region: "Malaybalay City, Bukidnon",
     summary:
       "From the Binukid word 'amul' (to gather), Kaamulan brings together Bukidnon's seven indigenous hill tribes in radiant beaded attire, gong rhythms, and highland dances.",
-    phraseCeb: "Magtígom ang pito ka tribo sa kasaulógan sa Kaamulan.",
+    phraseCeb: "Magtígom ang pito ka tríbo sa kasaulógan sa Kaamulan.",
     phraseEn: "The seven tribes gather for the Kaamulan celebration.",
     phraseTl: "Nagtitipon ang pitong tribo sa pagdiriwang ng Kaamulan.",
   },
@@ -830,7 +830,7 @@ const NEW_LANDMARKS = [
     region: "Butuan City, Agusan del Norte",
     summary:
       "Mindanao's grandest navigable river carried ancient Butuan goldsmiths and maritime traders, leaving intricate gold regalia and the famed Golden Tara artifact.",
-    phraseCeb: "Dátò sa kasaysáyan ang dakòng Subà sa Agusan.",
+    phraseCeb: "Dátò sa kasaysáyan ang dakong Subà sa Agusan.",
     phraseEn: "The great Agusan River is rich in history.",
     phraseTl: "Mayaman sa kasaysayan ang malaking Ilog Agusan.",
   },
@@ -858,7 +858,7 @@ const NEW_LANDMARKS = [
     region: "San Agustin, Surigao del Sur",
     summary:
       "Twenty-four white-sand coral islets scattered across Lianga Bay's calm turquoise water offer breezy island-hopping along Surigao del Sur's Pacific coast.",
-    phraseCeb: "Nindot suróyon ang mga gamay nga isla sa Britania.",
+    phraseCeb: "Nindot suróyon ang mga gagmay nga isla sa Britania.",
     phraseEn: "The small islands of Britania are wonderful to explore.",
     phraseTl: "Magandang pasyalan ang maliliit na isla ng Britania.",
   },
@@ -872,7 +872,7 @@ const NEW_LANDMARKS = [
     region: "Bunawan & Talacogon, Agusan del Sur",
     summary:
       "One of Asia's most biodiverse freshwater wetlands, where indigenous Manobo families live in buoyant bamboo houses that rise and fall with seasonal waters.",
-    phraseCeb: "Naglutaw ang mga balay sa malinawon nga katunggan sa Agusan.",
+    phraseCeb: "Naglutaw ang mga balay sa malináwon nga katunggan sa Agusan.",
     phraseEn: "The houses float on the peaceful wetlands of Agusan.",
     phraseTl: "Lumulutang ang mga bahay sa payapang latian ng Agusan.",
   },
@@ -900,7 +900,7 @@ const NEW_LANDMARKS = [
     region: "Samal Island, Davao Gulf",
     summary:
       "Just minutes by ferry across Davao Gulf, Samal Island enchants travelers with turquoise coves, Hagimit Falls, Monfort's fruit-bat sanctuary, and coral reefs.",
-    phraseCeb: "Dúol ra ang nindot nga isla sa Samal gikan sa Davao.",
+    phraseCeb: "Duol ra ang nindot nga isla sa Samal gíkan sa Davao.",
     phraseEn: "The beautiful island of Samal is just close to Davao.",
     phraseTl: "Malapit lang ang magandang isla ng Samal mula sa Davao.",
   },
@@ -1105,9 +1105,35 @@ if (newIds.size !== NEW_LANDMARKS.length) {
   throw new Error("Duplicate ID in NEW_LANDMARKS!");
 }
 
-// Remove any prior run's entries for idempotency
+// Patch legacy cultural marker phrases for Wolff diacritics, proper nouns, and grammar
+const LEGACY_PHRASE_FIXES = {
+  tarsier: "Ayaw pagsábà kay natúlog ang mawmag.",
+  inabanga_loom: "Maáyo kaáyo mohabol ang mga taga-amihánang Bohol.",
+  sogod_bay: "Malumo ug dakò kaáyo ang tuki sa Sogod Bay.",
+  bantayan_beach: "Lamì kaáyo ang buwad ug presko ang hángin sa Bantayan.",
+  moalboal_sardines: "Naglangoy-langoy ang libóan ka isdà sa Moalboal!",
+  osmena_peak: "Kítà ang duha ka dágat gíkan sa kinatás-ang búkid!",
+  bogo_kuyayang: "Matahom ang tradisyonal nga sáyaw nga Kuyayang sa Bogo.",
+  barili_mantayupan: "Taas ug kusog ang busay sa Mantayupan sa Barili.",
+  alcoy_tingko: "Asul ug tin-aw kaáyo ang baybáyon sa Tingko sa Alcoy.",
+  kadayawan: "Madayaw! Malipáyong Kadayawan sa Davao!",
+  cdo_rafting: "Maabi-abíhon kaáyo ang mga táwo sa Cagayan de Oro!",
+  lake_sebu_tnalak: "Matahom ang hinabol nga T'nalak sa katawhang T'boli.",
+  gensan_tuna: "Presko kaáyo ang túna sa pantalan sa General Santos.",
+  mati_dahican: "Hapsay ug lapad ang baybáyon sa Dahican sa Mati.",
+  dapitan_rizal: "Malináwon ug punò sa kasaysáyan ang baybáyon sa Dapitan.",
+  sultan_kudarat_baras: "Daghang puting langgam ang naglupad sa kakahóyan sa Baras.",
+  camiguin_lanzones: "Tam-is kaáyo ang lansónes sa matahom nga isla sa Camiguin!",
+};
+
+// Remove any prior run's entries for idempotency and apply legacy phrase fixes
 for (const isl of ISLANDS) {
   isl.landmarks = (isl.landmarks || []).filter((m) => !newIds.has(m.id));
+  for (const lm of isl.landmarks) {
+    if (LEGACY_PHRASE_FIXES[lm.id]) {
+      lm.phraseCeb = LEGACY_PHRASE_FIXES[lm.id];
+    }
+  }
 }
 
 // Place and append each new landmark

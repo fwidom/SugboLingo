@@ -1064,7 +1064,7 @@ export const UNITS_44_47 = [
         "Put your morphological analyzer to the test! Distinguish 5 stacked prefixes on the SAME root ('dala' / 'kita')!",
         [
           "1. gipadala (Causative Goal¹: 'sent [it]').",
-          "2. napadalá / napadala (Aptative-Causative Goal¹: 'managed to get [it] sent').",
+          "2. napadala (Aptative-Causative Goal¹: 'managed to get [it] sent').",
           "3. gipangdala (Distributive Goal: 'brought ALL of [them]').",
           "4. nakapadala (Actor Aptative-Causative: 'managed to send [something]').",
           "5. hikit-an / nahikit-an (Involuntary Discovery: 'chanced to be spotted').",

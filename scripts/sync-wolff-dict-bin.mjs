@@ -130,9 +130,49 @@ const EXPLICIT_BY_HEADWORD = {
   "pagtalikod": "w-t-403",
   "sukad": "w-s-1618",
   "mahalon": "w-m-48",
+
+  // Deep Audit v3 verified homograph cardMap fixes
+  "hápit": "w-h-410",
+  "hala": "w-hala",
+  "tálì": "w-taxliq2",
+  "púsò": "w-p-2067",
+  "títì": "w-t-1416",
+  "sáko": "w-s-227",
+  "gángis": "w-g-153",
+  "tika": "w-t-1014",
+  "túbò": "w-tuxbuq",
+  "bagà": "w-bagaq",
+  "alágad": "w-alaxgad",
+  "kótà": "w-k-2153",
+  "abága": "w-abaxga",
+  "tígì": "w-t-971",
+  "gusò": "w-g-606",
+  "tóo": "w-t-2123",
+  "táwon": "w-t-860",
+  "bátì": "w-b-969",
+  "báli": "w-baxli",
+  "pastor": "w-p-741",
+  "púli": "w-puxli",
+  "puyò": "w-p-2145",
+  "lúib": "w-l-1279",
+  "tínà": "w-t-1203",
+  "bangkà": "w-b-659",
+  "pásò": "w-p-746",
+  "lambò": "w-lambuq",
+  "páre": "w-paxri",
+  "ólì": "w-uxliq",
+
+  // Deep Audit v3.1 homograph cardMap fixes (caught by audit-wolff-diacritics.mjs)
+  "karong": "w-karun",
+  "ánà": "w-a-826",
+  "tag": "w-t-109",
+  "ming": "w-kami",
+  "mura": "w-m-774",
+  "bukubuko": "w-b-1771",
+  "sákong": "w-aku",
 };
 
-// Headwords where Wolff has NO authentic matching entry (only unrelated homographs like siklat/sulíut/púnung)
+// Headwords where Wolff has NO authentic matching entry (only unrelated homographs like siklat/sulíut/púnung/tuna/múmu)
 const FORCE_SUP_HEADWORDS = new Set([
   "sikat",
   "tig",
@@ -145,6 +185,10 @@ const FORCE_SUP_HEADWORDS = new Set([
   "bahasa",
   "kapunóngan",
   "kaponóngan",
+  "túna",
+  "momò",
+  "mána",
+  "pilay",
 ]);
 
 function makeSupplementalEntry(card) {
