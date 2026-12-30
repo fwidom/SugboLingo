@@ -1254,6 +1254,48 @@
     return `<g transform="scale(${flip}, 1)">${art}</g>`;
   }
 
+  function renderPirateRecoveryTorchSvg(islandId, slotIdx, flip) {
+    const glowId = `pirateTorchGlow_${islandId}_${slotIdx}`;
+    const side = flip < 0 ? -1 : 1;
+    const tx = side * 30;
+    const ty = -14;
+    const tilt = side * 12;
+
+    return `
+      <g class="arch-pirate-recovery-torch" transform="translate(${tx}, ${ty})" pointer-events="none">
+        <defs>
+          <radialGradient id="${glowId}" cx="50%" cy="46%" r="50%">
+            <stop offset="0%" stop-color="#fef9c3" stop-opacity="0.96"/>
+            <stop offset="35%" stop-color="#fde047" stop-opacity="0.72"/>
+            <stop offset="70%" stop-color="#f97316" stop-opacity="0.30"/>
+            <stop offset="100%" stop-color="#f97316" stop-opacity="0"/>
+          </radialGradient>
+        </defs>
+        <!-- Bright warm golden torchlight aura -->
+        <circle cx="0" cy="-12" r="24" fill="url(#${glowId})" class="arch-torch-halo"/>
+        <g transform="rotate(${tilt})">
+          <!-- Carved dark-wood & brass maritime torch sconce -->
+          <path d="M-2.8,2 L2.8,2 L1.7,17.5 C1.5,18.7 -1.5,18.7 -1.7,17.5 Z" fill="#7c2d12" stroke="#451a03" stroke-width="1.1" stroke-linejoin="round"/>
+          <line x1="-2.1" y1="7.5" x2="2.1" y2="7.5" stroke="#fbbf24" stroke-width="1.4" stroke-linecap="round"/>
+          <line x1="-1.8" y1="12.5" x2="1.8" y2="12.5" stroke="#d97706" stroke-width="1.2" stroke-linecap="round"/>
+          <!-- Flared iron & brass brazier cup -->
+          <path d="M-6.4,-4.5 L6.4,-4.5 L4.2,2.4 L-4.2,2.4 Z" fill="#b45309" stroke="#fef08a" stroke-width="1.1" stroke-linejoin="round"/>
+          <rect x="-6.8" y="-5.6" width="13.6" height="2.4" rx="1.1" fill="#f59e0b" stroke="#78350f" stroke-width="0.85"/>
+          <!-- Layered luminous animated torch flame -->
+          <g class="arch-torch-flame">
+            <path d="M0,-26.5 C5.4,-20.5 8.8,-14.8 7.5,-8.5 C6.5,-4.4 3.4,-3.2 0,-3.2 C-3.4,-3.2 -6.5,-4.4 -7.5,-8.5 C-8.8,-14.8 -5.4,-20.5 0,-26.5 Z" fill="#ea580c" stroke="#fed7aa" stroke-width="0.7"/>
+            <path d="M0,-22.5 C3.8,-17.8 5.9,-13.2 5.0,-8.5 C4.3,-5.4 2.3,-4.2 0,-4.2 C-2.3,-4.2 -4.3,-5.4 -5.0,-8.5 C-5.9,-13.2 -3.8,-17.8 0,-22.5 Z" fill="#facc15"/>
+            <path d="M0,-17.2 C2.1,-14.0 3.1,-10.8 2.5,-7.8 C2.0,-5.9 1.1,-5.0 0,-5.0 C-1.1,-5.0 -2.0,-5.9 -2.5,-7.8 C-3.1,-10.8 -2.1,-14.0 0,-17.2 Z" fill="#fefce8"/>
+          </g>
+          <!-- Gentle rising golden embers -->
+          <circle cx="-3.5" cy="-21" r="1.5" fill="#fef08a" class="arch-torch-spark" style="--spark-dx: -3px; animation-delay: 0s;"/>
+          <circle cx="3.8" cy="-19" r="1.3" fill="#fde047" class="arch-torch-spark" style="--spark-dx: 4px; animation-delay: 0.72s;"/>
+          <circle cx="0.5" cy="-24" r="1.15" fill="#ffffff" class="arch-torch-spark" style="--spark-dx: 1.5px; animation-delay: 1.25s;"/>
+        </g>
+      </g>
+    `;
+  }
+
   function renderCulturalShipSvg(island, ship, dockPos, totalIslandDueCount) {
     const culture = island.shipCulture;
     const accent = (island.oceanTheme && island.oceanTheme.accent) || "#38bdf8";
@@ -1277,6 +1319,28 @@
       const shipIdAttr = ship.shipId ? ` data-pirate-ship-id="${escapeHtml(ship.shipId)}"` : "";
       const hpGradId = `pirateHpGrad_${island.id}_${slotIdx}`;
       const hpClipId = `pirateHpClip_${island.id}_${slotIdx}`;
+      const hasRecoveryTorch = Boolean(ship.hasRecoveryTorch);
+      const isSecondStepTarget = Boolean(ship.isSecondStepTarget);
+      const torchAttr = hasRecoveryTorch ? ` data-recovery-torch="true"` : "";
+
+      const ariaText = hasRecoveryTorch
+        ? `Inspect Streak Recovery Torch pirate ship threatening ${escapeHtml(island.name)}: ${shipDue} of ${shipCapacity} HP remaining. Sink this ship to capture the torch.`
+        : isSecondStepTarget
+          ? `Inspect pirate ship threatening ${escapeHtml(island.name)}: ${shipDue} of ${shipCapacity} HP remaining. Step 2 of 2: sink to restore your streak.`
+          : `Inspect pirate ship threatening ${escapeHtml(island.name)}: ${shipDue} of ${shipCapacity} HP remaining`;
+
+      const ctaFill = hasRecoveryTorch
+        ? "rgba(180, 83, 9, 0.96)"
+        : isSecondStepTarget
+          ? "rgba(194, 65, 12, 0.96)"
+          : "rgba(153, 27, 27, 0.94)";
+      const ctaStroke = (hasRecoveryTorch || isSecondStepTarget) ? "#fde047" : "#fca5a5";
+      const ctaTextFill = (hasRecoveryTorch || isSecondStepTarget) ? "#fefce8" : "#fef2f2";
+      const ctaLabel = hasRecoveryTorch
+        ? "🔥 RECOVER!"
+        : isSecondStepTarget
+          ? "🔥 STEP 2/2!"
+          : "⚔ DEFEND!";
 
       // Crimson siege trajectory arc from pirate bow to nearest island shoreline
       let siegeArcHtml = "";
@@ -1302,7 +1366,7 @@
 
       return `
         ${siegeArcHtml}
-        <g class="arch-ship-btn cursor-pointer" data-ship-tab="review" data-ship-kind="due" data-ship-island="${island.id}" data-pirate-slot="${slotIdx}"${shipIdAttr} role="button" tabindex="0" aria-label="Inspect pirate ship threatening ${escapeHtml(island.name)}: ${shipDue} of ${shipCapacity} HP remaining" transform="translate(${x}, ${y}) scale(${shipScale})">
+        <g class="arch-ship-btn cursor-pointer" data-ship-tab="review" data-ship-kind="due" data-ship-island="${island.id}" data-pirate-slot="${slotIdx}"${shipIdAttr}${torchAttr} role="button" tabindex="0" aria-label="${ariaText}" transform="translate(${x}, ${y}) scale(${shipScale})">
           <defs>
             <linearGradient id="${hpGradId}" x1="0%" y1="0%" x2="100%" y2="0%">
               <stop offset="0%" stop-color="#dc2626"/>
@@ -1314,30 +1378,32 @@
             </clipPath>
           </defs>
           <g class="arch-pirate-prowl" style="animation-delay: ${delay}">
+            ${hasRecoveryTorch ? `<circle cx="0" cy="-6" r="52" fill="rgba(251, 191, 36, 0.14)" stroke="rgba(253, 224, 71, 0.92)" stroke-width="2.1" stroke-dasharray="8 4" class="arch-torch-halo" pointer-events="none"/>` : ""}
             <!-- Pulsing crimson threat aura & side target reticle ticks -->
             <circle cx="0" cy="-6" r="46" fill="rgba(220, 38, 38, 0.20)" stroke="rgba(248, 113, 113, 0.88)" stroke-width="1.9" stroke-dasharray="7 5" class="arch-pirate-aura" pointer-events="none"/>
-            <g stroke="rgba(254, 202, 202, 0.85)" stroke-width="1.5" stroke-linecap="round" pointer-events="none">
+            <g stroke="${hasRecoveryTorch ? "rgba(254, 240, 138, 0.95)" : "rgba(254, 202, 202, 0.85)"}" stroke-width="1.5" stroke-linecap="round" pointer-events="none">
               <line x1="-49" y1="-6" x2="-42" y2="-6"/>
               <line x1="42" y1="-6" x2="49" y2="-6"/>
             </g>
             <!-- Dark turbulent crimson-tinted wake -->
             <ellipse cx="0" cy="22" rx="35" ry="6.8" fill="rgba(127, 29, 29, 0.36)" class="arch-wake-pulse"/>
             <path d="M-27,23 Q-10,26.5 0,23.5 Q12,21 27,23.5" stroke="rgba(252, 165, 165, 0.6)" stroke-width="1.5" fill="none" stroke-linecap="round"/>
-            <circle cx="0" cy="-6" r="50" fill="transparent"/>
+            <circle cx="0" cy="-6" r="52" fill="transparent"/>
             ${renderPirateVesselBodySvg(island, slotIdx, flip, true)}
+            ${hasRecoveryTorch ? renderPirateRecoveryTorchSvg(island.id, slotIdx, flip) : ""}
             <!-- Compact Pirate Ship HP Bar -->
             <g transform="translate(0, -49)" pointer-events="none">
-              <rect x="${(-hpBarW / 2 - 1.5).toFixed(1)}" y="${(-hpBarH / 2 - 1.5).toFixed(1)}" width="${(hpBarW + 3).toFixed(1)}" height="${(hpBarH + 3).toFixed(1)}" rx="${((hpBarH + 3) / 2).toFixed(1)}" fill="rgba(15, 6, 10, 0.92)" stroke="#fca5a5" stroke-width="1.25"/>
+              <rect x="${(-hpBarW / 2 - 1.5).toFixed(1)}" y="${(-hpBarH / 2 - 1.5).toFixed(1)}" width="${(hpBarW + 3).toFixed(1)}" height="${(hpBarH + 3).toFixed(1)}" rx="${((hpBarH + 3) / 2).toFixed(1)}" fill="rgba(15, 6, 10, 0.92)" stroke="${hasRecoveryTorch ? "#fde047" : "#fca5a5"}" stroke-width="1.25"/>
               <g clip-path="url(#${hpClipId})">
                 <rect x="${(-hpBarW / 2).toFixed(1)}" y="${(-hpBarH / 2).toFixed(1)}" width="${hpBarW}" height="${hpBarH}" fill="rgba(69, 10, 18, 0.72)"/>
                 ${hpFillW > 0 ? `<rect x="${(-hpBarW / 2).toFixed(1)}" y="${(-hpBarH / 2).toFixed(1)}" width="${hpFillW.toFixed(1)}" height="${hpBarH}" fill="url(#${hpGradId})"/>
                 <rect x="${(-hpBarW / 2).toFixed(1)}" y="${(-hpBarH / 2).toFixed(1)}" width="${hpFillW.toFixed(1)}" height="${(hpBarH * 0.4).toFixed(1)}" fill="rgba(255, 255, 255, 0.24)"/>` : ""}
               </g>
             </g>
-            <!-- Urgent Threat Call-to-Action Pill -->
+            <!-- Urgent Threat / Streak Recovery Call-to-Action Pill -->
             <g transform="translate(0, 36)">
-              <rect x="-46" y="-11" width="92" height="22" rx="11" fill="rgba(153, 27, 27, 0.94)" stroke="#fca5a5" stroke-width="1.35"/>
-              <text text-anchor="middle" y="3.4" fill="#fef2f2" font-size="9.8" font-weight="900" letter-spacing="0.03em" font-family="Plus Jakarta Sans, sans-serif">⚔ DEFEND!</text>
+              <rect x="-48" y="-11" width="96" height="22" rx="11" fill="${ctaFill}" stroke="${ctaStroke}" stroke-width="${hasRecoveryTorch ? "1.6" : "1.35"}"/>
+              <text text-anchor="middle" y="3.4" fill="${ctaTextFill}" font-size="9.6" font-weight="900" letter-spacing="0.03em" font-family="Plus Jakarta Sans, sans-serif">${ctaLabel}</text>
             </g>
           </g>
         </g>
@@ -1885,13 +1951,30 @@
     ];
     const pirateSlots = reviewDocks.pirates || [];
     const pirateFleet = cb && typeof cb.getPirateShips === "function" ? cb.getPirateShips(island.id) : null;
+    const recoveryStatus = cb && typeof cb.getStreakRecoveryStatus === "function"
+      ? cb.getStreakRecoveryStatus()
+      : null;
     if (Array.isArray(pirateFleet)) {
       const visualPirateCount = Math.min(pirateSlots.length, pirateFleet.length);
       for (let pIdx = 0; pIdx < visualPirateCount; pIdx++) {
         const shipData = pirateFleet[pIdx];
+        const hasRecoveryTorch = Boolean(
+          recoveryStatus &&
+          recoveryStatus.active &&
+          recoveryStatus.stage === "available" &&
+          recoveryStatus.torchShipId &&
+          shipData.id === recoveryStatus.torchShipId
+        );
+        const isSecondStepTarget = Boolean(
+          recoveryStatus &&
+          recoveryStatus.active &&
+          recoveryStatus.stage === "ship_sunk" &&
+          recoveryStatus.requiresSecondShip &&
+          shipData.id !== recoveryStatus.sunkShipId
+        );
         reviewShipsList.push({
           tab: "review",
-          label: "Defend!",
+          label: hasRecoveryTorch ? "Recover!" : "Defend!",
           icon: "repeat",
           delay: `${(0.7 * (pIdx + 1)).toFixed(1)}s`,
           isDueShip: true,
@@ -1899,6 +1982,8 @@
           shipId: shipData.id,
           shipDueCount: shipData.remaining,
           shipCapacity: shipData.capacity,
+          hasRecoveryTorch,
+          isSecondStepTarget,
           dockPos: pirateSlots[pIdx],
         });
       }

@@ -3145,12 +3145,117 @@
       28% { opacity: 0.55; }
       100% { transform: translate3d(var(--spark-x, 3px), -8px, 0) scale(0.18); opacity: 0; }
     }
+    /* Streak Recovery Torch Status on Header Streak Pill */
+    #streakPill.streak-torch-available,
+    #streakPill.streak-torch-captured {
+      cursor: pointer;
+      transition: transform 0.16s ease, background-color 0.16s ease, box-shadow 0.16s ease;
+    }
+    #streakPill.streak-torch-available:hover,
+    #streakPill.streak-torch-captured:hover {
+      transform: translateY(-0.5px);
+    }
+    #streakPill.streak-torch-available {
+      background: linear-gradient(135deg, rgba(254, 243, 199, 0.92), rgba(253, 230, 138, 0.78));
+      border: 1px solid rgba(245, 158, 11, 0.55);
+      color: #b45309;
+      padding-left: 0.45rem;
+      padding-right: 0.45rem;
+    }
+    body.dark-mode #streakPill.streak-torch-available {
+      background: linear-gradient(135deg, rgba(120, 53, 15, 0.62), rgba(146, 64, 14, 0.50));
+      border-color: rgba(251, 191, 36, 0.52);
+      color: #fde68a;
+    }
+    #streakPill.streak-torch-captured {
+      background: linear-gradient(135deg, #f59e0b 0%, #ea580c 100%);
+      border: 1px solid rgba(254, 240, 138, 0.85);
+      color: #fffbeb;
+      padding-left: 0.48rem;
+      padding-right: 0.48rem;
+      box-shadow: 0 0 10px rgba(245, 158, 11, 0.42), inset 0 1px 0 rgba(255, 255, 255, 0.35);
+    }
+    body #headerRightPill.streak-on-fire #streakPill.streak-torch-available,
+    body.dark-mode #headerRightPill.streak-on-fire #streakPill.streak-torch-available {
+      background: rgba(120, 53, 15, 0.42);
+      border-color: rgba(254, 240, 138, 0.68);
+      color: #fef9c3;
+    }
+    body #headerRightPill.streak-on-fire #streakPill.streak-torch-captured,
+    body.dark-mode #headerRightPill.streak-on-fire #streakPill.streak-torch-captured {
+      background: linear-gradient(135deg, rgba(251, 191, 36, 0.42), rgba(234, 88, 12, 0.52));
+      border-color: rgba(254, 240, 138, 0.92);
+      color: #fef9c3;
+    }
+    .streak-torch-badge {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 9.5px;
+      line-height: 1;
+      font-weight: 900;
+      letter-spacing: 0.02em;
+      padding: 2px 5px;
+      border-radius: 9999px;
+      background: rgba(180, 83, 9, 0.16);
+      color: inherit;
+      margin-left: 1px;
+    }
+    #streakPill.streak-torch-captured .streak-torch-badge {
+      background: rgba(124, 45, 18, 0.42);
+      color: #fef08a;
+      border: 1px solid rgba(254, 240, 138, 0.5);
+    }
+    .streak-torch-svg {
+      filter: drop-shadow(0 0 3px rgba(251, 191, 36, 0.65));
+      animation: streakTorchFlicker 1.45s ease-in-out infinite alternate;
+    }
+    @keyframes streakTorchFlicker {
+      0% { transform: scale(1) rotate(-2.5deg); opacity: 0.94; }
+      100% { transform: scale(1.07) rotate(2.5deg); opacity: 1; }
+    }
+
+    /* Archipelago Map Pirate Ship Bright Torch Artifact Animations */
+    .arch-torch-halo {
+      transform-box: fill-box;
+      transform-origin: center;
+      animation: archTorchHaloPulse 2.1s ease-in-out infinite alternate;
+    }
+    .arch-torch-flame {
+      transform-box: fill-box;
+      transform-origin: 50% 88%;
+      animation: archTorchFlameFlicker 0.95s ease-in-out infinite alternate;
+    }
+    .arch-torch-spark {
+      transform-box: fill-box;
+      transform-origin: center;
+      animation: archTorchSparkRise 1.75s ease-out infinite;
+    }
+    @keyframes archTorchHaloPulse {
+      0% { opacity: 0.62; transform: scale(0.96); }
+      100% { opacity: 0.98; transform: scale(1.05); }
+    }
+    @keyframes archTorchFlameFlicker {
+      0% { transform: scale(0.95, 0.94) rotate(-3deg); opacity: 0.95; }
+      50% { transform: scale(1.04, 1.07) rotate(2deg); opacity: 1; }
+      100% { transform: scale(0.98, 1.03) rotate(-1.5deg); opacity: 0.97; }
+    }
+    @keyframes archTorchSparkRise {
+      0% { transform: translate(0px, 0px) scale(0.8); opacity: 0; }
+      25% { opacity: 0.95; }
+      100% { transform: translate(var(--spark-dx, 3px), -12px) scale(0.2); opacity: 0; }
+    }
+
     @media (prefers-reduced-motion: reduce) {
       body #headerRightPill.streak-on-fire .pill-fire-shell,
       #headerRightPill .pill-fire-inner-shimmer,
       #headerRightPill .pill-fire-halo,
       #headerRightPill .pill-lick,
-      #headerRightPill .pill-fire-spark {
+      #headerRightPill .pill-fire-spark,
+      .streak-torch-svg,
+      .arch-torch-halo,
+      .arch-torch-flame,
+      .arch-torch-spark {
         animation: none !important;
       }
     }
@@ -3251,6 +3356,9 @@
     #archipelagoSvg.arch-camera-moving .arch-landmark-float,
     #archipelagoSvg.arch-camera-moving .arch-smoke,
     #archipelagoSvg.arch-camera-moving .arch-sea-dash,
+    #archipelagoSvg.arch-camera-moving .arch-torch-halo,
+    #archipelagoSvg.arch-camera-moving .arch-torch-flame,
+    #archipelagoSvg.arch-camera-moving .arch-torch-spark,
     body:not(.on-learn-map) #archipelagoSvg * {
       animation-play-state: paused !important;
     }
@@ -3259,6 +3367,7 @@
       .fx-float-label, .fx-shake-pop, .fx-pulse-pop,
       .arch-ship-bob, .arch-pirate-prowl, .arch-pirate-aura, .arch-pirate-aim,
       .arch-pirate-smoke, .arch-pirate-impact,
+      .arch-torch-halo, .arch-torch-flame, .arch-torch-spark,
       .arch-wake-pulse, .arch-wave-1, .arch-wave-2,
       .arch-cloud-1, .arch-cloud-2, .arch-gull-1, .arch-gull-2,
       .arch-frontier-ring, .arch-reef-breathe, .arch-landmark-float,
@@ -5874,8 +5983,10 @@
         </div>
 
         <div id="streakPill" title="Daily Streak" class="flex items-center gap-0.5 sm:gap-1 px-1 sm:px-1.5 py-1 rounded-full text-amber-600 font-extrabold text-xs tabular-nums whitespace-nowrap">
-          <i data-lucide="flame" class="w-3.5 h-3.5 fill-amber-400 text-amber-400 shrink-0"></i>
+          <span id="streakFlameWrap" class="inline-flex items-center justify-center shrink-0"><i data-lucide="flame" class="w-3.5 h-3.5 fill-amber-400 text-amber-400 shrink-0"></i></span>
+          <span id="streakTorchIcon" class="hidden shrink-0 inline-flex items-center justify-center" aria-hidden="true"></span>
           <span id="streakDisplay">0</span>
+          <span id="streakTorchBadge" class="hidden streak-torch-badge" aria-hidden="true"></span>
         </div>
         <div id="xpPill" title="Total XP" class="hidden md:flex items-center gap-1 px-1.5 py-1 rounded-full text-sky-600 font-extrabold text-xs tabular-nums whitespace-nowrap">
           <i data-lucide="zap" class="w-3.5 h-3.5 fill-sky-400 text-sky-400 shrink-0"></i>
@@ -6207,6 +6318,9 @@
             </div>
           </div>
         </div>
+
+        <!-- Streak Recovery Torch Mission Briefing (shown only on torch-bearing or Step-2 pirate ships) -->
+        <div id="pirateLobbyTorchBanner" class="hidden rounded-2xl border-2 border-amber-400/75 bg-gradient-to-br from-amber-950/90 via-orange-950/85 to-amber-900/80 text-amber-50 p-3.5 sm:p-4 shadow-md shadow-amber-500/15 space-y-1.5"></div>
 
         <!-- Pirate Ship HP Bar -->
         <div class="pirate-hp-box space-y-2">
@@ -6809,7 +6923,7 @@
   <script src="/fx-engine.js?v=34"></script>
   <script src="/grammar-data.js?v=8"></script>
   <script src="/archipelago-data.js?v=37"></script>
-  <script src="/archipelago-map.js?v=49"></script>
+  <script src="/archipelago-map.js?v=50"></script>
   <script src="/games-engine.js?v=36"></script>
   <script src="/sentence-gloss.js?v=7"></script>
   <script src="/wolff-dictionary.js?v=18"></script>
@@ -7829,6 +7943,306 @@
       return Boolean((state.streak || 0) > 0 && state.lastStudyDate === getLocalDateKey());
     }
 
+    const STREAK_RECOVERY_STORAGE_KEY = "sugbolingo_streak_recovery_v1";
+    const STREAK_RECOVERY_MAX_LOST_DAYS = 3; // diffCalendarDays in [2..4] => streak broke 1, 2, or 3 days ago
+
+    function loadStreakRecoveryStore() {
+      try {
+        const raw = localStorage.getItem(STREAK_RECOVERY_STORAGE_KEY);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          if (parsed && typeof parsed === "object") return parsed;
+        }
+      } catch (e) {}
+      return {};
+    }
+
+    function saveStreakRecoveryStore(store) {
+      try {
+        localStorage.setItem(STREAK_RECOVERY_STORAGE_KEY, JSON.stringify(store));
+      } catch (e) {}
+    }
+
+    function getStreakRecoveryRecord() {
+      const scopeKey = getPirateRosterScopeKey();
+      const store = loadStreakRecoveryStore();
+      const rec = store[scopeKey];
+      return (rec && typeof rec === "object") ? rec : null;
+    }
+
+    function saveStreakRecoveryRecord(record) {
+      const scopeKey = getPirateRosterScopeKey();
+      const store = loadStreakRecoveryStore();
+      if (record && typeof record === "object") {
+        store[scopeKey] = record;
+      } else {
+        delete store[scopeKey];
+      }
+      saveStreakRecoveryStore(store);
+    }
+
+    function clearStreakRecoveryRecord() {
+      saveStreakRecoveryRecord(null);
+    }
+
+    function getAllActivePirateShips() {
+      const islands = (window.SUGBO_ARCHIPELAGO_DATA && window.SUGBO_ARCHIPELAGO_DATA.ISLANDS) || [];
+      const ships = [];
+      islands.forEach((isl, islandOrder) => {
+        const fleet = syncPirateFleetForIsland(isl.id);
+        fleet.forEach((ship) => {
+          ships.push({
+            ...ship,
+            islandName: isl.name,
+            islandOrder,
+          });
+        });
+      });
+      // Highest HP first; deterministic tie-breakers by island order and ship slot
+      ships.sort((a, b) =>
+        (b.remaining - a.remaining) ||
+        (a.islandOrder - b.islandOrder) ||
+        (a.slotIdx - b.slotIdx)
+      );
+      return ships;
+    }
+
+    function renderInlineTorchSvg(sizeClass = "w-4 h-4") {
+      return `
+        <svg viewBox="0 0 24 24" class="${sizeClass} streak-torch-svg shrink-0" fill="none" aria-hidden="true">
+          <circle cx="12" cy="7.2" r="6.4" fill="rgba(251, 191, 36, 0.28)"/>
+          <path d="M12 1.6 C14.6 4.2 16.5 6.8 15.8 9.6 C15.2 11.7 13.7 12.6 12 12.6 C10.3 12.6 8.8 11.7 8.2 9.6 C7.5 6.8 9.4 4.2 12 1.6 Z" fill="#f97316"/>
+          <path d="M12 3.6 C13.7 5.5 14.7 7.3 14.2 9.4 C13.8 10.9 12.9 11.6 12 11.6 C11.1 11.6 10.2 10.9 9.8 9.4 C9.3 7.3 10.3 5.5 12 3.6 Z" fill="#fbbf24"/>
+          <path d="M12 6.0 C12.9 7.3 13.3 8.6 13.0 9.9 C12.8 10.6 12.4 11.0 12 11.0 C11.6 11.0 11.2 10.6 11.0 9.9 C10.7 8.6 11.1 7.3 12 6.0 Z" fill="#fef9c3"/>
+          <rect x="8.6" y="12.2" width="6.8" height="2.4" rx="1.1" fill="#d97706" stroke="#78350f" stroke-width="0.9"/>
+          <path d="M9.8 14.6 L14.2 14.6 L13.1 21.8 C13.0 22.3 12.5 22.6 12 22.6 C11.5 22.6 11.0 22.3 10.9 21.8 Z" fill="#92400e" stroke="#451a03" stroke-width="0.9" stroke-linejoin="round"/>
+          <line x1="10.4" y1="17.2" x2="13.6" y2="17.2" stroke="#f59e0b" stroke-width="1.1" stroke-linecap="round"/>
+        </svg>
+      `;
+    }
+
+    function getStreakRecoveryStatus() {
+      const today = getLocalDateKey();
+      const allLessonsDone = isCourseFinalLessonCompleted();
+      let rec = getStreakRecoveryRecord();
+      let dirty = false;
+
+      // 1. Validate existing recovery snapshot against the 3-day window from original loss
+      if (rec) {
+        const diffFromLoss = rec.lastStudyDateBeforeLoss
+          ? diffCalendarDays(rec.lastStudyDateBeforeLoss, today)
+          : null;
+        const validLostStreak = Number(rec.lostStreak) > 0;
+        const inWindow = diffFromLoss !== null && diffFromLoss >= 2 && diffFromLoss <= (STREAK_RECOVERY_MAX_LOST_DAYS + 1);
+        const alreadyRestoredExternally =
+          validLostStreak &&
+          state.lastStudyDate === today &&
+          (Number(state.streak) || 0) >= Number(rec.lostStreak) + 1;
+        if (!validLostStreak || !inWindow || alreadyRestoredExternally) {
+          clearStreakRecoveryRecord();
+          rec = null;
+        }
+      }
+
+      // 2. If no active snapshot yet, detect a recently lost streak (last studied 2..4 days ago)
+      if (!rec && (Number(state.streak) || 0) > 0 && state.lastStudyDate) {
+        const diffNow = diffCalendarDays(state.lastStudyDate, today);
+        if (diffNow !== null && diffNow >= 2 && diffNow <= (STREAK_RECOVERY_MAX_LOST_DAYS + 1)) {
+          rec = {
+            stage: "available",
+            lostStreak: Number(state.streak),
+            lastStudyDateBeforeLoss: state.lastStudyDate,
+            targetShipId: null,
+            targetIslandId: null,
+            sunkShipId: null,
+            capturedDate: null,
+            requiresSecondShip: allLessonsDone,
+          };
+          dirty = true;
+        }
+      }
+
+      if (!rec) {
+        return {
+          active: false,
+          status: "none",
+          stage: null,
+          lostStreak: 0,
+          restoredStreakPreview: 0,
+          torchShipId: null,
+          torchIslandId: null,
+          torchIslandName: null,
+          torchShipHp: 0,
+          sunkShipId: null,
+          requiresSecondShip: allLessonsDone,
+          nextLessonNum: allLessonsDone ? null : getNextLessonNumber(),
+          nextShip: null,
+          daysRemainingInclusive: 0,
+        };
+      }
+
+      const diffFromLoss = diffCalendarDays(rec.lastStudyDateBeforeLoss, today);
+      const daysRemainingInclusive = Math.max(1, (STREAK_RECOVERY_MAX_LOST_DAYS + 2) - diffFromLoss);
+      const allShips = getAllActivePirateShips();
+
+      // Stage 1: Torch aboard highest-HP pirate ship (waiting to be sunk)
+      if (rec.stage !== "ship_sunk") {
+        if (rec.requiresSecondShip !== allLessonsDone) {
+          rec.requiresSecondShip = allLessonsDone;
+          dirty = true;
+        }
+        const minShipsRequired = allLessonsDone ? 2 : 1;
+        if (allShips.length < minShipsRequired) {
+          if (rec.targetShipId !== null || rec.targetIslandId !== null) {
+            rec.targetShipId = null;
+            rec.targetIslandId = null;
+            dirty = true;
+          }
+          if (dirty) saveStreakRecoveryRecord(rec);
+          return {
+            active: false,
+            status: "unrecoverable",
+            reason: allLessonsDone ? "need_two_ships" : "no_ships",
+            stage: null,
+            lostStreak: Number(rec.lostStreak),
+            restoredStreakPreview: Number(rec.lostStreak) + 1,
+            lastStudyDateBeforeLoss: rec.lastStudyDateBeforeLoss,
+            torchShipId: null,
+            torchIslandId: null,
+            torchIslandName: null,
+            torchShipHp: 0,
+            sunkShipId: null,
+            requiresSecondShip: allLessonsDone,
+            nextLessonNum: allLessonsDone ? null : getNextLessonNumber(),
+            nextShip: null,
+            shipCount: allShips.length,
+            daysRemainingInclusive,
+          };
+        }
+
+        // Pin assigned torch ship while it stays afloat; otherwise select highest-HP ship
+        let targetShip = rec.targetShipId
+          ? allShips.find((s) => s.id === rec.targetShipId) || null
+          : null;
+        if (!targetShip) {
+          targetShip = allShips[0];
+          rec.targetShipId = targetShip.id;
+          rec.targetIslandId = targetShip.islandId;
+          dirty = true;
+        } else if (rec.targetIslandId !== targetShip.islandId) {
+          rec.targetIslandId = targetShip.islandId;
+          dirty = true;
+        }
+
+        if (dirty) saveStreakRecoveryRecord(rec);
+
+        return {
+          active: true,
+          status: "available",
+          stage: "available",
+          lostStreak: Number(rec.lostStreak),
+          restoredStreakPreview: Number(rec.lostStreak) + 1,
+          lastStudyDateBeforeLoss: rec.lastStudyDateBeforeLoss,
+          torchShipId: targetShip.id,
+          torchIslandId: targetShip.islandId,
+          torchIslandName: targetShip.islandName,
+          torchShipHp: targetShip.remaining,
+          sunkShipId: null,
+          requiresSecondShip: allLessonsDone,
+          nextLessonNum: allLessonsDone ? null : getNextLessonNumber(),
+          nextShip: null,
+          shipCount: allShips.length,
+          daysRemainingInclusive,
+        };
+      }
+
+      // Stage 2: Torch ship already sunk — waiting for next new lesson (or 2nd pirate ship if all 500 lessons done)
+      const needsSecondShip = Boolean(rec.requiresSecondShip || allLessonsDone);
+      if (needsSecondShip) {
+        const remainingOtherShips = allShips.filter((s) => s.id !== rec.sunkShipId);
+        if (remainingOtherShips.length < 1) {
+          if (dirty) saveStreakRecoveryRecord(rec);
+          return {
+            active: false,
+            status: "unrecoverable",
+            reason: "no_second_ship",
+            stage: null,
+            lostStreak: Number(rec.lostStreak),
+            restoredStreakPreview: Number(rec.lostStreak) + 1,
+            lastStudyDateBeforeLoss: rec.lastStudyDateBeforeLoss,
+            torchShipId: null,
+            torchIslandId: null,
+            torchIslandName: null,
+            torchShipHp: 0,
+            sunkShipId: rec.sunkShipId || null,
+            requiresSecondShip: true,
+            nextLessonNum: null,
+            nextShip: null,
+            shipCount: 0,
+            daysRemainingInclusive,
+          };
+        }
+        if (dirty) saveStreakRecoveryRecord(rec);
+        return {
+          active: true,
+          status: "ship_sunk",
+          stage: "ship_sunk",
+          lostStreak: Number(rec.lostStreak),
+          restoredStreakPreview: Number(rec.lostStreak) + 1,
+          lastStudyDateBeforeLoss: rec.lastStudyDateBeforeLoss,
+          torchShipId: null,
+          torchIslandId: null,
+          torchIslandName: null,
+          torchShipHp: 0,
+          sunkShipId: rec.sunkShipId || null,
+          requiresSecondShip: true,
+          nextLessonNum: null,
+          nextShip: remainingOtherShips[0],
+          shipCount: remainingOtherShips.length,
+          daysRemainingInclusive,
+        };
+      }
+
+      if (dirty) saveStreakRecoveryRecord(rec);
+      return {
+        active: true,
+        status: "ship_sunk",
+        stage: "ship_sunk",
+        lostStreak: Number(rec.lostStreak),
+        restoredStreakPreview: Number(rec.lostStreak) + 1,
+        lastStudyDateBeforeLoss: rec.lastStudyDateBeforeLoss,
+        torchShipId: null,
+        torchIslandId: null,
+        torchIslandName: null,
+        torchShipHp: 0,
+        sunkShipId: rec.sunkShipId || null,
+        requiresSecondShip: false,
+        nextLessonNum: getNextLessonNumber(),
+        nextShip: null,
+        shipCount: allShips.length,
+        daysRemainingInclusive,
+      };
+    }
+
+    function restoreLostStreakFromRecovery(recovery) {
+      const today = getLocalDateKey();
+      const lostStreak = Math.max(1, Number(recovery && recovery.lostStreak) || 1);
+      const restoredStreak = lostStreak + 1;
+      state.streak = restoredStreak;
+      state.lastStudyDate = today;
+      lastCheckedStreakDateKey = today;
+      pendingHeaderStreakIgnite = true;
+      clearStreakRecoveryRecord();
+      return {
+        restored: true,
+        incremented: true,
+        alreadyLitToday: false,
+        streak: restoredStreak,
+        lostStreak,
+        prevStreak: lostStreak,
+      };
+    }
+
     function getEffectiveDisplayStreak() {
       if (!state.streak || !state.lastStudyDate) return 0;
       const diff = diffCalendarDays(state.lastStudyDate, getLocalDateKey());
@@ -7843,20 +8257,72 @@
     function syncDailyStreakPillFire(options = {}) {
       const rightPill = document.getElementById("headerRightPill");
       const streakPillEl = document.getElementById("streakPill");
+      const flameIconEl = document.getElementById("streakFlameWrap");
+      const torchIconEl = document.getElementById("streakTorchIcon");
+      const torchBadgeEl = document.getElementById("streakTorchBadge");
       const litToday = isStreakLitToday();
       const displayStreak = getEffectiveDisplayStreak();
+      const recovery = getStreakRecoveryStatus();
       const shouldLightPill = Boolean(litToday);
 
       document.body.classList.toggle("streak-lit-today", shouldLightPill);
 
       if (streakPillEl) {
         streakPillEl.dataset.streakLit = litToday ? "true" : "false";
-        if (litToday) {
-          streakPillEl.title = `Daily Streak: ${displayStreak} ${displayStreak === 1 ? "day" : "days"} — Lit for today!`;
-        } else if (isCourseFinalLessonCompleted()) {
-          streakPillEl.title = `Daily Streak: ${displayStreak} ${displayStreak === 1 ? "day" : "days"} — Finish a lesson or sink a pirate ship to light your streak today`;
+        streakPillEl.dataset.recoveryStage = recovery.active ? recovery.stage : "none";
+        streakPillEl.classList.toggle("streak-torch-available", Boolean(recovery.active && recovery.stage === "available"));
+        streakPillEl.classList.toggle("streak-torch-captured", Boolean(recovery.active && recovery.stage === "ship_sunk"));
+
+        if (recovery.active) {
+          streakPillEl.setAttribute("role", "button");
+          streakPillEl.setAttribute("tabindex", "0");
+          if (flameIconEl) flameIconEl.classList.add("hidden");
+          if (torchIconEl) {
+            if (!torchIconEl.innerHTML.trim()) {
+              torchIconEl.innerHTML = renderInlineTorchSvg("w-4 h-4");
+            }
+            torchIconEl.classList.remove("hidden");
+          }
+          if (torchBadgeEl) {
+            if (recovery.stage === "ship_sunk") {
+              torchBadgeEl.textContent = "1/2";
+              torchBadgeEl.classList.remove("hidden");
+            } else {
+              torchBadgeEl.textContent = "SOS";
+              torchBadgeEl.classList.remove("hidden");
+            }
+          }
+
+          const step2Label = recovery.requiresSecondShip
+            ? "sink 1 more pirate ship"
+            : `finish Lesson ${formatLessonCode(recovery.nextLessonNum)}`;
+          if (recovery.stage === "ship_sunk") {
+            const msg = `Streak Torch Lit (1/2)! ${step2Label.charAt(0).toUpperCase() + step2Label.slice(1)} to restore your ${recovery.restoredStreakPreview}-day streak.`;
+            streakPillEl.title = msg;
+            streakPillEl.setAttribute("aria-label", msg);
+          } else {
+            const islandLabel = recovery.torchIslandName || "the archipelago";
+            const msg = `Recover your ${recovery.lostStreak}-day streak! Sink the Torch Pirate Ship off ${islandLabel} first, then ${step2Label} to restore ${recovery.restoredStreakPreview} days.`;
+            streakPillEl.title = msg;
+            streakPillEl.setAttribute("aria-label", msg);
+          }
         } else {
-          streakPillEl.title = `Daily Streak: ${displayStreak} ${displayStreak === 1 ? "day" : "days"} — Complete a full lesson to light your streak today`;
+          streakPillEl.removeAttribute("role");
+          streakPillEl.removeAttribute("tabindex");
+          streakPillEl.removeAttribute("aria-label");
+          if (flameIconEl) flameIconEl.classList.remove("hidden");
+          if (torchIconEl) torchIconEl.classList.add("hidden");
+          if (torchBadgeEl) {
+            torchBadgeEl.textContent = "";
+            torchBadgeEl.classList.add("hidden");
+          }
+          if (litToday) {
+            streakPillEl.title = `Daily Streak: ${displayStreak} ${displayStreak === 1 ? "day" : "days"} — Lit for today!`;
+          } else if (isCourseFinalLessonCompleted()) {
+            streakPillEl.title = `Daily Streak: ${displayStreak} ${displayStreak === 1 ? "day" : "days"} — Finish a lesson or sink a pirate ship to light your streak today`;
+          } else {
+            streakPillEl.title = `Daily Streak: ${displayStreak} ${displayStreak === 1 ? "day" : "days"} — Complete a full lesson to light your streak today`;
+          }
         }
       }
 
@@ -7882,6 +8348,10 @@
     }
 
     function updateStreak(source = "lesson") {
+      // Snapshot any recently lost streak BEFORE updating state.streak so finishing a lesson
+      // before sinking the torch pirate ship never forfeits streak recovery.
+      getStreakRecoveryStatus();
+
       const canCountFromPirate = source === "pirate_sink" && isCourseFinalLessonCompleted();
       if (source !== "lesson" && !canCountFromPirate) {
         return {
@@ -9382,7 +9852,13 @@
       const hpBarEl = document.getElementById("pirateLobbyHpBar");
       const battleBtn = document.getElementById("pirateLobbyBattleBtn");
       const listEl = document.getElementById("pirateLobbyWordList");
+      const torchBannerEl = document.getElementById("pirateLobbyTorchBanner");
       if (!listEl) return;
+
+      if (torchBannerEl) {
+        torchBannerEl.classList.add("hidden");
+        torchBannerEl.innerHTML = "";
+      }
 
       if (!ship || ship.remaining === 0) {
         if (titleEl) titleEl.textContent = `${islandName} Pirate Ship`;
@@ -9401,6 +9877,53 @@
       if (hpBadgeEl) hpBadgeEl.textContent = `${ship.remaining} / ${ship.capacity} HP`;
       if (hpBarEl) hpBarEl.style.width = `${ship.hpPct}%`;
       if (battleBtn) battleBtn.disabled = false;
+
+      if (torchBannerEl) {
+        const recovery = getStreakRecoveryStatus();
+        if (recovery.active && recovery.stage === "available" && ship.id === recovery.torchShipId) {
+          const step2Text = recovery.requiresSecondShip
+            ? "sink 1 more pirate ship"
+            : `finish Lesson ${formatLessonCode(recovery.nextLessonNum)}`;
+          const windowLabel = recovery.daysRemainingInclusive === 1
+            ? "Last day to recover"
+            : `${recovery.daysRemainingInclusive} days left to recover`;
+          torchBannerEl.innerHTML = `
+            <div class="flex items-start gap-2.5">
+              <div class="w-9 h-9 rounded-xl bg-amber-500/25 border border-amber-300/60 flex items-center justify-center shrink-0 mt-0.5">
+                ${renderInlineTorchSvg("w-6 h-6")}
+              </div>
+              <div class="min-w-0 flex-1 space-y-1">
+                <div class="flex items-center justify-between gap-2 flex-wrap">
+                  <span class="text-xs sm:text-sm font-black tracking-tight text-amber-200 uppercase">Streak Recovery Torch Aboard</span>
+                  <span class="text-[10px] font-extrabold px-2 py-0.5 rounded-full bg-amber-400/20 border border-amber-300/40 text-amber-100">${escapeHtml(windowLabel)}</span>
+                </div>
+                <p class="text-xs text-amber-100/95 leading-snug font-semibold">
+                  <strong>Step 1:</strong> Sink this pirate ship to capture the torch. <strong>Step 2:</strong> ${escapeHtml(step2Text)} afterward to restore your <strong>${recovery.restoredStreakPreview}-day streak</strong>.
+                </p>
+              </div>
+            </div>
+          `;
+          torchBannerEl.classList.remove("hidden");
+        } else if (recovery.active && recovery.stage === "ship_sunk" && recovery.requiresSecondShip && ship.id !== recovery.sunkShipId) {
+          torchBannerEl.innerHTML = `
+            <div class="flex items-start gap-2.5">
+              <div class="w-9 h-9 rounded-xl bg-amber-500/25 border border-amber-300/60 flex items-center justify-center shrink-0 mt-0.5">
+                ${renderInlineTorchSvg("w-6 h-6")}
+              </div>
+              <div class="min-w-0 flex-1 space-y-1">
+                <div class="flex items-center justify-between gap-2 flex-wrap">
+                  <span class="text-xs sm:text-sm font-black tracking-tight text-amber-200 uppercase">Torch Lit · Step 2 of 2</span>
+                  <span class="text-[10px] font-extrabold px-2 py-0.5 rounded-full bg-amber-400/25 border border-amber-300/50 text-amber-100">Final Step</span>
+                </div>
+                <p class="text-xs text-amber-100/95 leading-snug font-semibold">
+                  Sink this pirate ship to immediately restore your <strong>${recovery.restoredStreakPreview}-day streak</strong>!
+                </p>
+              </div>
+            </div>
+          `;
+          torchBannerEl.classList.remove("hidden");
+        }
+      }
 
       listEl.innerHTML = ship.words.map((item, idx) => {
         const parsed = parseWordEntry(item);
@@ -12269,6 +12792,13 @@
       state.xp += bonus;
 
       let newlyConqueredUnit = null;
+      const recoveryBeforeFinish = getStreakRecoveryStatus();
+      const wasLessonAlreadyCompleted = Boolean(
+        session.type === "lesson" &&
+        session.lessonNum &&
+        state.completedLessons &&
+        state.completedLessons[session.lessonNum]
+      );
       if (session.type === "lesson" && session.lessonNum) {
         clearSavedLessonProgress(session.lessonNum);
         const unitForLesson = UNITS.find(u => session.lessonNum >= u.startLesson && session.lessonNum <= u.endLesson);
@@ -12369,10 +12899,47 @@
         );
 
         if (isPirateBeaten) {
-          // Post-course (after Lesson 50-10 is accomplished): sinking a pirate ship counts up the daily streak!
+          const sunkShipId = session.pirateShipId || null;
+          const capturedRecoveryTorch = Boolean(
+            recoveryBeforeFinish.active &&
+            recoveryBeforeFinish.stage === "available" &&
+            sunkShipId &&
+            sunkShipId === recoveryBeforeFinish.torchShipId
+          );
+          const completedSecondShipRecovery = Boolean(
+            recoveryBeforeFinish.active &&
+            recoveryBeforeFinish.stage === "ship_sunk" &&
+            recoveryBeforeFinish.requiresSecondShip &&
+            sunkShipId &&
+            sunkShipId !== recoveryBeforeFinish.sunkShipId
+          );
+
           let pirateStreakResult = null;
-          if (isCourseFinalLessonCompleted()) {
-            pirateStreakResult = updateStreak("pirate_sink");
+          let recoveryAfterSink = null;
+
+          if (capturedRecoveryTorch) {
+            // Step 1 of 2 complete: capture the torch WITHOUT restoring the streak yet!
+            saveStreakRecoveryRecord({
+              stage: "ship_sunk",
+              lostStreak: recoveryBeforeFinish.lostStreak,
+              lastStudyDateBeforeLoss: recoveryBeforeFinish.lastStudyDateBeforeLoss,
+              targetShipId: null,
+              targetIslandId: null,
+              sunkShipId,
+              capturedDate: getLocalDateKey(),
+              requiresSecondShip: isCourseFinalLessonCompleted(),
+            });
+            recoveryAfterSink = getStreakRecoveryStatus();
+          } else if (completedSecondShipRecovery) {
+            // Step 2 of 2 complete (all 500 lessons already finished): restore streak!
+            pirateStreakResult = restoreLostStreakFromRecovery(recoveryBeforeFinish);
+            recoveryAfterSink = getStreakRecoveryStatus();
+          } else {
+            // Post-course (after Lesson 50-10 is accomplished): sinking a pirate ship counts up the daily streak!
+            if (isCourseFinalLessonCompleted()) {
+              pirateStreakResult = updateStreak("pirate_sink");
+            }
+            recoveryAfterSink = getStreakRecoveryStatus();
           }
 
           // Pirate ship defeated -> Festive Pink Fiesta celebration!
@@ -12393,15 +12960,55 @@
             subEl.textContent = subMsg;
             subEl.classList.remove("hidden");
           }
-          if (streakBanner && pirateStreakResult && pirateStreakResult.incremented) {
-            streakBanner.className = "max-w-md mx-auto rounded-2xl border-2 border-amber-300 bg-gradient-to-r from-amber-500 via-orange-500 to-red-500 text-white px-4 py-3 text-center shadow-lg shadow-orange-500/30";
-            streakBanner.innerHTML = `
-              <div class="inline-flex items-center justify-center gap-1.5 text-sm sm:text-base font-black tracking-tight">
-                <i data-lucide="flame" class="w-5 h-5 fill-yellow-200 text-yellow-200 shrink-0"></i>
-                <span>Streak Ignited!</span>
-              </div>
-            `;
-            streakBanner.classList.remove("hidden");
+          if (streakBanner) {
+            if (capturedRecoveryTorch && recoveryAfterSink && recoveryAfterSink.active) {
+              const step2Desc = recoveryAfterSink.requiresSecondShip
+                ? `All 500 lessons complete — sink 1 more pirate ship to restore your ${recoveryAfterSink.restoredStreakPreview}-day streak!`
+                : `Finish Lesson ${formatLessonCode(recoveryAfterSink.nextLessonNum)} next to restore your ${recoveryAfterSink.restoredStreakPreview}-day streak!`;
+              streakBanner.className = "max-w-md mx-auto rounded-2xl border-2 border-amber-300 bg-gradient-to-br from-amber-500 via-orange-500 to-amber-600 text-white px-4 py-3.5 text-left shadow-lg shadow-amber-500/30 space-y-2";
+              streakBanner.innerHTML = `
+                <div class="flex items-center justify-between gap-2">
+                  <div class="inline-flex items-center gap-2 text-sm sm:text-base font-black tracking-tight">
+                    ${renderInlineTorchSvg("w-5 h-5")}
+                    <span>Streak Torch Captured!</span>
+                  </div>
+                  <span class="font-mono-num text-[11px] font-black px-2 py-0.5 rounded-full bg-amber-950/35 border border-yellow-200/50 text-yellow-100">Step 1 / 2</span>
+                </div>
+                <div class="w-full h-2.5 rounded-full bg-amber-950/35 overflow-hidden">
+                  <div class="h-full rounded-full bg-gradient-to-r from-yellow-200 via-amber-200 to-white" style="width: 50%"></div>
+                </div>
+                <p class="text-xs font-bold text-amber-50 leading-snug">${escapeHtml(step2Desc)}</p>
+              `;
+              streakBanner.classList.remove("hidden");
+            } else if (pirateStreakResult && pirateStreakResult.restored) {
+              streakBanner.className = "max-w-md mx-auto rounded-2xl border-2 border-yellow-300 bg-gradient-to-r from-amber-500 via-orange-500 to-red-600 text-white px-4 py-3.5 text-center shadow-lg shadow-orange-500/35 space-y-1";
+              streakBanner.innerHTML = `
+                <div class="inline-flex items-center justify-center gap-2 text-sm sm:text-base font-black tracking-tight">
+                  ${renderInlineTorchSvg("w-5 h-5")}
+                  <span>Streak Restored! ${pirateStreakResult.streak} Days!</span>
+                </div>
+                <p class="text-xs font-bold text-yellow-100">Both recovery steps complete — your daily flame is blazing again!</p>
+              `;
+              streakBanner.classList.remove("hidden");
+            } else if (pirateStreakResult && pirateStreakResult.incremented) {
+              streakBanner.className = "max-w-md mx-auto rounded-2xl border-2 border-amber-300 bg-gradient-to-r from-amber-500 via-orange-500 to-red-500 text-white px-4 py-3 text-center shadow-lg shadow-orange-500/30";
+              streakBanner.innerHTML = `
+                <div class="inline-flex items-center justify-center gap-1.5 text-sm sm:text-base font-black tracking-tight">
+                  <i data-lucide="flame" class="w-5 h-5 fill-yellow-200 text-yellow-200 shrink-0"></i>
+                  <span>Streak Ignited!</span>
+                </div>
+              `;
+              streakBanner.classList.remove("hidden");
+            } else if (recoveryAfterSink && recoveryAfterSink.active && recoveryAfterSink.stage === "available") {
+              streakBanner.className = "max-w-md mx-auto rounded-2xl border-2 border-amber-300/80 bg-amber-50 dark:bg-amber-950/75 text-amber-900 dark:text-amber-100 px-4 py-2.5 text-left";
+              streakBanner.innerHTML = `
+                <div class="flex items-center gap-2 text-xs font-bold leading-snug">
+                  ${renderInlineTorchSvg("w-5 h-5")}
+                  <span>Your Streak Recovery Torch is aboard the pirate ship off <strong>${escapeHtml(recoveryAfterSink.torchIslandName || "the archipelago")}</strong>.</span>
+                </div>
+              `;
+              streakBanner.classList.remove("hidden");
+            }
           }
           if (progressBox) {
             progressBox.className = "max-w-md mx-auto rounded-2xl border-2 border-pink-300 bg-gradient-to-br from-pink-50 via-rose-50 to-amber-50 dark:border-pink-400/40 dark:from-pink-950/70 dark:to-rose-950/70 p-3.5 sm:p-4 text-left space-y-2.5";
@@ -12423,16 +13030,30 @@
             `;
             progressBox.classList.remove("hidden");
           }
-          if (nextBtn && newPirateCount > 0 && session.islandId) {
-            nextBtn.dataset.pirateIsland = session.islandId;
-            nextBtn.dataset.pirateShipId = fleetAfter[0].id;
-            nextBtn.dataset.pirateAction = "lobby";
-            nextBtn.className = "btn-3d px-6 py-3 rounded-2xl bg-gradient-to-r from-pink-500 to-rose-500 hover:from-pink-600 hover:to-rose-600 text-white font-extrabold text-sm";
-            nextBtn.textContent = "Next Pirate Ship →";
+          if (nextBtn) {
+            if (capturedRecoveryTorch && recoveryAfterSink && recoveryAfterSink.active) {
+              if (!recoveryAfterSink.requiresSecondShip && recoveryAfterSink.nextLessonNum) {
+                nextBtn.dataset.nextLesson = recoveryAfterSink.nextLessonNum;
+                nextBtn.className = "duo-btn w-full sm:w-auto px-6 py-3.5 rounded-2xl bg-gradient-to-r from-amber-500 via-orange-500 to-red-500 hover:from-amber-400 hover:via-orange-500 hover:to-red-600 text-white font-extrabold text-sm uppercase border-b-4 border-red-700 shadow-lg shadow-orange-500/30";
+                nextBtn.textContent = `Start Lesson ${formatLessonCode(recoveryAfterSink.nextLessonNum)} →`;
+              } else if (recoveryAfterSink.requiresSecondShip && recoveryAfterSink.nextShip) {
+                nextBtn.dataset.pirateIsland = recoveryAfterSink.nextShip.islandId;
+                nextBtn.dataset.pirateShipId = recoveryAfterSink.nextShip.id;
+                nextBtn.dataset.pirateAction = "lobby";
+                nextBtn.className = "duo-btn w-full sm:w-auto px-6 py-3.5 rounded-2xl bg-gradient-to-r from-amber-500 via-orange-500 to-rose-600 hover:from-amber-400 hover:via-orange-500 hover:to-rose-700 text-white font-extrabold text-sm uppercase border-b-4 border-rose-800 shadow-lg shadow-orange-500/30";
+                nextBtn.textContent = "Battle Next Pirate Ship →";
+              }
+            } else if (newPirateCount > 0 && session.islandId) {
+              nextBtn.dataset.pirateIsland = session.islandId;
+              nextBtn.dataset.pirateShipId = fleetAfter[0].id;
+              nextBtn.dataset.pirateAction = "lobby";
+              nextBtn.className = "btn-3d px-6 py-3 rounded-2xl bg-gradient-to-r from-pink-500 to-rose-500 hover:from-pink-600 hover:to-rose-600 text-white font-extrabold text-sm";
+              nextBtn.textContent = "Next Pirate Ship →";
+            }
           }
           if (window.SugboFX) {
             if (typeof window.SugboFX.pirateSink === "function") window.SugboFX.pirateSink();
-            if (pirateStreakResult && pirateStreakResult.incremented && typeof window.SugboFX.streakIgnite === "function") {
+            if (((pirateStreakResult && pirateStreakResult.incremented) || capturedRecoveryTorch) && typeof window.SugboFX.streakIgnite === "function") {
               pirateVictoryTimers.push(setTimeout(() => window.SugboFX.streakIgnite(), 260));
             }
             if (typeof window.SugboFX.fanfare === "function") window.SugboFX.fanfare();
@@ -12520,8 +13141,28 @@
         }
         playFanfare();
       } else if (session.type === "lesson") {
-        // Whole Lesson Completed -> Duolingo-style streak update + Festive Fire Screen + Perched Celebrating Tarsier + Fiesta Music!
-        const streakResult = updateStreak("lesson");
+        // Whole Lesson Completed -> Streak Recovery check (Step 2) or standard daily streak update
+        const completingRecoveryLesson = Boolean(
+          recoveryBeforeFinish.active &&
+          recoveryBeforeFinish.stage === "ship_sunk" &&
+          !recoveryBeforeFinish.requiresSecondShip &&
+          !wasLessonAlreadyCompleted
+        );
+        const replayedWhileTorchCaptured = Boolean(
+          recoveryBeforeFinish.active &&
+          recoveryBeforeFinish.stage === "ship_sunk" &&
+          !recoveryBeforeFinish.requiresSecondShip &&
+          wasLessonAlreadyCompleted
+        );
+
+        let streakResult;
+        if (completingRecoveryLesson) {
+          streakResult = restoreLostStreakFromRecovery(recoveryBeforeFinish);
+        } else {
+          streakResult = updateStreak("lesson");
+        }
+        const recoveryAfterLesson = getStreakRecoveryStatus();
+
         activateLessonFestiveBackdrop();
         comp.classList.add("has-pirate-mascot");
         mountSessionMascot("pirateCompleteMascot", "tarsier", "lesson_complete", "cheer", 0, { celebrating: true });
@@ -12549,31 +13190,68 @@
           subEl.classList.remove("hidden");
         }
         if (streakBanner) {
-          if (streakResult.incremented) {
-            streakBanner.className = "max-w-md mx-auto rounded-2xl border-2 border-yellow-300 bg-gradient-to-r from-amber-500 via-orange-500 to-red-600 text-white px-4 py-3 text-center shadow-lg shadow-orange-500/35";
+          if (streakResult.restored) {
+            streakBanner.className = "max-w-md mx-auto rounded-2xl border-2 border-yellow-300 bg-gradient-to-r from-amber-500 via-orange-500 to-red-600 text-white px-4 py-3.5 text-center shadow-lg shadow-orange-500/35 space-y-1";
             streakBanner.innerHTML = `
-              <div class="inline-flex items-center justify-center gap-1.5 text-sm sm:text-base font-black tracking-tight">
-                <i data-lucide="flame" class="w-5 h-5 fill-yellow-200 text-yellow-200 shrink-0"></i>
-                <span>Streak Ignited!</span>
+              <div class="inline-flex items-center justify-center gap-2 text-sm sm:text-base font-black tracking-tight">
+                ${renderInlineTorchSvg("w-5 h-5")}
+                <span>Streak Restored! ${streakResult.streak} Days!</span>
               </div>
+              <p class="text-xs font-bold text-yellow-100">Torch captured &amp; new lesson complete — your daily flame is blazing again!</p>
+            `;
+          } else if (replayedWhileTorchCaptured && recoveryAfterLesson.active) {
+            streakBanner.className = "max-w-md mx-auto rounded-2xl border-2 border-amber-300 bg-gradient-to-br from-amber-500 via-orange-500 to-amber-600 text-white px-4 py-3 text-left shadow-lg shadow-amber-500/30 space-y-1.5";
+            streakBanner.innerHTML = `
+              <div class="flex items-center justify-between gap-2">
+                <div class="inline-flex items-center gap-2 text-sm font-black tracking-tight">
+                  ${renderInlineTorchSvg("w-5 h-5")}
+                  <span>Torch Still Lit!</span>
+                </div>
+                <span class="font-mono-num text-[11px] font-black px-2 py-0.5 rounded-full bg-amber-950/35 border border-yellow-200/50 text-yellow-100">Step 1 / 2</span>
+              </div>
+              <p class="text-xs font-bold text-amber-50 leading-snug">Finish your next new lesson (Lesson ${formatLessonCode(recoveryAfterLesson.nextLessonNum)}) to restore your ${recoveryAfterLesson.restoredStreakPreview}-day streak!</p>
             `;
           } else {
-            const dayWord = streakResult.streak === 1 ? "Day" : "Days";
-            streakBanner.className = "max-w-md mx-auto rounded-2xl border-2 border-amber-300/90 bg-gradient-to-r from-amber-50 via-orange-50 to-yellow-50 dark:from-amber-950/75 dark:via-orange-950/75 dark:to-red-950/75 text-amber-900 dark:text-amber-100 px-4 py-2.5 text-center space-y-0.5";
-            streakBanner.innerHTML = `
-              <div class="inline-flex items-center justify-center gap-1.5 text-sm font-black tracking-tight">
-                <i data-lucide="flame" class="w-4 h-4 fill-orange-500 text-orange-500 shrink-0"></i>
-                <span>${streakResult.streak}-${dayWord} Daily Streak Alive Today!</span>
-              </div>
-              <p class="text-[11px] font-bold opacity-85">Bonus lesson complete &mdash; your daily flame keeps blazing!</p>
-            `;
+            const recoveryNoteHtml = (recoveryAfterLesson.active && recoveryAfterLesson.stage === "available")
+              ? `<div class="mt-2 pt-2 border-t border-white/25 dark:border-amber-400/25 flex items-center justify-center gap-1.5 text-[11px] font-bold leading-snug text-left">
+                   ${renderInlineTorchSvg("w-4 h-4")}
+                   <span>Your previous ${recoveryAfterLesson.lostStreak}-day streak wasn&apos;t restored yet &mdash; sink the Torch Pirate Ship off ${escapeHtml(recoveryAfterLesson.torchIslandName || "the archipelago")}, then ${recoveryAfterLesson.requiresSecondShip ? "sink 1 more pirate ship" : `finish Lesson ${formatLessonCode(recoveryAfterLesson.nextLessonNum)}`} to recover it!</span>
+                 </div>`
+              : "";
+            if (streakResult.incremented) {
+              streakBanner.className = "max-w-md mx-auto rounded-2xl border-2 border-yellow-300 bg-gradient-to-r from-amber-500 via-orange-500 to-red-600 text-white px-4 py-3 text-center shadow-lg shadow-orange-500/35";
+              streakBanner.innerHTML = `
+                <div class="inline-flex items-center justify-center gap-1.5 text-sm sm:text-base font-black tracking-tight">
+                  <i data-lucide="flame" class="w-5 h-5 fill-yellow-200 text-yellow-200 shrink-0"></i>
+                  <span>Streak Ignited!</span>
+                </div>
+                ${recoveryNoteHtml}
+              `;
+            } else {
+              const dayWord = streakResult.streak === 1 ? "Day" : "Days";
+              streakBanner.className = "max-w-md mx-auto rounded-2xl border-2 border-amber-300/90 bg-gradient-to-r from-amber-50 via-orange-50 to-yellow-50 dark:from-amber-950/75 dark:via-orange-950/75 dark:to-red-950/75 text-amber-900 dark:text-amber-100 px-4 py-2.5 text-center space-y-0.5";
+              streakBanner.innerHTML = `
+                <div class="inline-flex items-center justify-center gap-1.5 text-sm font-black tracking-tight">
+                  <i data-lucide="flame" class="w-4 h-4 fill-orange-500 text-orange-500 shrink-0"></i>
+                  <span>${streakResult.streak}-${dayWord} Daily Streak Alive Today!</span>
+                </div>
+                <p class="text-[11px] font-bold opacity-85">Bonus lesson complete &mdash; your daily flame keeps blazing!</p>
+                ${recoveryNoteHtml}
+              `;
+            }
           }
           streakBanner.classList.remove("hidden");
         }
-        if (nextBtn && session.lessonNum < TOTAL_LESSONS) {
-          nextBtn.dataset.nextLesson = session.lessonNum + 1;
-          nextBtn.className = "duo-btn w-full sm:w-auto px-6 py-3.5 rounded-2xl bg-gradient-to-r from-amber-500 via-orange-500 to-red-500 hover:from-amber-400 hover:via-orange-500 hover:to-red-600 text-white font-extrabold text-sm uppercase border-b-4 border-red-700 shadow-lg shadow-orange-500/35";
-          nextBtn.textContent = `Start Lesson ${formatLessonCode(session.lessonNum + 1)} →`;
+        if (nextBtn) {
+          if (replayedWhileTorchCaptured && recoveryAfterLesson.active && recoveryAfterLesson.nextLessonNum) {
+            nextBtn.dataset.nextLesson = recoveryAfterLesson.nextLessonNum;
+            nextBtn.className = "duo-btn w-full sm:w-auto px-6 py-3.5 rounded-2xl bg-gradient-to-r from-amber-500 via-orange-500 to-red-500 hover:from-amber-400 hover:via-orange-500 hover:to-red-600 text-white font-extrabold text-sm uppercase border-b-4 border-red-700 shadow-lg shadow-orange-500/35";
+            nextBtn.textContent = `Start Lesson ${formatLessonCode(recoveryAfterLesson.nextLessonNum)} →`;
+          } else if (session.lessonNum < TOTAL_LESSONS) {
+            nextBtn.dataset.nextLesson = session.lessonNum + 1;
+            nextBtn.className = "duo-btn w-full sm:w-auto px-6 py-3.5 rounded-2xl bg-gradient-to-r from-amber-500 via-orange-500 to-red-500 hover:from-amber-400 hover:via-orange-500 hover:to-red-600 text-white font-extrabold text-sm uppercase border-b-4 border-red-700 shadow-lg shadow-orange-500/35";
+            nextBtn.textContent = `Start Lesson ${formatLessonCode(session.lessonNum + 1)} →`;
+          }
         }
         if (window.SugboFX) {
           if (streakResult.incremented && typeof window.SugboFX.streakIgnite === "function") {
@@ -13812,6 +14490,35 @@
         switchTab("learn");
       });
 
+      const streakPillEl = document.getElementById("streakPill");
+      if (streakPillEl) {
+        const handleStreakPillActivate = () => {
+          const recovery = getStreakRecoveryStatus();
+          if (!recovery.active) return;
+          if (window.SugboFX) window.SugboFX.click();
+          const step2Label = recovery.requiresSecondShip
+            ? "sink 1 more pirate ship"
+            : `finish Lesson ${formatLessonCode(recovery.nextLessonNum)}`;
+          if (recovery.stage === "ship_sunk") {
+            showToast(`Torch Lit (1/2)! ${step2Label.charAt(0).toUpperCase() + step2Label.slice(1)} to restore your ${recovery.restoredStreakPreview}-day streak.`);
+          } else {
+            showToast(`Recover your ${recovery.lostStreak}-day streak: sink the Torch Pirate Ship off ${recovery.torchIslandName || "the archipelago"}, then ${step2Label}.`);
+            if (state.activeTab !== "learn") {
+              switchTab("learn");
+            }
+          }
+        };
+        streakPillEl.addEventListener("click", handleStreakPillActivate);
+        streakPillEl.addEventListener("keydown", (e) => {
+          if (e.key === "Enter" || e.key === " ") {
+            const recovery = getStreakRecoveryStatus();
+            if (!recovery.active) return;
+            e.preventDefault();
+            handleStreakPillActivate();
+          }
+        });
+      }
+
       const restartLessonBtn = document.getElementById("restartLessonBtn");
       const restartLessonModal = document.getElementById("restartLessonModal");
       const cancelRestartLessonBtn = document.getElementById("cancelRestartLessonBtn");
@@ -14617,6 +15324,7 @@
             getNextLessonNumber,
             getDueCount: (islandId) => getDueWords(islandId || null).length,
             getPirateShips: (islandId) => getPirateFleetForIsland(islandId || null),
+            getStreakRecoveryStatus: () => getStreakRecoveryStatus(),
             startIslandReview: (islandId, kind, origin, shipMeta) => {
               if (kind === "ondemand") {
                 openBoatReviewLobby(islandId || null, origin || null);
@@ -14676,6 +15384,9 @@
           if (todayKey !== lastCheckedStreakDateKey) {
             lastCheckedStreakDateKey = todayKey;
             updateHeader();
+            if (state.activeTab === "learn" && window.SugboArchipelago && typeof window.SugboArchipelago.render === "function") {
+              window.SugboArchipelago.render();
+            }
           } else {
             syncDailyStreakPillFire();
           }
