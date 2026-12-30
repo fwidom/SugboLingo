@@ -86,7 +86,7 @@
       affix: "maka- / naka-",
       role: "Ability or accidental doer focus",
       meaning: "Means 'can', 'managed to', or 'happened to' do something (maka- = can/will manage, naka- = managed/happened to).",
-      example: "kítà (see) → makakítà (can see), nakakítà (happened to see)",
+      example: "kítà (see) → makakità (can see), nakakità (happened to see)",
     },
     {
       affix: "ma- / na-",
@@ -149,7 +149,7 @@
       affix: "-in-",
       title: "Result, manner, or language/style",
       meaning: "Inserted after the first consonant to show the finished result, a way of doing something, or a language/style.",
-      example: "búhat (make) → binúhat (creation) · Sugbo (Cebu) → Sinugboánon (Cebuano)",
+      example: "búhat (make) → binúhat (creation) · Sugbo (Cebu) → Sinugboanon (Cebuano)",
     },
     {
       affix: "tig- / tag- / taga-",
