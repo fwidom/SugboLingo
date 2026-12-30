@@ -31,6 +31,7 @@ export const UNITS_01_03 = [
           "Maayong buntag is used from dawn until roughly 11:00 a.m.",
           "Maayong udto (or colloquial mudto) covers noon (11:00 a.m.–1:00 p.m.).",
           "The ligature (-ng) links a vowel-final modifier to the noun it modifies: maayo + -ng + buntag → Maayong buntag.",
+          "Spelling & Wolff Diacritics Note: Modern Cebuano uses 5-vowel spelling (mo-, -on, maayo), while John U. Wolff’s 1972 dictionary uses Cebuano’s 3-vowel system (mu-, -un, maáyu) for the exact same sounds. Stress & glottal marks in SugboLingo follow Wolff’s Cebuano diacritics: acute (á) = long stressed vowel (bása 'read'), grave (à) = final glottal stop (walà 'none', basà 'wet'), acute + grave = penultimate stress + final glottal (bátà 'child', púnò 'tree trunk'), and an unmarked open penult = final stress (wala 'left', tuo 'right').",
         ],
         [
           p("Maayong buntag.", "Good morning."),

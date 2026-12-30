@@ -443,7 +443,7 @@
     kinsay: { word: "kínsa’y", pos: "pronoun", en: "who", tl: "sino ang", pills: ["interrogative", "+ marker -y"] },
     asay: { word: "ása’y", pos: "pronoun", en: "which / where", tl: "alin ang", pills: ["interrogative", "+ marker -y"] },
     kiniy: { word: "kiní’y", pos: "determiner", en: "this is what", tl: "ito ang", pills: ["near speaker", "+ marker -y"] },
-    kanay: { word: "kanâ’y", pos: "determiner", en: "that is what", tl: "iyan ang", pills: ["near listener", "+ marker -y"] },
+    kanay: { word: "kanà’y", pos: "determiner", en: "that is what", tl: "iyan ang", pills: ["near listener", "+ marker -y"] },
     kadtuy: { word: "kádtu’y", pos: "determiner", en: "that (yonder) is what", tl: "iyon ang", pills: ["far", "+ marker -y"] },
     pay: { word: "pa’y", pos: "particle", en: "still / yet (+ marker)", tl: "pa’y", pills: ["ongoing", "+ marker -y"] },
     nay: { word: "na’y", pos: "particle", en: "already (+ marker) / there is", tl: "na’y", pills: ["aspect", "+ marker -y"] },
@@ -667,7 +667,7 @@
         (/\bleft\b/.test(enLower) && /^(sa|ang|liku|lisu|kamut|kilid|bahin|dapit|banda|iyang|akung|imung|atung|amung|ilang)$/.test(prevFold));
       if (isLeft) {
         return {
-          word: "wála",
+          word: "wala",
           pos: POS_INFO.noun,
           en: "left / left side / left direction",
           tl: "kaliwa",

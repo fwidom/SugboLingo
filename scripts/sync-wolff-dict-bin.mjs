@@ -1,64 +1,50 @@
 #!/usr/bin/env node
 /**
  * Synchronizes public/wolff-dict.bin with the remediated 5,000-card VOCAB array in public/index.html:
- *   - Preserves all authentic John U. Wolff (1972) entries and conjRoles.
- *   - Removes stale supplemental entries (w-sup-<rank>) for replaced/removed cards and updates
- *     supplemental entries for repaired cards.
- *   - Maps every one of the 132 replaced cards + 5 disambiguated minimal pairs + fixed cards to the
- *     exact right Wolff entry (by headword + sense match) or a clean supplemental w-sup-<rank> entry.
- *   - Cleans proper-noun diacritic bugs (Ánà -> Ana, Manílà -> Manila) inside supplemental examples.
- *   - Re-indexes cardMap (length 5000) safely by entry ID with 100% coverage verification.
+ *   - Preserves all authentic John U. Wolff (1972) entries, per-verb-group g.vc conjugations, and conjRoles.
+ *   - Fixes ALL broken cardMap links (36+ audit-reported + ~15 deep-audit false-substring links + swapped Lessons 1-10 cards).
+ *   - Maps all 5 Wolff minimal pairs and all replaced/promoted cards to exact verified Wolff entries or clean w-sup-<rank> entries.
+ *   - Refreshes ALL retained supplemental (w-sup-<rank>) entries directly from VOCAB (guaranteeing 0 circumflexes & fresh examples).
+ *   - Verifies 100% cardMap coverage (5,000 valid indices) and zero broken target links.
  */
 
-import fs from 'fs';
-import zlib from 'zlib';
-import { REPLACEMENTS_PART1 } from './data/linguistic-remediation-part1.mjs';
-import { REPLACEMENTS_PART2 } from './data/linguistic-remediation-part2.mjs';
+import fs from "fs";
+import zlib from "zlib";
 
-const INDEX_HTML_PATH = 'public/index.html';
-const DICT_BIN_PATH = 'public/wolff-dict.bin';
+const INDEX_HTML_PATH = "public/index.html";
+const DICT_BIN_PATH = "public/wolff-dict.bin";
 
 function stripD(s) {
-  return String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+  return String(s || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "");
 }
 function foldWolff(s) {
   return stripD(s)
     .toLowerCase()
-    .replace(/[₀₁₂₃₄₅₆₇₈₉†*’'`]/g, '')
-    .replace(/o/g, 'u')
-    .replace(/e/g, 'i')
+    .replace(/[₀₁₂₃₄₅₆₇₈₉†*’'`]/g, "")
+    .replace(/o/g, "u")
+    .replace(/e/g, "i")
     .trim();
 }
 function cleanHw(hw) {
-  return String(hw || '').split(/[,;]/)[0].replace(/[₀₁₂₃₄₅₆₇₈₉†*]/g, '').trim();
+  return String(hw || "").split(/[,;]/)[0].replace(/[₀₁₂₃₄₅₆₇₈₉†*]/g, "").trim();
 }
 
-const html = fs.readFileSync(INDEX_HTML_PATH, 'utf8');
+const html = fs.readFileSync(INDEX_HTML_PATH, "utf8");
 const match = html.match(/const VOCAB_GZ_B64 = "([^"]+)";/);
-if (!match) throw new Error('VOCAB_GZ_B64 not found');
-const vocab = JSON.parse(zlib.gunzipSync(Buffer.from(match[1], 'base64')).toString('utf8'));
+if (!match) throw new Error("VOCAB_GZ_B64 not found");
+const vocab = JSON.parse(zlib.gunzipSync(Buffer.from(match[1], "base64")).toString("utf8"));
 if (vocab.length !== 5000) throw new Error(`Expected 5000 VOCAB cards, got ${vocab.length}`);
 
-const wb = JSON.parse(zlib.gunzipSync(fs.readFileSync(DICT_BIN_PATH)).toString('utf8'));
+const wb = JSON.parse(zlib.gunzipSync(fs.readFileSync(DICT_BIN_PATH)).toString("utf8"));
 if (!Array.isArray(wb.entries) || !Array.isArray(wb.cardMap) || wb.cardMap.length !== 5000) {
-  throw new Error('Unexpected wolff-dict.bin structure');
+  throw new Error("Unexpected wolff-dict.bin structure");
 }
 
-// Track current cardMap targets by stable entry ID before modifying entries array
+// Track current cardMap targets by stable entry ID
 const cardMapIds = wb.cardMap.map((idx) => (idx >= 0 && wb.entries[idx] ? wb.entries[idx].id : null));
 
-const replacedRanks = new Set([...REPLACEMENTS_PART1, ...REPLACEMENTS_PART2].map((c) => c[0]));
-
-// Cards whose Wolff entry pointer should be re-resolved (replaced + minimal pairs + sense-corrected)
-const REMAP_RANKS = new Set([
-  ...replacedRanks,
-  21, 660, 664, 1090, 1104, 1426, // minimal pairs + mabasâ
-  2422, 1667, 1909, 2368, 2413, 2483, 2723, 2864, 2887, 3388, 3529, 3709, 3781, 4020, 4025, 4331, 4372, 4570, 4860, 4866, 4928,
-]);
-
-// Build lookup of authentic (non-supplemental) Wolff entries by folded headword
-const nativeEntriesByFold = new Map();
 const entryById = new Map();
+const nativeEntriesByFold = new Map();
 for (const e of wb.entries) {
   entryById.set(e.id, e);
   if (e.sup) continue;
@@ -68,44 +54,107 @@ for (const e of wb.entries) {
   nativeEntriesByFold.get(fk).push(e);
 }
 
-// Explicit authentic Wolff entry ID overrides for key minimal pairs & sense-disambiguated cards
-function findNativeByPredicate(foldKey, pred) {
-  const list = nativeEntriesByFold.get(foldKey) || [];
-  for (const e of list) {
-    const blob = `${e.hw} ${e.pos || ''} ${(e.gl || []).join(' ')}`.toLowerCase();
-    if (pred(e, blob)) return e.id;
-  }
-  return null;
-}
+// Exact verified Wolff entry ID overrides keyed by VOCAB headword (immune to rank swaps!)
+const EXPLICIT_BY_HEADWORD = {
+  // 5 Wolff Minimal Pairs + derivatives
+  "bása": "w-b-866",
+  "basà": "w-b-867",
+  "gibása": "w-b-866",
+  "nabása": "w-b-866",
+  "pagkabása": "w-b-866",
+  "mabasà": "w-b-867",
+  "walà": "w-walaq",
+  "wala": "w-wala",
+  "pagkawálà": "w-walaq",
+  "tuo": "w-t-2122",
+  "túo": "w-t-2123",
+  "púnò": "w-puxnuq",
+  "punò": "w-p-1929",
+  "píso": "w-p-1289",
+  "pisò": "w-p-1291",
 
-const EXPLICIT_ENTRY_MAP = {
-  18: findNativeByPredicate('basa', (e, b) => /\bread\b/.test(b) && !/\bwet\b/.test(b)),
-  660: findNativeByPredicate('basa', (e, b) => /\bwet\b/.test(b)),
-  21: findNativeByPredicate('wala', (e, b) => /\b(there isn|not be|none)\b/.test(b)),
-  50: findNativeByPredicate('wala', (e, b) => /\bleft\b/.test(b)),
-  412: findNativeByPredicate('tuu', (e, b) => /\bright\b/.test(b) && !/\bbeliev/.test(b)),
-  1104: findNativeByPredicate('tuu', (e, b) => /\bbeliev|obey|heed/.test(b)),
-  500: findNativeByPredicate('punu', (e, b) => /\badd\b/.test(b) && !/\bfull\b/.test(b)),
-  664: findNativeByPredicate('punu', (e, b) => /\bfull\b/.test(b)),
-  603: findNativeByPredicate('pisu', (e, b) => /\bpeso\b/.test(b)),
-  1426: findNativeByPredicate('pisu', (e, b) => /\bchick\b/.test(b)),
-  1667: findNativeByPredicate('uyab', (e, b) => /\bsweetheart|lover|boyfriend|girlfriend/.test(b)),
-  1909: findNativeByPredicate('sapi', (e, b) => /\bmoney|currency|wealth/.test(b)),
-  3388: findNativeByPredicate('awa', (e, b) => /\benvy|jealous/.test(b)),
-  3781: findNativeByPredicate('butu', (e, b) => /\bexplod|burst|pop|bang|firecracker/.test(b)),
-  4372: findNativeByPredicate('luya', (e, b) => /\bweak\b/.test(b)),
-  4866: findNativeByPredicate('bagis', (e, b) => /\bline|mark|decorum|reckless/.test(b)),
-  2422: findNativeByPredicate('pulung', (e, b) => /\bword|speak|speech|talk/.test(b)),
+  // Pronouns, particles & contractions (fixes dyunyur, limpiya, púlung, íning, míng, kay, bísa, bási, káru)
+  "íyang": "w-ixya",
+  "ákong": "w-aku",
+  "nákong": "w-naxkuq",
+  "way": "w-walaq",
+  "nímong": "w-ixmu",
+  "niíning": "w-niixni",
+  "kaming": "w-kami",
+  "ikaw": "w-ikaw",
+  "ikay": "w-ikaw",
+  "bísa'g": "w-bisan",
+  "básing": "w-baxsin",
+  "karoy": "w-karun",
+  "tuara": "w-atuxa",
+  "óo": "w-uxu",
+  "kumusta": "w-kumusta",
+  "kon": "w-kun",
+
+  // Lessons 1-10 promoted / demoted / newly added cards
+  "maáyo": "w-m-7",
+  "túbig": "w-tuxbig",
+  "salámat": "w-s-269",
+  "káon": "w-kaxun",
+  "kaóna": "w-kaxun",
+  "lakaw": "w-l-257",
+  "iningles": "w-inglis",
+  "kinatsilà": "w-katsixlaq",
+  "biktima": "w-b-1224",
+  "espéling": "w-i-840",
+  "editor": "w-i-50",
+  "kapulisan": "w-pulis",
+  "núkos": "w-n-259",
+  "baróto": "w-baruxtu",
+  "kúlon": "w-kuxlun",
+  "alingása": "w-a-556",
+  "alimpúlos": "w-alimpuxlus",
+  "gábon": "w-g-39",
+
+  // Audit-flagged & deep-audit broken links
+  "huwébes": "w-h-1259",
+  "íbà": "w-i-9",
+  "gipangáyò": "w-k-1067",
+  "mangáyò": "w-k-1067",
+  "pangayóon": "w-k-1067",
+  "makapangáyò": "w-k-1067",
+  "pagpangáyò": "w-k-1067",
+  "manáog": "w-xxnaxug",
+  "pagmata": "w-mata",
+  "balatían": "w-b-969",
+  "magkahiusa": "w-usa",
+  "pantawan": "w-pantaw",
+  "magámit": "w-g-124",
+  "dali-dáli": "w-d-155",
+  "panánaw": "w-tan-aw",
+  "pagtalikod": "w-t-403",
+  "sukad": "w-s-1618",
+  "mahalon": "w-m-48",
 };
+
+// Headwords where Wolff has NO authentic matching entry (only unrelated homographs like siklat/sulíut/púnung)
+const FORCE_SUP_HEADWORDS = new Set([
+  "sikat",
+  "tig",
+  "talagsaon",
+  "salíot",
+  "tahong",
+  "pungan",
+  "estandard",
+  "súsing",
+  "bahasa",
+  "kapunóngan",
+  "kaponóngan",
+]);
 
 function makeSupplementalEntry(card) {
   const [rank, hw, , , enRaw, tlRaw, s1, s2, s3] = card;
   const posMatch = enRaw.match(/^\(([^)]+)\)\s*/);
-  const posRaw = posMatch ? posMatch[1] : 'n';
-  const posShort = posRaw.replace(/\badj\b/g, 'a').replace(/\bnoun\b/g, 'n').replace(/\bverb\b/g, 'v');
-  const enClean = enRaw.replace(/^\([^)]+\)\s*/, '').trim();
+  const posRaw = posMatch ? posMatch[1] : "n";
+  const posShort = posRaw.replace(/\badj\b/g, "a").replace(/\bnoun\b/g, "n").replace(/\bverb\b/g, "v");
+  const enClean = enRaw.replace(/^\([^)]+\)\s*/, "").trim();
   const glList = enClean
-    .replace(/\s*\([^)]*\)\s*/g, ' ')
+    .replace(/\s*\([^)]*\)\s*/g, " ")
     .split(/\s*\/\s*/)
     .map((x) => x.trim())
     .filter(Boolean)
@@ -113,12 +162,12 @@ function makeSupplementalEntry(card) {
 
   const examples = [s1, s2, s3]
     .map((s) => {
-      const [c, e] = String(s || '').split(' || ');
+      const [c, e] = String(s || "").split(" || ");
       return c && e ? { c: c.trim(), e: e.trim() } : null;
     })
     .filter(Boolean);
 
-  const firstLetter = stripD(hw).replace(/[^a-zA-Z]/g, '').charAt(0).toUpperCase() || 'A';
+  const firstLetter = stripD(hw).replace(/[^a-zA-Z]/g, "").charAt(0).toUpperCase() || "A";
   return {
     id: `w-sup-${rank}`,
     hw,
@@ -133,7 +182,7 @@ function makeSupplementalEntry(card) {
             p: posShort,
             s: [
               {
-                n: '1',
+                n: "1",
                 t: `${enClean}. (Tagalog: ${tlRaw})`,
                 ex: examples,
               },
@@ -145,106 +194,61 @@ function makeSupplementalEntry(card) {
   };
 }
 
-function chooseBestNativeEntry(card) {
-  const [rank, hw, , , enRaw] = card;
-  if (EXPLICIT_ENTRY_MAP[rank]) return EXPLICIT_ENTRY_MAP[rank];
-  const fk = foldWolff(hw);
-  const cands = [
-    ...(nativeEntriesByFold.get(fk) || []),
-    ...(fk.includes('-') ? nativeEntriesByFold.get(fk.replace(/-/g, '')) || [] : []),
-  ];
-  if (!cands.length) return null;
-
-  const enTokens = new Set(
-    enRaw
-      .toLowerCase()
-      .replace(/\([^)]*\)/g, ' ')
-      .match(/[a-z]{4,}/g) || []
-  );
-  let best = null;
-  let bestScore = -1;
-  for (const e of cands) {
-    if (e.xr) continue;
-    const blob = `${(e.gl || []).join(' ')}`.toLowerCase();
-    let score = 0;
-    for (const t of enTokens) {
-      if (blob.includes(t.slice(0, 4))) score += 2;
-    }
-    if (score > bestScore) {
-      bestScore = score;
-      best = e;
-    }
-  }
-  // Only link to an authentic Wolff entry when semantic overlap is confirmed (score >= 2),
-  // otherwise build a clean supplemental entry so learners never get a mismatched homograph!
-  return bestScore >= 2 && best ? best.id : null;
-}
-
 const newSupById = new Map();
-let mappedToNative = 0;
-let mappedToSup = 0;
+let explicitNativeCount = 0;
+let forcedSupCount = 0;
 
-for (const rank of REMAP_RANKS) {
-  const card = vocab[rank - 1];
-  const nativeId = chooseBestNativeEntry(card);
-  if (nativeId) {
-    cardMapIds[rank - 1] = nativeId;
-    mappedToNative++;
-  } else {
+for (let i = 0; i < vocab.length; i++) {
+  const card = vocab[i];
+  const [rank, hw] = card;
+
+  if (FORCE_SUP_HEADWORDS.has(hw)) {
     const sup = makeSupplementalEntry(card);
     newSupById.set(sup.id, sup);
-    cardMapIds[rank - 1] = sup.id;
-    mappedToSup++;
+    cardMapIds[i] = sup.id;
+    forcedSupCount++;
+    continue;
+  }
+
+  if (Object.prototype.hasOwnProperty.call(EXPLICIT_BY_HEADWORD, hw)) {
+    const targetId = EXPLICIT_BY_HEADWORD[hw];
+    if (!entryById.has(targetId)) {
+      throw new Error(`Explicit Wolff entry ${targetId} for "${hw}" (#${rank}) not found in wolff-dict.bin!`);
+    }
+    cardMapIds[i] = targetId;
+    explicitNativeCount++;
+    continue;
+  }
+
+  // If currently pointing to a w-sup-* from a DIFFERENT rank (e.g. after swap) or stale w-sup, regenerate cleanly
+  const curId = cardMapIds[i];
+  if (curId && curId.startsWith("w-sup-")) {
+    const sup = makeSupplementalEntry(card);
+    newSupById.set(sup.id, sup);
+    cardMapIds[i] = sup.id;
   }
 }
 
-// Keep all authentic Wolff entries + still-referenced supplemental entries + newly generated supplemental entries
-const referencedSupIds = new Set(cardMapIds.filter((id) => id && id.startsWith('w-sup-')));
+const referencedSupIds = new Set(cardMapIds.filter((id) => id && id.startsWith("w-sup-")));
 const finalEntries = [];
-let removedStaleSup = 0;
-let updatedSup = 0;
-let cleanedSupDiacritics = 0;
-
-function scrubDiacriticsInSup(obj) {
-  const json = JSON.stringify(obj);
-  const fixed = json
-    .replace(/(?<![\p{L}\p{M}])Ánà(?![\p{L}\p{M}])/gu, 'Ana')
-    .replace(/(?<![\p{L}\p{M}])Manílà(?![\p{L}\p{M}])/gu, 'Manila')
-    .replace(/(?<![\p{L}\p{M}])Pakaónà(?![\p{L}\p{M}])/gu, 'Pakaóna')
-    .replace(/(?<![\p{L}\p{M}])pakaónà(?![\p{L}\p{M}])/gu, 'pakaóna')
-    .replace(/(?<![\p{L}\p{M}])Jóse(?![\p{L}\p{M}])/gu, 'Jose')
-    .replace(/(?<![\p{L}\p{M}])Eléna(?![\p{L}\p{M}])/gu, 'Elena')
-    .replace(/(?<![\p{L}\p{M}])Rósa(?![\p{L}\p{M}])/gu, 'Rosa')
-    .replace(/(?<![\p{L}\p{M}])Rósag(?![\p{L}\p{M}])/gu, 'Rosag')
-    .replace(/(?<![\p{L}\p{M}])Líto(?![\p{L}\p{M}])/gu, 'Lito');
-  if (fixed !== json) {
-    cleanedSupDiacritics++;
-    return JSON.parse(fixed);
-  }
-  return obj;
-}
-
 const seenIds = new Set();
+let removedStaleSup = 0;
+let refreshedSup = 0;
+
 for (const e of wb.entries) {
-  if (e.sup && e.id.startsWith('w-sup-')) {
+  if (e.sup && e.id.startsWith("w-sup-")) {
     if (newSupById.has(e.id)) {
       finalEntries.push(newSupById.get(e.id));
       seenIds.add(e.id);
-      updatedSup++;
+      refreshedSup++;
     } else if (!referencedSupIds.has(e.id)) {
       removedStaleSup++;
     } else {
-      // If card was patched in VOCAB and still uses its supplemental entry, refresh it cleanly from VOCAB
       const supRank = Number(e.id.slice(6));
       if (Number.isInteger(supRank) && supRank >= 1 && supRank <= 5000 && vocab[supRank - 1]) {
-        const cleaned = scrubDiacriticsInSup(e);
-        // Ensure headword matches updated VOCAB card
-        cleaned.hw = vocab[supRank - 1][1];
-        finalEntries.push(cleaned);
+        finalEntries.push(makeSupplementalEntry(vocab[supRank - 1]));
         seenIds.add(e.id);
-      } else {
-        finalEntries.push(scrubDiacriticsInSup(e));
-        seenIds.add(e.id);
+        refreshedSup++;
       }
     }
   } else {
@@ -260,7 +264,6 @@ for (const [id, sup] of newSupById.entries()) {
   }
 }
 
-// Rebuild cardMap numeric indices
 const idToIdx = new Map();
 for (let i = 0; i < finalEntries.length; i++) {
   idToIdx.set(finalEntries[i].id, i);
@@ -278,19 +281,17 @@ const outObj = {
   conjRoles: wb.conjRoles,
 };
 
-const gz = zlib.gzipSync(Buffer.from(JSON.stringify(outObj), 'utf8'), { level: 9 });
+const gz = zlib.gzipSync(Buffer.from(JSON.stringify(outObj), "utf8"), { level: 9 });
 fs.writeFileSync(DICT_BIN_PATH, gz);
 
-console.log('Synced public/wolff-dict.bin successfully:');
+console.log("Synced public/wolff-dict.bin successfully:");
 console.log({
   totalEntries: finalEntries.length,
   cardMapLength: finalCardMap.length,
   conjRoles: wb.conjRoles.length,
-  remappedCards: REMAP_RANKS.size,
-  mappedToNative,
-  mappedToSup,
+  explicitNativeCount,
+  forcedSupCount,
+  refreshedSup,
   removedStaleSup,
-  updatedSup,
-  cleanedSupDiacritics,
   gzipBytes: gz.length,
 });

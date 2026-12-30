@@ -84,13 +84,13 @@ for (let idx = 0; idx < vocab.length; idx++) {
   }
 }
 
-// Verify all 5 minimal pairs exist with distinct diacritic spellings
+// Verify all 5 minimal pairs exist with authentic John U. Wolff (1972) Cebuano diacritics (NO circumflexes!)
 const EXPECTED_PAIRS = [
-  [18, 'bása', 660, 'basâ'],
-  [50, 'wála', 21, 'walà'],
-  [412, 'tuó', 1104, 'túo'],
-  [500, 'púno', 664, 'punô'],
-  [603, 'píso', 1426, 'pisô'],
+  [18, 'bása', 660, 'basà'],
+  [50, 'wala', 21, 'walà'],
+  [412, 'tuo', 1104, 'túo'],
+  [500, 'púnò', 664, 'punò'],
+  [603, 'píso', 1426, 'pisò'],
 ];
 for (const [r1, w1, r2, w2] of EXPECTED_PAIRS) {
   if (vocab[r1 - 1][1] !== w1) fail('MINIMAL_PAIR', `Rank #${r1} expected "${w1}", got "${vocab[r1 - 1][1]}"`);
@@ -226,11 +226,30 @@ function checkDiacriticText(label, text) {
   }
 }
 
-const allVocabText = vocab.map((c) => `${c[1]} ${c[6]} ${c[7]} ${c[8]}`).join('\n');
+const allVocabText = vocab.map((c) => `${c[1]} ${c[4]} ${c[5]} ${c[6]} ${c[7]} ${c[8]}`).join('\n');
+const grammarSrc = fs.readFileSync(GRAMMAR_JS_PATH, 'utf8');
+const archSrc = fs.readFileSync(ARCHIPELAGO_JS_PATH, 'utf8');
+const glossSrc = fs.readFileSync(GLOSS_JS_PATH, 'utf8');
+const dictUiSrc = fs.readFileSync('public/wolff-dictionary.js', 'utf8');
+
 checkDiacriticText('VOCAB_GZ_B64', allVocabText);
-checkDiacriticText('public/grammar-data.js', fs.readFileSync(GRAMMAR_JS_PATH, 'utf8'));
-checkDiacriticText('public/archipelago-data.js', fs.readFileSync(ARCHIPELAGO_JS_PATH, 'utf8'));
-checkDiacriticText('public/sentence-gloss.js', fs.readFileSync(GLOSS_JS_PATH, 'utf8'));
+checkDiacriticText('public/grammar-data.js', grammarSrc);
+checkDiacriticText('public/archipelago-data.js', archSrc);
+checkDiacriticText('public/sentence-gloss.js', glossSrc);
+
+// Gate 5b: Enforce Wolff Cebuano diacritics (zero Tagalog circumflexes across app files & VOCAB!)
+const CIRCUMFLEX_RE = /[âêîôûÂÊÎÔÛ]/;
+for (const [label, text] of [
+  ['VOCAB_GZ_B64', allVocabText],
+  ['public/grammar-data.js', grammarSrc],
+  ['public/archipelago-data.js', archSrc],
+  ['public/sentence-gloss.js', glossSrc],
+  ['public/wolff-dictionary.js', dictUiSrc],
+]) {
+  if (CIRCUMFLEX_RE.test(text)) {
+    fail('WOLFF_DIACRITIC', `${label} contains non-Wolff circumflex diacritic(s)`);
+  }
+}
 
 // ---------------------------------------------------------------------------
 // Gate 6: Morphosyntax & Enclitic Consistency Across All 15,000 Sentences
@@ -259,22 +278,35 @@ for (const c of vocab) {
     if (SPLIT_PREF_RE.test(pCeb)) {
       fail('SPLIT_PREFIX', `#${rank} ${hw} S${si + 1} splits verb prefix: ${ceb}`);
     }
+    if (/\bkag\b/i.test(pCeb)) {
+      fail('ORTHO', `#${rank} ${hw} S${si + 1} uses unhyphenated "kag" (use "ka’g"): ${ceb}`);
+    }
+    if (/\bkung\b/i.test(pCeb)) {
+      fail('ORTHO', `#${rank} ${hw} S${si + 1} uses "kung" (use standard Cebuano "kon"): ${ceb}`);
+    }
+    if (/\bpo\b/i.test(pCeb)) {
+      fail('TL_IN_SENT', `#${rank} ${hw} S${si + 1} uses Tagalog honorific "po": ${ceb}`);
+    }
   }
 }
 
 // ---------------------------------------------------------------------------
-// Gate 7: Definition Quality Gate (Raw POS Leaks, Broken Auto-Morph, Slurs)
+// Gate 7: Definition Quality & Canonical POS Gate
 // ---------------------------------------------------------------------------
 const BAD_DEF_RE = / \/ v |\b(happinessed|youngested|buting|downwardses|downwardsing|mutualing|occasionallying|fulling moon|squated|was had |was woken someone|was urged someone|was offered something|was reported something|was performed something|was poisoned ingested|Chinaman|retarded|nubilista n)\b/i;
+const BAD_POS_RE = /^\((?:[^)]*\b(?:noun|verb|a|interj)\b[^)]*)\)/i;
 
 for (const c of vocab) {
   if (BAD_DEF_RE.test(c[4])) {
     fail('BAD_DEF', `#${c[0]} ${c[1]} EN def contains defect: ${c[4]}`);
   }
+  if (BAD_POS_RE.test(c[4])) {
+    fail('POS_NORM', `#${c[0]} ${c[1]} uses non-canonical POS tag: ${c[4].slice(0, 35)}`);
+  }
 }
 
 // ---------------------------------------------------------------------------
-// Gate 8: Wolff Dictionary Binary Integrity
+// Gate 8: Wolff Dictionary Binary, Per-Verb-Group Conjugations & CardMap Integrity
 // ---------------------------------------------------------------------------
 const wb = JSON.parse(zlib.gunzipSync(fs.readFileSync(DICT_BIN_PATH)).toString('utf8'));
 if (!Array.isArray(wb.cardMap) || wb.cardMap.length !== 5000) {
@@ -291,12 +323,95 @@ if (!Array.isArray(wb.cardMap) || wb.cardMap.length !== 5000) {
       fail('WOLFF_BIN', `Minimal pair #${r1} and #${r2} point to same Wolff entry index ${wb.cardMap[r1 - 1]}`);
     }
   }
+  const REQUIRED_CARDMAP_TARGETS = {
+    'íyang': 'w-ixya',
+    'ákong': 'w-aku',
+    'way': 'w-walaq',
+    'huwébes': 'w-h-1259',
+    'nímong': 'w-ixmu',
+    'lakaw': 'w-l-257',
+    'gipangáyò': 'w-k-1067',
+    'manáog': 'w-xxnaxug',
+    'pagmata': 'w-mata',
+    'balatían': 'w-b-969',
+    'magkahiusa': 'w-usa',
+    'pantawan': 'w-pantaw',
+    'tuara': 'w-atuxa',
+    'gibása': 'w-b-866',
+    'mabasà': 'w-b-867',
+    'pagkawálà': 'w-walaq',
+    'púnò': 'w-puxnuq',
+    'punò': 'w-p-1929',
+  };
+  for (const [hw, expectedId] of Object.entries(REQUIRED_CARDMAP_TARGETS)) {
+    const idx = vocab.findIndex((c) => c[1] === hw);
+    if (idx === -1) {
+      fail('CARDMAP', `Required card "${hw}" not found in VOCAB`);
+    } else {
+      const actualId = wb.entries[wb.cardMap[idx]]?.id;
+      if (actualId !== expectedId) {
+        fail('CARDMAP', `Card "${hw}" (#${idx + 1}) mapped to ${actualId}, expected ${expectedId}`);
+      }
+    }
+  }
 }
-if (!Array.isArray(wb.conjRoles) || wb.conjRoles.length < 20) {
+if (!Array.isArray(wb.conjRoles) || wb.conjRoles.length < 28) {
   fail('WOLFF_BIN', `conjRoles missing or truncated (${wb.conjRoles?.length})`);
 }
+
+const ILLEGAL_TL_RE = /\b(?:maggagawa|naggagawa|magkukuha|nagkukuha|magdadating|nagdadating|magkakak|nagkakak)\b/i;
+const BROKEN_EN_RE = /\b(?:will be (?:to|a|an|the|by|in|on|at|for|from|of|with)|was made [a-z]+(?:ed|en)|make (?:be|become)|will get (?:went|came|became|slept|died|met)|together together|[a-z]eded)\b/i;
+
+let rootVcCount = 0;
+let secVcCount = 0;
+let groupVcCount = 0;
+let asymCount = 0;
+let illegalTlCount = 0;
+let brokenEnCount = 0;
+let truncGlossCount = 0;
+
 for (const e of wb.entries) {
-  if (e.sup) checkDiacriticText(`wolff-dict.bin(${e.id})`, JSON.stringify(e));
+  if (e.sup) {
+    const supStr = JSON.stringify(e);
+    checkDiacriticText(`wolff-dict.bin(${e.id})`, supStr);
+    if (CIRCUMFLEX_RE.test(supStr)) fail('WOLFF_DIACRITIC', `Supplemental entry ${e.id} contains circumflex`);
+  }
+  if (e.vc) rootVcCount++;
+  for (const gl of e.gl || []) {
+    const t = String(gl).trim();
+    if (/(?:^|\s)(?:s|k|lit|esp|usu|fig|var|cf|coll)$/.test(t) && !/d,\s*e,\s*and\s*s$/i.test(t)) {
+      truncGlossCount++;
+    }
+  }
+  for (const sec of e.sec || []) {
+    if (sec.vc) secVcCount++;
+    for (const g of sec.g || []) {
+      if (g.vc && g.vc.length) {
+        groupVcCount++;
+        if (e.hw === '*ala') fail('WOLFF_CONJ', `Cross-ref entry *ala still has verb conjugations!`);
+        for (const [f, , en, tl] of g.vc) {
+          if (/^mupa\S*\s*·\s*nagpa/i.test(f)) asymCount++;
+          if (en && BROKEN_EN_RE.test(en)) brokenEnCount++;
+          if (tl && ILLEGAL_TL_RE.test(tl)) illegalTlCount++;
+        }
+      }
+    }
+  }
+}
+
+if (rootVcCount > 0 || secVcCount > 0) fail('WOLFF_CONJ', `Conjugations must live on g.vc only (found rootVc=${rootVcCount}, secVc=${secVcCount})`);
+if (groupVcCount < 10000) fail('WOLFF_CONJ', `Expected >=10,000 per-verb-group g.vc entries, found ${groupVcCount}`);
+if (asymCount > 0) fail('WOLFF_CONJ', `Found ${asymCount} asymmetric mupa- · nagpa- pairs`);
+if (illegalTlCount > 0) fail('WOLFF_CONJ', `Found ${illegalTlCount} illegal Tagalog conjugation forms`);
+if (brokenEnCount > 0) fail('WOLFF_CONJ', `Found ${brokenEnCount} broken English conjugation templates`);
+if (truncGlossCount > 0) fail('WOLFF_GLOSS', `Found ${truncGlossCount} truncated Wolff glosses`);
+
+const lakawEntry = wb.entries.find((e) => e.id === 'w-l-257');
+if (!lakawEntry || !(lakawEntry.sec || []).some((s) => (s.g || []).some((g) => g.vc && g.vc.length >= 4))) {
+  fail('WOLFF_BIN', `Standard Cebuano lakaw (w-l-257) missing enriched verb conjugations`);
+}
+if (/lakat\s*\(walk\)|lakat\s*→\s*(?:hinglákat|talilákat|lakatlakat)/i.test(dictUiSrc)) {
+  fail('AFFIX_GUIDE', `public/wolff-dictionary.js Affix Guide still uses literary lakat instead of standard Cebuano lakaw`);
 }
 
 // ---------------------------------------------------------------------------
@@ -309,4 +424,5 @@ if (failures.length > 0) {
   process.exit(1);
 }
 
-console.log('✅ LINGUISTIC QA GATE PASSED (0 failures across 5,000 cards, 15,000 sentences, 50 grammar units, 66 archipelago phrases, sentence-gloss.js, and wolff-dict.bin).');
+console.log(`✅ LINGUISTIC QA GATE PASSED (0 failures across 5,000 cards, 15,000 sentences, 50 grammar units, 66 archipelago phrases, sentence-gloss.js, ${groupVcCount.toLocaleString()} per-verb-group conjugations, and wolff-dict.bin).`);
+

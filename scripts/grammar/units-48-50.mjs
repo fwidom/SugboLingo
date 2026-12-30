@@ -26,8 +26,8 @@ export const UNITS_48_50 = [
       p("Si Ana maoy nakahuman sa proyekto, ug mao nga gipasidunggan siya sa tibuok eskwelahan!", "It was Ana who managed to finish the project, and that is why she was honored by the entire school!"),
     ],
     lessons: [
-      l(1, "Real & Emphatic Conditionals: [kon / kung] vs [kon ... gani]",
-        "Basic conditionals use [kon] (spelled kung in colloquial writing). Adding enclitic [gani] sharpens the condition into 'IF IT INDEED HAPPENS / ONCE X ACTUALLY OCCURS'!",
+      l(1, "Real & Emphatic Conditionals: [kon] vs [kon ... gani]",
+        "Standard Cebuano conditionals use [kon] (often spelled kung in casual Tagalog-influenced writing). Adding enclitic [gani] sharpens the condition into 'IF IT INDEED HAPPENS / ONCE X ACTUALLY OCCURS'!",
         [
           "Simple Conditional: Kon moabot si Pedro, tawagi ako ('If Pedro arrives, call me') — verb after kon MUST be Non-Factual (or stative/nominal) for future conditions!",
           "Emphatic Conditional ([kon ... gani]): Kon mag-ulan gani, ayaw paggawas! ('If it actually rains, don't go out!'); Kon dili ka gani maminaw, masayop ka! ('If you really don't listen, you'll make a mistake!').",

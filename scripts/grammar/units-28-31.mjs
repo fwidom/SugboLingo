@@ -386,7 +386,7 @@ export const UNITS_28_31 = [
         "Want to sound truly fluent in spoken and written Cebuano? Master contracting [ug] to (-g) after vowel-final words!",
         [
           "Rule: Whenever particle [ug] (indefinite object marker or linker) follows a word ending in a VOWEL (a, i, u, e, o), it routinely contracts to (-g)!",
-          "Pronouns: ako ug → akog / kog; ikaw ug → kag; siya ug → siyag; sila ug → silag; kita ug → kitag / tag; kami ug → kamig.",
+          "Pronouns: ako + og → akog / kog; ka + og → ka’g (colloquially kag); siya + og → siyag; sila + og → silag; kita + og → kitag / tag; kami + og → kamig.",
           "Names & verbs & negators: Rosa ug → Rosag; palit + -i ug → palitig; ayaw ug → ayawg (even after -w/-y glides!).",
           "Note: Do NOT contract [ug] after true consonants like n/t/d/s/k/l/r (e.g., *palitg is rare/awkward; say palit ug or mopalit ug).",
         ],

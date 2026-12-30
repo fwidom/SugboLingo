@@ -193,10 +193,10 @@ function resolveHomograph(folded, origLower, ctx) {
       return 'usa';
     }
     case 'wala': {
-      // walà (none / not / lost) vs wála (left side/direction — penultimate stress, no glottal)
-      if (isCardHead) return /\bleft\b/.test(en) && !/\b(no|not|none|without|nothing|did not|didn't)\b/.test(en) ? 'wála' : 'walà';
-      if (/^(sa|ang|to|liko|liso|kamot|kilid|bahin|dapit|banda|iyang|akong|imong|atong|among|ilang)$/.test(prev) && /\bleft\b/.test(en)) return 'wála';
-      if (/^(nga)$/.test(next) && /\bleft\b/.test(en)) return 'wála';
+      // walà (none / not / lost) vs wala (left side/direction — final stress, no glottal per Wolff)
+      if (isCardHead) return /\bleft\b/.test(en) && !/\b(no|not|none|without|nothing|did not|didn't)\b/.test(en) ? 'wala' : 'walà';
+      if (/^(sa|ang|to|liko|liso|kamot|kilid|bahin|dapit|banda|iyang|akong|imong|atong|among|ilang)$/.test(prev) && /\bleft\b/.test(en)) return 'wala';
+      if (/^(nga)$/.test(next) && /\bleft\b/.test(en)) return 'wala';
       return 'walà';
     }
     case 'basa': {

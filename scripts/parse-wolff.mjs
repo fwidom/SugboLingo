@@ -121,6 +121,8 @@ function extractCrossRefs(html) {
   return out;
 }
 
+const META_LABEL_RE = /^(?:short forms?|preceding verbs?|following\b|used\b|plural|singular|passive|active|causative|imperative|see\b|cf\.|lit\.|fig\.|esp\.)[^.]*:$/i;
+
 function parseSense(html) {
   const xrefs = extractCrossRefs(html);
   const itypes = [];
@@ -140,7 +142,17 @@ function parseSense(html) {
     const isInlineCite =
       /(?:from|for|into a|as|called|like|see|or|of|the|a|an|under)\s*$/i.test(before) ||
       /\(\s*from\s*$/i.test(before);
-    if (!(ceb.length >= 6 && /[\s,?!.]/.test(ceb) && !SKIP_EXAMPLE_RE.test(ceb) && !isInlineCite)) continue;
+    if (
+      !(
+        ceb.length >= 6 &&
+        /[\s,?!.]/.test(ceb) &&
+        !SKIP_EXAMPLE_RE.test(ceb) &&
+        !META_LABEL_RE.test(ceb) &&
+        !isInlineCite
+      )
+    ) {
+      continue;
+    }
     if (firstExIdx === -1) firstExIdx = m.index;
     const en = stripTags(m[2]).replace(/^[,;:\s]+/, '').replace(/\s+/g, ' ').trim();
     examples.push({ c: ceb, e: en });
@@ -226,6 +238,71 @@ function normPosTag(pos) {
   return t;
 }
 
+const WOLFF_DOT_ABBR_RE = /\b(lit|esp|fig|coll|colloq|usu|var|cf|etc|pl|sg|abbr|arch|obs|hum|naut|dial|sl|approx|prob|orig|trans|intrans|fem|masc|sing|vs|vol|no|pp|ft|in|lb|sq|ca|Mr|Mrs|Ms|Dr|St|Sr|Jr|Prof|Rev|Gov|Pres|Gen|Capt|Sgt|Lt|Col|Hon|Fr|Mt|Ave|Blvd|Rd|Co|Inc|Ltd|Dept|Univ|Est|Jan|Feb|Mar|Apr|Aug|Sept|Sep|Oct|Nov|Dec|Mon|Tue|Wed|Thu|Fri|Sat|Sun|U\.S|U\.S\.A|Ph\.D|A\.D|B\.C|A\.M|P\.M|a\.m|p\.m|n|v|a)\./gi;
+
+function extractCleanShortGloss(rawText) {
+  let s = String(rawText || '').trim();
+  if (!s) return '';
+  // Skip meta-headers that aren't actual definitions
+  if (/^(?:short forms?:|\(not without\b|\(from\b)/i.test(s)) return '';
+  // Strip leading sentence punctuation left over after short-form bold tags (e.g. ". no, not.")
+  s = s.replace(/^[.,;:\s]+/, '').trim();
+  if (!s) return '';
+
+  // Expand Wolff's multi-dot abbreviations cleanly BEFORE sentence splitting (including possessives like s.o.’s and rare scan typos like "s.t ")
+  s = s
+    .replace(/(^|[^\w])s\.o\.?(?=$|[\s,.;:!?)’'”"])/g, '$1someone')
+    .replace(/(^|[^\w])s\.t\.?(?=$|[\s,.;:!?)’'”"])/g, '$1something')
+    .replace(/(^|[^\w])s\.w\.?(?=$|[\s,.;:!?)’'”"])/g, '$1somewhere')
+    .replace(/(^|[^\w])k\.o\.?(?=$|[\s,.;:!?)’'”"])/g, '$1kind of')
+    .replace(/(^|[^\w])e\.g\.?(?=$|[\s,.;:!?)’'”"])/g, '$1for example')
+    .replace(/(^|[^\w])i\.e\.?(?=$|[\s,.;:!?)’'”"])/g, '$1that is')
+    .replace(/(^|[^\w])et al\.(?=$|[\s,.;:!?)’'”"])/g, '$1and others')
+    .replace(/(^|[^\w])f\.e\.(?=$|[\s,.;:!?)’'”"])/g, '$1for example')
+    .replace(/(^|[^\w])q\.v\.(?=$|[\s,.;:!?)’'”"])/g, '$1which see')
+    .replace(/\bk\.m\./gi, 'K.M.');
+
+  // Protect remaining abbreviations with a placeholder dot so we never split inside them
+  const DOT_PH = '\uE000';
+  let masked = s
+    .replace(/\b([A-Za-z])\.([A-Za-z])\./g, `$1${DOT_PH}$2${DOT_PH}`)
+    .replace(WOLFF_DOT_ABBR_RE, (m) => m.replace(/\./g, DOT_PH));
+  // Also protect single-letter initials like "C." or "N.B." or scientific genus abbreviations "C. nucifera"
+  masked = masked.replace(/\b([A-Za-z])\.(?=\s+[A-Za-z])/g, `$1${DOT_PH}`);
+  // Protect decimals like "2.5"
+  masked = masked.replace(/(\d)\.(\d)/g, `$1${DOT_PH}$2`);
+
+  // Split at the first true clause-ending "." or ";" OUTSIDE parentheses
+  let depth = 0;
+  let splitIdx = -1;
+  for (let i = 0; i < masked.length; i++) {
+    const ch = masked[i];
+    if (ch === '(' || ch === '[') depth++;
+    else if ((ch === ')' || ch === ']') && depth > 0) depth--;
+    else if (depth === 0 && (ch === '.' || ch === ';')) {
+      splitIdx = i;
+      break;
+    }
+  }
+  let out = (splitIdx === -1 ? masked : masked.slice(0, splitIdx))
+    .replace(new RegExp(DOT_PH, 'g'), '.')
+    .replace(/\s+/g, ' ')
+    .replace(/[,:\s]+$/, '')
+    .trim();
+
+  // Close any stray unclosed parenthesis (rare source typo)
+  const openP = (out.match(/\(/g) || []).length;
+  const closeP = (out.match(/\)/g) || []).length;
+  if (openP > closeP) {
+    out = out.replace(/\s*\([^()]*$/, '').trim();
+  }
+
+  if (out.length > 96) {
+    out = out.slice(0, 93).replace(/\s+\S*$/, '').replace(/[,;:\s]+$/, '') + '…';
+  }
+  return out;
+}
+
 function parseEntry(pHtml, letter, idx, isAddenda) {
   const clean = cleanParagraph(pHtml)
     .replace(/^<p[^>]*>/i, '')
@@ -276,8 +353,8 @@ function parseEntry(pHtml, letter, idx, isAddenda) {
       if (pt) posSet.add(pt);
       for (const s of g.s) {
         if (s.t && glosses.length < 5) {
-          const shortG = s.t.split(/[.;]/)[0].trim();
-          if (shortG.length >= 2 && shortG.length <= 85 && !glosses.includes(shortG)) {
+          const shortG = extractCleanShortGloss(s.t);
+          if (shortG.length >= 2 && !glosses.includes(shortG)) {
             glosses.push(shortG);
           }
         }

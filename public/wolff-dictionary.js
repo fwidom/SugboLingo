@@ -13,7 +13,7 @@
 (function () {
   "use strict";
 
-  const DICT_URL = "/wolff-dict.bin?v=7";
+  const DICT_URL = "/wolff-dict.bin?v=8";
   const PAGE_SIZE = 24;
 
   const POS_NAMES = {
@@ -43,7 +43,7 @@
     "Ongoing or deliberate (will / is doing) — subject does this continuously, habitually, or on purpose",
     "Ability or accidental (can / happened to) — subject is able to do this, manages to, or does it unintentionally",
     "Repeated or thorough action (will / did) — subject does this repeatedly, thoroughly, or toward multiple targets",
-    "Causative (make or let someone do) — subject causes, asks, or allows someone else to do this",
+    "Causative (will / did have someone do) — subject causes, asks, or allows someone else to do this",
     "Causative ability (can cause / caused) — subject is able to cause or unintentionally brings this about",
     "State or change (will become / became) — subject enters, experiences, or undergoes this condition",
     "Developing or mutual state (getting / becoming) — condition develops gradually or happens together",
@@ -66,20 +66,21 @@
     "Place, recipient, or reason (where / to whom / why) — highlights the location, recipient, or reason for the action",
     "Place, recipient, or affected target (where / to whom / affected) — highlights where, to whom, or who is affected by it",
     "State or possible target (becomes / can be) — subject enters this state, or the object can/accidentally gets acted on",
+    "Durative causative (will / is having someone do) — subject continuously or deliberately causes someone else to do this",
   ];
 
   const GUIDE_FOCUS_AFFIXES = [
     {
-      affix: "mu- / mi- / ni-",
+      affix: "mo- (mu-) / mi- / ni-",
       role: "Simple doer focus",
-      meaning: "Highlights the person doing a single, quick, or future/past action (mu- = will, mi-/ni- = did).",
-      example: "lakat (walk) → mulakat (will walk), milakat (walked)",
+      meaning: "Highlights the person doing a single, quick, or future/past action (mo-/mu- = will, mi-/ni- = did).",
+      example: "lakaw (walk) → molakaw (will walk), milakaw (walked)",
     },
     {
       affix: "mag- / nag-",
       role: "Ongoing or habitual doer focus",
       meaning: "Highlights the person doing a continuous, repeated, or deliberate action (mag- = will/usually, nag- = is/was doing).",
-      example: "lútù (cook) → maglútù (will cook), naglútù (is cooking)",
+      example: "lútò (cook) → maglútò (will cook), naglútò (is cooking)",
     },
     {
       affix: "maka- / naka-",
@@ -94,10 +95,10 @@
       example: "lípay (happy) → nalípay (became happy) · húg (fall) → nahúg (fell)",
     },
     {
-      affix: "-un / gi-",
+      affix: "-on (-un) / gi-",
       role: "Direct object focus",
-      meaning: "Puts the spotlight on the thing directly acted on (-un = will be done to it, gi- = was done to it).",
-      example: "bása (read) → basáhun (will be read), gibása (was read) · káun → kan-un (to be eaten)",
+      meaning: "Puts the spotlight on the thing directly acted on (-on/-un = will be done to it, gi- = was done to it).",
+      example: "bása (read) → basáhon (will be read), gibása (was read) · káon → kan-on (to be eaten)",
     },
     {
       affix: "-an / gi-...-an",
@@ -115,7 +116,7 @@
       affix: "makig- / magka-",
       role: "Mutual or joint action",
       meaning: "Used when two or more people do something together, to each other, or gradually reach a state together.",
-      example: "isturya (talk) → makig-isturya (talk with someone) · kítà → nagkakítà (met each other)",
+      example: "istorya (talk) → makig-istorya (talk with someone) · kítà → nagkakítà (met each other)",
     },
   ];
 
@@ -124,13 +125,13 @@
       affix: "pa-",
       title: "Causative (“make / let / have someone do”)",
       meaning: "Turns an action into causing or allowing someone else to do it, or operating something.",
-      example: "káun (eat) → pakáun (feed) · lakat (walk) → palákat (run/operate a business)",
+      example: "káon (eat) → pakáon (feed) · lakaw (walk) → palákaw (run/operate a business)",
     },
     {
       affix: "maN- / paN-",
       title: "Plural, habitual, or thorough action",
       meaning: "Adds a sense of doing something repeatedly, thoroughly, or in a group. The N blends with the root’s first letter (p/b → m, t/d/s → n, k → ng).",
-      example: "palit (buy) → mamalit (go shopping) · káun (eat) → mangáun (eat together)",
+      example: "palit (buy) → mamalit (go shopping) · káon (eat) → mangáon (eat together)",
     },
     {
       affix: "ka- / ka-...-an",
@@ -142,37 +143,37 @@
       affix: "pag-",
       title: "Action noun (“the act of…”)",
       meaning: "Turns almost any verb root into a noun naming the activity itself.",
-      example: "lakat (walk) → paglakat (walking) · lútù (cook) → paglútù (cooking)",
+      example: "lakaw (walk) → paglakaw (walking) · lútò (cook) → paglútò (cooking)",
     },
     {
       affix: "-in-",
       title: "Result, manner, or language/style",
       meaning: "Inserted after the first consonant to show the finished result, a way of doing something, or a language/style.",
-      example: "búhat (make) → binúhat (creation) · Sugbu (Cebu) → Sinugbuánun (Cebuano)",
+      example: "búhat (make) → binúhat (creation) · Sugbo (Cebu) → Sinugboánon (Cebuano)",
     },
     {
       affix: "tig- / tag- / taga-",
       title: "Role, owner, price each, or origin",
       meaning: "tig- = habitual doer; tag- = owner or amount each; taga- = person from a place.",
-      example: "bása → tigbása (reader) · balay → tagbalay (homeowner) · Sugbu → taga-Sugbu (from Cebu)",
+      example: "bása → tigbása (reader) · balay → tagbalay (homeowner) · Sugbo → taga-Sugbo (from Cebu)",
     },
     {
       affix: "hiN- / pala-",
       title: "Fond of or prone to",
       meaning: "Describes someone who loves doing something or tends to do it constantly.",
-      example: "lakat → hinglákat (fond of going out) · káun → hingáun (big eater) · inum → palainum (heavy drinker)",
+      example: "lakaw → hinglákaw (fond of going out) · káon → hingáon (big eater) · inom → palainom (heavy drinker)",
     },
     {
       affix: "tali- / -um-",
       title: "About to happen / on the way",
       meaning: "Shows an action or event that is just about to begin or is approaching.",
-      example: "lakat → talilákat / lumalákat (about to leave) · abut → umaábut (upcoming)",
+      example: "lakaw → talilákaw (about to leave) · abot → umaábot (upcoming)",
     },
     {
       affix: "Repeating syllables",
       title: "Playful, casual, or “a little bit”",
       meaning: "Doubling a root (or adding -ulu- like bulubalintung) softens the meaning into casual, repeated, or playful action.",
-      example: "lakat → lakatlakat (stroll around) · bátà → batàbátà (playful / protégé)",
+      example: "lakaw → lakawlakaw (stroll around) · bátà → batàbátà (playful / protégé)",
     },
   ];
 
@@ -253,17 +254,22 @@
     return roles[roleId] || "";
   }
 
-  function renderConjugationsHtml(conjList, query) {
+  function renderVerbLabelConjHtml(posLabel, conjList, query, extraMarginClass = "") {
     if (!Array.isArray(conjList) || !conjList.length) return "";
+    const labelText = posLabel || "Verb";
     return `
-      <details class="wolff-conj-box rounded-xl border mt-3 mb-2">
-        <summary class="wolff-conj-summary flex items-center justify-between gap-2 px-3.5 py-2.5 cursor-pointer select-none">
-          <span class="text-[11px] font-extrabold uppercase tracking-wider wolff-pos-label">Verb Conjugations (${conjList.length})</span>
-          <i data-lucide="chevron-down" class="wolff-conj-chevron w-4 h-4 word-sub shrink-0 transition-transform duration-200"></i>
+      <details class="wolff-verb-conj-box ${extraMarginClass} mb-2.5">
+        <summary class="wolff-verb-label-btn inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg cursor-pointer select-none transition" title="Show verb conjugations for this definition">
+          <span class="wolff-pos-label text-[11px] font-extrabold uppercase tracking-wider">${escapeHtml(labelText)}</span>
+          <span class="wolff-verb-conj-meta text-[10px] font-bold">· Conjugations (${conjList.length})</span>
+          <i data-lucide="chevron-down" class="wolff-conj-chevron w-3.5 h-3.5 shrink-0 transition-transform duration-200"></i>
         </summary>
-        <div class="wolff-conj-body px-3.5 pb-3 pt-2 divide-y wolff-divider border-t">
+        <div class="wolff-conj-box wolff-conj-body rounded-xl border mt-2 px-3.5 py-2.5 divide-y wolff-divider">
           ${conjList
-            .map(([forms, _roleId, enText, tlText]) => {
+            .map(([forms, _roleId, enText, tlText, senseNum]) => {
+              const senseBadge = senseNum
+                ? `<span class="wolff-conj-sense font-mono-num shrink-0">${escapeHtml(senseNum)}</span>`
+                : "";
               const enLine = enText
                 ? `<div class="flex items-baseline gap-1.5 leading-snug"><span class="wolff-conj-lang shrink-0">EN</span><span class="word-body">${escapeHtml(enText)}</span></div>`
                 : "";
@@ -272,7 +278,10 @@
                 : "";
               return `
                 <div class="wolff-conj-row py-2 first:pt-0.5 last:pb-0.5 text-xs">
-                  <div class="font-extrabold word-headword text-[13.5px] leading-snug">${highlightHtml(forms, query)}</div>
+                  <div class="flex items-baseline gap-1.5 flex-wrap">
+                    ${senseBadge}
+                    <div class="font-extrabold word-headword text-[13.5px] leading-snug">${highlightHtml(forms, query)}</div>
+                  </div>
                   ${enLine || tlLine ? `<div class="mt-1 space-y-0.5">${enLine}${tlLine}</div>` : ""}
                 </div>
               `;
@@ -296,12 +305,14 @@
     }
     if (expandAbbr) {
       s = s
-        .replace(/(^|[^\w])s\.o\.(?=$|[\s,.;:!?)])/g, "$1someone")
-        .replace(/(^|[^\w])s\.t\.(?=$|[\s,.;:!?)])/g, "$1something")
-        .replace(/(^|[^\w])k\.o\.(?=$|[\s,.;:!?)])/g, "$1kind of")
-        .replace(/(^|[^\w])s\.w\.(?=$|[\s,.;:!?)])/g, "$1somewhere")
-        .replace(/(^|[^\w])et al\.(?=$|[\s,.;:!?)])/g, "$1and others")
-        .replace(/(^|[^\w])e\.g\.(?=$|[\s,.;:!?)])/g, "$1for example");
+        .replace(/(^|[^\w])s\.o\.\s*[’']s(?=$|[\s,.;:!?)])/g, "$1someone’s")
+        .replace(/(^|[^\w])s\.t\.\s*[’']s(?=$|[\s,.;:!?)])/g, "$1something’s")
+        .replace(/(^|[^\w])s\.o\.(?=$|[\s,.;:!?)’'"])/g, "$1someone")
+        .replace(/(^|[^\w])s\.t\.?(?=$|[\s,.;:!?)’'"])/g, "$1something")
+        .replace(/(^|[^\w])k\.o\.(?=$|[\s,.;:!?)’'"])/g, "$1kind of")
+        .replace(/(^|[^\w])s\.w\.(?=$|[\s,.;:!?)’'"])/g, "$1somewhere")
+        .replace(/(^|[^\w])et al\.(?=$|[\s,.;:!?)’'"])/g, "$1and others")
+        .replace(/(^|[^\w])e\.g\.(?=$|[\s,.;:!?)’'"])/g, "$1for example");
     }
     return s.replace(/[ \t]{2,}/g, " ").replace(/\s+([,.;:!?])/g, "$1").trim();
   }
@@ -407,6 +418,9 @@
       if (e.sec) {
         for (const sec of e.sec) {
           if (sec.vc) indexVcList(sec.vc, e, sec);
+          for (const g of sec.g || []) {
+            if (g.vc) indexVcList(g.vc, e, sec);
+          }
           if (sec.h) {
             const expanded = sec.h.replace(/—/g, baseRoot);
             derived.push(foldWolff(expanded));
@@ -447,13 +461,16 @@
         (sec.g || []).some((g) => (g.s || []).some((s) => s.ex && s.ex.length > 0))
       );
       if (!hasExample) continue;
+      const hasRichVerbConj = (e.sec || []).some((sec) =>
+        (sec.g || []).some((g) => Array.isArray(g.vc) && g.vc.length >= 2)
+      );
       const primaryPos = String(e.pos || "")
         .split(/\s*\/\s*/)[0]
         .toLowerCase()
         .replace(/[.\d]+$/g, "")
         .trim();
       if (primaryPos === "n") nouns.push(e);
-      else if (primaryPos === "v" && e.vc && e.vc.length >= 2) verbs.push(e);
+      else if (primaryPos === "v" && hasRichVerbConj) verbs.push(e);
       else if (primaryPos === "a" || primaryPos === "adj") adjs.push(e);
     }
     wotdPools = { noun: nouns, verb: verbs, adj: adjs };
@@ -640,23 +657,24 @@
         </div>
       `;
     } else if (entry.sec && entry.sec.length) {
-      const rootConjHtml = entry.vc ? renderConjugationsHtml(entry.vc, query) : "";
-      bodyHtml = `${rootConjHtml}<div class="mt-3.5 space-y-4">${entry.sec
+      bodyHtml = `<div class="mt-3.5 space-y-4">${entry.sec
         .map((sec, sIdx) => {
           const secHeading = sec.h
             ? `<h4 class="wolff-subhead word-headword text-base sm:text-lg font-extrabold leading-snug mb-1.5">${highlightHtml(expandWolffText(sec.h, entry.hw, false), query)}</h4>`
             : "";
-          const secConjHtml = sec.vc ? renderConjugationsHtml(sec.vc, query) : "";
 
           const groupsHtml = (sec.g || [])
             .map((grp, gIdx) => {
               const gPos = grp.p ? formatPosLabel(grp.p) : "";
+              const hasVerbConj = Array.isArray(grp.vc) && grp.vc.length > 0;
 
-              const groupHeader = gPos
-                ? `<div class="${gIdx > 0 ? "mt-3" : ""} mb-2">
-                     <span class="wolff-pos-label text-[11px] font-extrabold uppercase tracking-wider">${escapeHtml(gPos)}</span>
-                   </div>`
-                : "";
+              const groupHeader = hasVerbConj
+                ? renderVerbLabelConjHtml(gPos || "Verb", grp.vc, query, gIdx > 0 ? "mt-3" : "")
+                : gPos
+                  ? `<div class="${gIdx > 0 ? "mt-3" : ""} mb-2">
+                       <span class="wolff-pos-label text-[11px] font-extrabold uppercase tracking-wider">${escapeHtml(gPos)}</span>
+                     </div>`
+                  : "";
 
               const sensesHtml = (grp.s || [])
                 .map((sense) => {
@@ -731,7 +749,7 @@
             })
             .join("");
 
-          return `<div class="${sIdx > 0 ? "wolff-divider pt-4 border-t" : ""}">${secHeading}${secConjHtml}${groupsHtml}</div>`;
+          return `<div class="${sIdx > 0 ? "wolff-divider pt-4 border-t" : ""}">${secHeading}${groupsHtml}</div>`;
         })
         .join("")}</div>`;
     }
@@ -764,28 +782,23 @@
       lines.push(`= ${entry.xr.l}`);
       return lines.join("\n");
     }
-    const formatVcCopyLine = ([forms, _rId, enText, tlText]) => {
+    const formatVcCopyLine = ([forms, _rId, enText, tlText, senseNum]) => {
+      const prefix = senseNum ? `  [${senseNum}] ` : "  ";
       const parts = [];
       if (enText) parts.push(`EN: ${enText}`);
       if (tlText) parts.push(`TL: ${tlText}`);
-      return parts.length ? `  ${forms} — ${parts.join(" | ")}` : `  ${forms}`;
+      return parts.length ? `${prefix}${forms} — ${parts.join(" | ")}` : `${prefix}${forms}`;
     };
-    if (entry.vc && entry.vc.length) {
-      lines.push("Verb Conjugations:");
-      for (const row of entry.vc) {
-        lines.push(formatVcCopyLine(row));
-      }
-    }
     for (const sec of entry.sec || []) {
       if (sec.h) lines.push(`\n${expandWolffText(sec.h, entry.hw, false)}`);
-      if (sec.vc && sec.vc.length) {
-        lines.push("Verb Conjugations:");
-        for (const row of sec.vc) {
-          lines.push(formatVcCopyLine(row));
-        }
-      }
       for (const g of sec.g || []) {
         if (g.p) lines.push(formatPosLabel(g.p));
+        if (g.vc && g.vc.length) {
+          lines.push("  Conjugations:");
+          for (const row of g.vc) {
+            lines.push(formatVcCopyLine(row));
+          }
+        }
         for (const s of g.s || []) {
           const num = s.n ? `${s.n}. ` : "• ";
           if (s.t) lines.push(`${num}${expandWolffText(s.t, entry.hw, true)}`);
@@ -939,7 +952,7 @@
         <div class="surface-card bg-white rounded-2xl border-2 border-slate-200 p-8 text-center space-y-2">
           <p class="word-headword text-base font-extrabold">No matches found for “${escapeHtml(trimmed)}”</p>
           <p class="word-sub text-xs sm:text-sm max-w-md mx-auto leading-relaxed">
-            Try searching by root word (for example, <em>lakat</em>, <em>gámit</em>, or <em>balay</em>) or an English meaning. Spelling with o/u, e/i, or without accents all match automatically.
+            Try searching by root word (for example, <em>lakaw</em>, <em>gámit</em>, or <em>balay</em>) or an English meaning. Spelling with o/u, e/i, or without accents all match automatically.
           </p>
         </div>
       `;
@@ -984,7 +997,7 @@
           <div class="entry-field rounded-2xl p-4 space-y-1.5">
             <h4 class="word-headword text-sm font-black">Why Affixes Matter in Cebuano</h4>
             <p>
-              In Cebuano, a single root word (like <em>lakat</em> “walk” or <em>káun</em> “eat”) can become dozens of words simply by attaching prefixes, infixes, or suffixes.
+              In Cebuano, a single root word (like <em>lakaw</em> “walk” or <em>káon</em> “eat”) can become dozens of words simply by attaching prefixes, infixes, or suffixes.
               Affixes do two jobs: they choose <strong>who or what the sentence spotlights (focus)</strong>, and they <strong>create new related meanings</strong>.
             </p>
           </div>
@@ -1033,42 +1046,50 @@
       bodyEl.innerHTML = `
         <div class="space-y-4 text-xs sm:text-[13.5px] leading-relaxed word-body">
           <div class="entry-field rounded-2xl p-4 space-y-2">
-            <h4 class="word-headword text-sm font-black">Three Vowels: a, i, u</h4>
+            <h4 class="word-headword text-sm font-black">Wolff’s 3-Vowel Spelling vs. Modern 5-Vowel Spelling</h4>
             <p>
-              John U. Wolff’s dictionary writes Cebuano with three vowels: <strong>a</strong>, <strong>i</strong> (for spoken <em>i / e</em>), and <strong>u</strong> (for spoken <em>u / o</em>).
-              You can search however you normally spell—<strong>o</strong> matches <strong>u</strong>, <strong>e</strong> matches <strong>i</strong>, and accent marks are optional.
+              Cebuano has three native vowel phonemes: <strong>a</strong>, <strong>i</strong> (spelled <em>i/e</em>), and <strong>u</strong> (spelled <em>u/o</em>).
+              John U. Wolff’s 1972 dictionary uses the 3-vowel system (<em>mu-</em>, <em>-un</em>, <em>maáyu</em>, <em>giinum</em>), while modern Cebuano lessons use 5-vowel spelling (<em>mo-</em>, <em>-on</em>, <em>maáyo</em>, <em>gi-inom</em>).
+              Both represent the exact same pronunciation—and dictionary search matches <strong>o/u</strong>, <strong>e/i</strong>, and accents automatically.
             </p>
           </div>
 
           <div class="space-y-2">
-            <h4 class="text-[11px] font-extrabold uppercase tracking-wider word-sub">How to Read Accent Marks</h4>
+            <h4 class="text-[11px] font-extrabold uppercase tracking-wider word-sub">Wolff’s Cebuano Diacritic Rules (Used Throughout SugboLingo)</h4>
             <div class="wolff-guide-table divide-y border rounded-2xl overflow-hidden">
               <div class="p-3.5 flex items-baseline gap-3">
                 <span class="wolff-pos-label font-mono text-sm font-black w-20 shrink-0">á · í · ú</span>
                 <div>
-                  <strong class="word-headword">Long stressed vowel</strong>
-                  <p class="word-sub mt-0.5">Hold this syllable slightly longer and stress it: <em>bátà</em> (child), <em>káun</em> (eat), <em>maáyu</em> (good), <em>túig</em> (year).</p>
+                  <strong class="word-headword">Long stressed vowel (penultimate)</strong>
+                  <p class="word-sub mt-0.5">Hold this syllable slightly longer and stress it: <em>bása</em> (read), <em>píso</em> (peso), <em>káon</em> (eat), <em>maáyo</em> (good), <em>túo</em> (believe).</p>
                 </div>
               </div>
               <div class="p-3.5 flex items-baseline gap-3">
                 <span class="wolff-pos-label font-mono text-sm font-black w-20 shrink-0">à · ì · ù</span>
                 <div>
-                  <strong class="word-headword">Glottal stop (short catch in the throat)</strong>
-                  <p class="word-sub mt-0.5">Ends the vowel crisply, like the break in “uh-oh”: <em>walà</em> (none), <em>dílì</em> (not), <em>bátà</em> (child), <em>bàbà</em> (mouth).</p>
+                  <strong class="word-headword">Final glottal stop (short catch in the throat)</strong>
+                  <p class="word-sub mt-0.5">Marks a glottal stop (like the break in “uh-oh”). Under Wolff’s Cebuano rules, final stress + final glottal uses a grave mark ONLY (no Tagalog circumflex): <em>walà</em> (none), <em>basà</em> (wet), <em>punò</em> (full), <em>pisò</em> (chick).</p>
+                </div>
+              </div>
+              <div class="p-3.5 flex items-baseline gap-3">
+                <span class="wolff-pos-label font-mono text-sm font-black w-20 shrink-0">á … à</span>
+                <div>
+                  <strong class="word-headword">Penultimate stress + final glottal stop</strong>
+                  <p class="word-sub mt-0.5">Combines acute on the stressed penult with grave on the final vowel: <em>bátà</em> (child), <em>púnò</em> (tree trunk / chief), <em>dílì</em> (not), <em>kítà</em> (see), <em>lútò</em> (cook).</p>
                 </div>
               </div>
               <div class="p-3.5 flex items-baseline gap-3">
                 <span class="wolff-pos-label font-mono text-sm font-black w-20 shrink-0">No mark</span>
                 <div>
                   <strong class="word-headword">Regular short-vowel stress</strong>
-                  <p class="word-sub mt-0.5">When there is no acute mark, stress falls on the <strong>last syllable</strong> if the second-to-last syllable is open (<em>lakat</em> = la-KÁT, <em>balay</em> = ba-LÁY), or on the <strong>second-to-last syllable</strong> if it ends in a consonant (<em>sulti</em> = SÚL-ti, <em>laktun</em> = LÁK-tun).</p>
+                  <p class="word-sub mt-0.5">Without an acute mark, stress falls on the <strong>last syllable</strong> if the penult is open (<em>wala</em> = left, <em>tuo</em> = right, <em>lakaw</em> = la-KÁW, <em>balay</em> = ba-LÁY), or on the <strong>penult</strong> if it ends in a consonant (<em>sulti</em> = SÚL-ti, <em>laktun</em> = LÁK-tun).</p>
                 </div>
               </div>
               <div class="p-3.5 flex items-baseline gap-3">
                 <span class="wolff-pos-label font-mono text-sm font-black w-20 shrink-0">- (hyphen)</span>
                 <div>
                   <strong class="word-headword">Glottal stop after a consonant</strong>
-                  <p class="word-sub mt-0.5">Pause briefly between the consonant and vowel: <em>tan-aw</em> (look), <em>kan-un</em> (be eaten), <em>nag-inum</em> (drinking).</p>
+                  <p class="word-sub mt-0.5">Pause briefly between the consonant and vowel: <em>tan-aw</em> (look), <em>kan-on</em> (be eaten), <em>nag-inom</em> (drinking). Note: Wolff omits hyphens after vowel-final prefixes (<em>giinum</em>), while modern spelling writes <em>gi-inom</em>.</p>
                 </div>
               </div>
             </div>
@@ -1080,9 +1101,9 @@
               Changing a word’s meaning or adding an affix can shift where stress lands:
             </p>
             <ul class="list-disc list-inside space-y-1.5 word-sub">
-              <li><strong class="word-headword">lakat</strong> (to walk) vs. <strong class="word-headword">lákat</strong> (going on foot) vs. <strong class="word-headword">palákat</strong> (running a business).</li>
-              <li><strong class="word-headword">mukáun</strong> (will eat, long <em>á</em>) vs. <strong class="word-headword">nagkaun</strong> (eating, stress moves to the end).</li>
-              <li>Adding <strong class="word-headword">-un</strong> or <strong class="word-headword">-an</strong> often shifts a long vowel onto the new second-to-last syllable: <em>bása</em> &rarr; <em>basáhun</em>, <em>gámit</em> &rarr; <em>gamítun</em>.</li>
+              <li><strong class="word-headword">lakaw</strong> (to walk) vs. <strong class="word-headword">palákaw</strong> (system / running an enterprise).</li>
+              <li><strong class="word-headword">mokáon</strong> (will eat, long <em>á</em>) vs. <strong class="word-headword">nagkaon</strong> (eating, stress moves to the end).</li>
+              <li>Adding <strong class="word-headword">-on (-un)</strong> or <strong class="word-headword">-an</strong> often shifts a long vowel onto the new second-to-last syllable: <em>bása</em> &rarr; <em>basáhon</em>, <em>gámit</em> &rarr; <em>gamíton</em>.</li>
               <li>Adding linkers (<strong class="word-headword">-ng</strong>, <strong class="word-headword">-y</strong>) drops a final glottal stop: <em>bátà</em> &rarr; <em>bátang</em>, <em>walà</em> &rarr; <em>walay</em>.</li>
             </ul>
           </div>
@@ -1103,19 +1124,19 @@
 
         <div class="wolff-guide-table divide-y border rounded-2xl overflow-hidden">
           <div class="p-3.5 space-y-1">
-            <strong class="word-headword">Conjugated Verb Forms</strong>
-            <p class="word-sub">Right under a verb meaning, you will see ready-to-use affixed forms (like <em>mulakat · naglakat · makalakat</em> or <em>laktun · gilakat</em>) along with a short note telling you whether that form focuses on the doer, object, place, or thing conveyed.</p>
+            <strong class="word-headword">Tap Any “Verb · Conjugations” Label</strong>
+            <p class="word-sub">Each verb definition has its own collapsible <strong>Verb · Conjugations</strong> button right above its senses. Tap it to view the exact affixed forms (e.g., <em>molakaw · milakaw</em>, <em>palitun · gipalit</em>), English glosses, and verified Tagalog equivalents for that specific verb meaning.</p>
           </div>
           <div class="p-3.5 space-y-1">
             <strong class="word-headword">Numbered Meanings &amp; Italic Examples</strong>
-            <p class="word-sub">Different senses of a word are numbered (1, 1a, 2…). Beneath each meaning, italic Cebuano sentences show how native speakers actually use the word, followed by the English translation.</p>
+            <p class="word-sub">Different senses of a word are numbered (1, 1a, 2…). Beneath each meaning, italic Cebuano sentences show how native speakers actually use the word, followed by the English translation. Tap any Cebuano word in an example for an instant contextual gloss.</p>
           </div>
           <div class="p-3.5 space-y-1">
             <strong class="word-headword">Derived Words Below the Root</strong>
-            <p class="word-sub">Common derived words (such as <em>palákat</em>, <em>hinglákat</em>, <em>talilákat</em> under <em>lakat</em>) appear in separate sub-sections below the main root—and you can search for any of them directly.</p>
+            <p class="word-sub">Common derived words (such as <em>palákaw</em> under <em>lakaw</em>, or <em>pálit</em> under <em>palit</em>) appear in separate sub-sections below the main root—each with its own independent verb conjugations when verbal—and you can search for any of them directly.</p>
           </div>
           <div class="p-3.5 space-y-1">
-            <strong class="word-headword">Small Numbers (báta₁, báta₂) &amp; Links</strong>
+            <strong class="word-headword">Small Numbers (bátà₁, bátà₂) &amp; Links</strong>
             <p class="word-sub">Small subscript numbers separate unrelated words that happen to be spelled the same. Tap any green link to jump straight to that related entry.</p>
           </div>
         </div>

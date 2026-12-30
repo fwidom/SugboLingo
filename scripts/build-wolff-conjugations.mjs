@@ -1,10 +1,8 @@
 import fs from "fs";
 import path from "path";
 import zlib from "zlib";
-import { EN_IRREGULAR, TL_VERB_IRREG, EN_TO_TL_ROOT } from "./data/en-tl-verb-lexicon.mjs";
-import { PART1_TL } from "./data/rooted-tagalog-part1.mjs";
-import { PART2_TL } from "./data/rooted-tagalog-part2.mjs";
-import { SINGLE_TL } from "./data/rooted-tagalog-single.mjs";
+import { EN_IRREGULAR, TL_VERB_IRREG } from "./data/en-tl-verb-lexicon.mjs";
+import { TL_PARADIGM_OVERRIDES, CEB_TO_TL_VERBS } from "./data/ceb-to-tl-verbs.mjs";
 
 const ROOT = process.cwd();
 const DICT_PATH = path.join(ROOT, "public", "wolff-dict.bin");
@@ -16,13 +14,16 @@ const WORDFORMS_PATH = path.join(ROOT, "scripts", "data", "wolff-wordforms.json"
 const VOWEL_RE = /[aiueoáíúéóàìùèòǎǐǔěǒāīūēō]/i;
 const ACUTE_MAP = { a: "á", i: "í", u: "ú", e: "é", o: "ó", A: "Á", I: "Í", U: "Ú", E: "É", O: "Ó" };
 
-// Kept in dict.conjRoles for sentence-gloss.js grammatical pills (NOT shown in the dictionary conjugation box)
+// Merge linguist-curated Tagalog paradigm overrides on top of legacy table
+const MERGED_TL_IRREG = { ...TL_VERB_IRREG, ...TL_PARADIGM_OVERRIDES };
+
+// Kept in dict.conjRoles for sentence-gloss.js grammatical pills & conjugation display
 const CONJ_ROLES = [
   /* 0  */ "Simple action (will / did) — subject performs a single, straightforward action",
   /* 1  */ "Ongoing or deliberate (will / is doing) — subject does this continuously, habitually, or on purpose",
   /* 2  */ "Ability or accidental (can / happened to) — subject is able to do this, manages to, or does it unintentionally",
   /* 3  */ "Repeated or thorough action (will / did) — subject does this repeatedly, thoroughly, or toward multiple targets",
-  /* 4  */ "Causative (make or let someone do) — subject causes, asks, or allows someone else to do this",
+  /* 4  */ "Causative (will / did have someone do) — subject causes, asks, or allows someone else to do this",
   /* 5  */ "Causative ability (can cause / caused) — subject is able to cause or unintentionally brings this about",
   /* 6  */ "State or change (will become / became) — subject enters, experiences, or undergoes this condition",
   /* 7  */ "Developing or mutual state (getting / becoming) — condition develops gradually or happens together",
@@ -45,10 +46,11 @@ const CONJ_ROLES = [
   /* 24 */ "Place, recipient, or reason (where / to whom / why) — highlights the location, recipient, or reason for the action",
   /* 25 */ "Place, recipient, or affected target (where / to whom / affected) — highlights where, to whom, or who is affected by it",
   /* 26 */ "State or possible target (becomes / can be) — subject enters this state, or the object can/accidentally gets acted on",
+  /* 27 */ "Durative causative (will / is having someone do) — subject continuously or deliberately causes someone else to do this",
 ];
 
 // ---------------------------------------------------------------------------
-// Phonology & Morphology Helpers (Cebuano)
+// Phonology & Morphology Helpers (Cebuano — Wolff 1972 Rules)
 // ---------------------------------------------------------------------------
 function stripDiacritics(s) {
   return String(s || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "");
@@ -153,12 +155,14 @@ const CLITIC_SKIP = new Set([
   "mu", "mi", "ni", "na", "pa", "sa", "ka", "ug", "og", "ang", "si", "ku", "ta", "ba", "ra", "man", "nga", "ng", "ay", "uy"
 ]);
 
-// Classify a derived sub-section stem to determine how real Cebuano conjugates it!
-// Returns:
-//   "root"    -> normal root conjugation
-//   "p_base"  -> Wolff p- citation base (paN-, panag-, paniN-, pakig-, paki-) -> active uses m-/n- replacement!
-//   "pa_caus" -> pa- / paha- / pahi- / paka- causative base -> takes mupa-/magpa-/makapa-/pa-...-un/an/ipa-
-//   "skip"    -> already inflected or non-verbal derived heading (pag-, ma-, na-, ig-, in-, -un, -an, clitics)
+function isCrossRefSense(text) {
+  const t = String(text || "").trim();
+  if (!t) return true;
+  if (/^(?:=|see\s+|cf\.\s+|var\.\s*of\b|short\s+form\s+(?:of|for)\b|short\s+for\b)/i.test(t)) return true;
+  if (/^\(not\s+without\s+l\)$/i.test(t)) return true;
+  return false;
+}
+
 function classifySectionStem(hw, secHeading, rawSrcHeading) {
   const rootStem = cleanHead(hw);
   if (!secHeading) return { stem: rootStem, isRootLevel: true, mode: "root" };
@@ -170,6 +174,10 @@ function classifySectionStem(hw, secHeading, rawSrcHeading) {
   const fPlain = foldPlain(firstHead);
   const rPlain = foldPlain(rootStem);
   if (fPlain === rPlain) {
+    // Preserve shifted-stress derived stems (e.g. pálit vs palit, tulug vs túlug, lákat vs lakat)!
+    if (firstHead.normalize("NFC") !== rootStem.normalize("NFC")) {
+      return { stem: firstHead, isRootLevel: false, mode: "root" };
+    }
     return { stem: rootStem, isRootLevel: true, mode: "root" };
   }
   if (CLITIC_SKIP.has(fPlain) || fPlain.length < 3) {
@@ -178,9 +186,7 @@ function classifySectionStem(hw, secHeading, rawSrcHeading) {
 
   const rawH = String(rawSrcHeading || "").trim();
 
-  // Check raw Wolff affix notation first (ultra reliable!)
   if (/^(paN|panag|paniN|pakig|paki|pahiN)/i.test(rawH)) {
-    // Reject if already ends in -an / -un nominal/adj suffix (e.g. pangamahan)
     if (/(an|han|un|hun)$/i.test(fPlain) && !/(an|un)$/i.test(rPlain)) {
       return { stem: firstHead, isRootLevel: false, mode: "skip" };
     }
@@ -190,7 +196,6 @@ function classifySectionStem(hw, secHeading, rawSrcHeading) {
     return { stem: firstHead, isRootLevel: false, mode: "skip" };
   }
 
-  // Fallback check on expanded derived heading itself
   if (/^(pang|pam|panag|paning|panim|panin|pakig|paki)/i.test(fPlain) && !fPlain.startsWith(rPlain)) {
     if (/(an|han|un|hun)$/i.test(fPlain) && !/(an|un)$/i.test(rPlain)) {
       return { stem: firstHead, isRootLevel: false, mode: "skip" };
@@ -198,11 +203,9 @@ function classifySectionStem(hw, secHeading, rawSrcHeading) {
     return { stem: firstHead, isRootLevel: false, mode: "p_base" };
   }
   if (/^(pag-|gipa|gi|ma|na|mu|mi|mag|nag|maka|naka|ig-|in)/i.test(fPlain) && !fPlain.startsWith(rPlain.slice(0, 3))) {
-    // Allow genuine pa- / paha- / pahi- / paka- / hiN- stems, skip already-inflected stems
     return { stem: firstHead, isRootLevel: false, mode: "skip" };
   }
   if ((/(anan|unun|hanan|hunon)$/i.test(fPlain) || ((fPlain.endsWith("un") || fPlain.endsWith("an")) && !rPlain.endsWith("un") && !rPlain.endsWith("an"))) && fPlain.length > rPlain.length + 1) {
-    // Derived -un / -an / -anan adjective or locative noun (anayun, sudlunun, kan-anan, pangamahan)
     return { stem: firstHead, isRootLevel: false, mode: "skip" };
   }
 
@@ -228,7 +231,6 @@ function applyPrefix(pref, stem, shiftRight = false) {
   if (startsVowel && /[bcdfghklmnprstwyz]/.test(lastChar)) {
     return pref + "-" + s;
   }
-  // Hyphenate i- before i-initial stems (e.g. i-inum) to prevent awkward double-i unless oracle overrides
   if (pref === "i" && /^[iíì]/i.test(s)) {
     return "i-" + s;
   }
@@ -247,7 +249,6 @@ function applyCebSuffix(stem, suffix, forceShiftRight = false) {
   } else if (endsWithVowel) {
     base = base + "h";
   } else if (/[aiueoáíúéóàìùèò]d$/i.test(base)) {
-    // Intervocalic d -> r before vowel-initial suffixes -un / -an in spoken & written Cebuano
     base = base.slice(0, -1) + "r";
   }
   let out = base + suffix;
@@ -340,7 +341,6 @@ function lookupOracle(generated, baseStem, prefix, suffix, entryExMap, corpusMap
 }
 
 function makePrefForm(pref, stem, shiftRight, entryExMap, corpusMap, mode = "root") {
-  // Real Cebuano: p- citation bases (paN-, panag-, paniN-, pakig-, paki-) replace initial p with m-/n-
   if (mode === "p_base" && /^p/i.test(stem)) {
     const s = shiftRight ? stripAcuteAndCaron(stem) : stem;
     if (pref === "mu" || pref === "mag") {
@@ -354,13 +354,11 @@ function makePrefForm(pref, stem, shiftRight, entryExMap, corpusMap, mode = "roo
 }
 
 function makeSuffForm(pref, stem, suffix, shiftRight, entryExMap, corpusMap) {
-  if (stem.includes(" ")) return null; // Never attach Cebuano suffixes to multi-word loan phrases
+  if (stem.includes(" ")) return null;
   const base = pref ? applyPrefix(pref, stem, shiftRight) : stem;
   return lookupOracle(applyCebSuffix(base, suffix, shiftRight), stem, pref, suffix, entryExMap, corpusMap);
 }
 
-// Consistent paradigm syncope: if either form in a suffix pair (e.g. sudlan / gisudlan, laktan / gilaktan,
-// bayran / gibayran, masudlan / nasudlan) resolves to a syncopated stem, share that exact stem across BOTH!
 function makeSuffPair(pref1, pref2, stem, suffix, shiftRight, entryExMap, corpusMap) {
   if (stem.includes(" ")) return [];
   const f1 = makeSuffForm(pref1, stem, suffix, shiftRight, entryExMap, corpusMap);
@@ -377,7 +375,6 @@ function makeSuffPair(pref1, pref2, stem, suffix, shiftRight, entryExMap, corpus
   const len1 = foldPlain(b1).length;
   const len2 = foldPlain(b2).length;
 
-  // If one syncopated (shorter by >= 1 letter), propagate the shorter attested syncopated base to the partner!
   if (len1 < len2 && len1 >= 3) {
     const synced2 = applyPrefix(pref2, b1, false);
     return [f1, synced2];
@@ -389,30 +386,26 @@ function makeSuffPair(pref1, pref2, stem, suffix, shiftRight, entryExMap, corpus
   return [f1, f2];
 }
 
-// Strict spoken/written Cebuano morphological existence check
 function isValidCebuanoForm(form, stem) {
   if (!form || typeof form !== "string") return false;
   const f = form.trim();
   if (f.length < 3) return false;
   if (f.includes("--") || f.startsWith("-") || f.endsWith("-")) return false;
-  // Reject spaces combined with suffixation
   if (f.includes(" ") && /(un|an)$/i.test(foldPlain(f))) return false;
   const fp = foldPlain(f);
   const sp = foldPlain(stem);
-  // Reject impossible stacked inflectional prefixes (e.g. mupag-, nagmag-, gigi-, mumal-, iig-, iin-)
   if (/^(mu|mi|mag|nag|maka|naka|gi)(mu|mi|mag|nag|maka|naka|gi|pag)/i.test(fp)) return false;
   if (/^(mupang|mipang|mupanag|mipanag|mupaning|mipaning|mupakig|mipakig|mupaki|mipaki)/i.test(fp)) return false;
   if (/^(iig|iin)/i.test(fp) && !sp.startsWith("ig") && !sp.startsWith("in")) return false;
   if (/^(iig-|iin)/i.test(fp)) return false;
-  // Reject triple identical vowel
   if (/([aiu])\1\1/.test(fp)) return false;
   return true;
 }
 
 // ---------------------------------------------------------------------------
-// Wolff Verb Class Parser (Section 7.1 & 7.2) with Sense Tracking
+// Wolff Verb Class Parser (Section 7.1 & 7.2) with Per-Sense Tracking
 // ---------------------------------------------------------------------------
-function extractCodeItems(rawCode, stem, mode, senseText, entryExMap, corpusMap, vocabFormSet) {
+function extractCodeItems(rawCode, stem, mode, senseText, senseNum, entryExMap, corpusMap, vocabFormSet) {
   if (mode === "skip") return [];
   let clean = String(rawCode || "").replace(/[\[\]]/g, "").trim();
   if (!clean || !stem) return [];
@@ -432,9 +425,11 @@ function extractCodeItems(rawCode, stem, mode, senseText, entryExMap, corpusMap,
   }
 
   const items = [];
-  const push = (roleId, forms) => {
+  const push = (roleId, forms, isMutualHint = false) => {
     const cleanForms = [...new Set(forms.filter((f) => isValidCebuanoForm(f, stem)))];
-    if (cleanForms.length) items.push({ roleId, forms: cleanForms, senseText: senseText || "" });
+    if (cleanForms.length) {
+      items.push({ roleId, forms: cleanForms, senseText: senseText || "", senseNum: senseNum || "", isMutualHint });
+    }
   };
 
   // --- ACTIVE SIDE ---
@@ -461,7 +456,6 @@ function extractCodeItems(rawCode, stem, mode, senseText, entryExMap, corpusMap,
         if (mode !== "p_base") {
           push(1, [makePrefForm("mag", stem, sr, entryExMap, corpusMap, mode), makePrefForm("nag", stem, sr, entryExMap, corpusMap, mode)]);
         } else if (lacked.has("1")) {
-          // p_base lacking mu- still takes m-/n-
           push(1, [makePrefForm("mag", stem, sr, entryExMap, corpusMap, mode), makePrefForm("nag", stem, sr, entryExMap, corpusMap, mode)]);
         }
       }
@@ -475,8 +469,10 @@ function extractCodeItems(rawCode, stem, mode, senseText, entryExMap, corpusMap,
       if (hasN && mode === "root") {
         push(3, [makePrefForm("maN", stem, false, entryExMap, corpusMap), makePrefForm("naN", stem, false, entryExMap, corpusMap)]);
       }
+      // FIXED P1.1: Symmetric causative aspect pairs! NEVER emit asymmetric mupa- · nagpa-!
       if (hasBareP && mode === "root") {
-        push(4, [makePrefForm("mupa", stem, false, entryExMap, corpusMap), makePrefForm("nagpa", stem, false, entryExMap, corpusMap)]);
+        push(4, [makePrefForm("mupa", stem, false, entryExMap, corpusMap), makePrefForm("mipa", stem, false, entryExMap, corpusMap)]);
+        push(27, [makePrefForm("magpa", stem, false, entryExMap, corpusMap), makePrefForm("nagpa", stem, false, entryExMap, corpusMap)]);
       }
     } else if (type === "B") {
       const hasMu = !lacked.has("1") || sDigits.has("1");
@@ -516,16 +512,16 @@ function extractCodeItems(rawCode, stem, mode, senseText, entryExMap, corpusMap,
       const hasMakig = !lacked.has("3");
       if (hasMag) {
         const sr = sDigits.has("1");
-        push(8, [makePrefForm("mag", stem, sr, entryExMap, corpusMap), makePrefForm("nag", stem, sr, entryExMap, corpusMap)]);
+        push(8, [makePrefForm("mag", stem, sr, entryExMap, corpusMap), makePrefForm("nag", stem, sr, entryExMap, corpusMap)], true);
       }
       if (hasMakig) {
-        push(9, [makePrefForm("makig", stem, false, entryExMap, corpusMap), makePrefForm("nakig", stem, false, entryExMap, corpusMap)]);
+        push(9, [makePrefForm("makig", stem, false, entryExMap, corpusMap), makePrefForm("nakig", stem, false, entryExMap, corpusMap)], true);
       }
       if (hasMagka) {
-        push(7, [makePrefForm("magka", stem, false, entryExMap, corpusMap), makePrefForm("nagka", stem, false, entryExMap, corpusMap)]);
+        push(7, [makePrefForm("magka", stem, false, entryExMap, corpusMap), makePrefForm("nagka", stem, false, entryExMap, corpusMap)], true);
       }
       if (!hasMag && !hasMakig && !hasMagka) {
-        push(7, [makePrefForm("magka", stem, false, entryExMap, corpusMap), makePrefForm("nagka", stem, false, entryExMap, corpusMap)]);
+        push(7, [makePrefForm("magka", stem, false, entryExMap, corpusMap), makePrefForm("nagka", stem, false, entryExMap, corpusMap)], true);
       }
     }
   }
@@ -545,8 +541,6 @@ function extractCodeItems(rawCode, stem, mode, senseText, entryExMap, corpusMap,
         push(11, [makeSuffForm("", stem, "un", false, entryExMap, corpusMap), makePrefForm("gi", stem, false, entryExMap, corpusMap)]);
       } else {
         push(10, [makeSuffForm("", stem, "un", false, entryExMap, corpusMap), makePrefForm("gi", stem, false, entryExMap, corpusMap)]);
-        // Wolff Sec 7.21: Class a verbs also occur with local -an! Include whenever attested in Wolff or vocab
-        // so primary senses (like inum -> inuman, lútù -> lutúan, sulud -> sudlan) claim their local passive cleanly!
         if (!hasExplicitB) {
           const locPair = makeSuffPair("", "gi", stem, "an", false, entryExMap, corpusMap);
           if (locPair.some((f) => {
@@ -585,7 +579,6 @@ function extractCodeItems(rawCode, stem, mode, senseText, entryExMap, corpusMap,
         push(13, localBase());
       }
 
-      // Wolff Sec 7.221: Class b verbs (unless b(1)) also occur with instrumental/conveyance i- (e.g. báyad -> ibáyad · gibáyad)!
       if (!hasExplicitC && !rest.includes("(1)")) {
         const iForm = makePrefForm("i", stem, false, entryExMap, corpusMap);
         const giForm = makePrefForm("gi", stem, false, entryExMap, corpusMap);
@@ -618,7 +611,6 @@ function extractCodeItems(rawCode, stem, mode, senseText, entryExMap, corpusMap,
         push(22, convPot());
       } else {
         push(19, convBase());
-        // Wolff Sec 7.23: Class c verbs (unless c6) also take local -an (e.g. hátag -> hatágan · gihatágan)!
         if (!hasExplicitB && !rest.includes("6")) {
           const locPair = makeSuffPair("", "gi", stem, "an", false, entryExMap, corpusMap);
           if (locPair.some((f) => {
@@ -636,88 +628,208 @@ function extractCodeItems(rawCode, stem, mode, senseText, entryExMap, corpusMap,
 }
 
 // ---------------------------------------------------------------------------
-// English Sense Extraction & Conjugation Engine
+// English Sense Extraction & Grammatical Conjugation Engine (Hardened)
 // ---------------------------------------------------------------------------
 const BAD_START_WORDS = new Set([
   "when", "if", "where", "while", "after", "before", "until", "unless", "because", "although",
   "with", "without", "in", "on", "at", "by", "from", "for", "of", "about", "as", "into", "onto",
-  "the", "this", "that", "these", "those", "which", "who", "whom", "whose", "what", "how", "why",
-  "not", "no", "never", "only", "just", "also", "very", "too", "so", "than", "then", "there", "here"
+  "the", "a", "an", "this", "that", "these", "those", "which", "who", "whom", "whose", "what",
+  "how", "why", "not", "no", "never", "only", "just", "also", "very", "too", "so", "than", "then",
+  "there", "here", "one", "some", "any", "each", "every", "all", "both", "much", "many", "such",
+  "to", "up", "down", "out", "off", "over", "under", "through", "between", "among", "s", "st", "so"
 ]);
 
 const DANGLING_END_WORDS = new Set([
   "a", "an", "the", "of", "in", "on", "at", "to", "for", "with", "by", "from", "into", "onto",
   "between", "among", "through", "over", "under", "about", "as", "and", "or", "but", "that",
-  "this", "his", "her", "its", "their", "one's", "ones", "some", "any", "such", "so"
+  "this", "his", "her", "its", "their", "one's", "ones", "some", "any", "such", "so", "be", "s"
 ]);
 
-function cleanSenseToVerbPhrase(rawSense) {
+// Past participles (regular -ed/-en + irregulars) so we NEVER emit "was made [verb]ed" or "be made broken"
+const IRREG_PP_SET = new Set([
+  "awoken", "beaten", "become", "begun", "bent", "bitten", "bled", "blown", "born", "borne",
+  "bought", "bound", "broken", "brought", "built", "burnt", "burst", "caught", "chosen", "clung",
+  "come", "cost", "crept", "cut", "dealt", "done", "drawn", "dreamt", "driven", "drunk", "dug",
+  "eaten", "fallen", "fed", "felt", "fled", "flown", "forbidden", "forgotten", "forgiven", "fought",
+  "found", "frozen", "given", "gone", "got", "gotten", "ground", "grown", "had", "heard", "held",
+  "hidden", "hit", "hung", "hurt", "kept", "knelt", "known", "laid", "lain", "led", "left", "lent",
+  "let", "lit", "lost", "made", "meant", "met", "paid", "put", "read", "ridden", "risen", "run",
+  "rung", "said", "sat", "seen", "sent", "set", "shaken", "shed", "shone", "shook", "shot", "shown",
+  "shrunk", "shut", "slept", "slid", "slung", "sold", "sought", "sown", "spent", "spilt", "split",
+  "spoken", "spread", "sprung", "spun", "stood", "stolen", "stuck", "stung", "struck", "strung",
+  "stuck", "sung", "sunk", "sworn", "swept", "swollen", "swum", "swung", "taken", "taught", "thrown",
+  "told", "torn", "understood", "wet", "woken", "won", "worn", "wound", "woven", "written"
+]);
+
+function looksLikePastParticiple(word) {
+  const w = String(word || "").toLowerCase();
+  if (!w) return false;
+  if (IRREG_PP_SET.has(w)) return true;
+  if (w.length >= 4 && /(?:ed|en)$/.test(w) && !/^(?:red|bed|fed|wed|shed|pen|ten|men|hen|den|open|even|often|green|keen|teen|wooden|golden|woolen|silken|linen|leaden|sudden|sullen|barren|alien|common|human|woman|clean)$/.test(w)) {
+    return true;
+  }
+  return false;
+}
+
+// Intransitive / motion / stative verbs that MUST NOT take "will become [pp]" or "will get [pp]"
+const INTRANSITIVE_VERBS = new Set([
+  "go", "come", "sleep", "walk", "run", "sit", "stand", "live", "stay", "fall", "arrive", "leave",
+  "cry", "weep", "laugh", "smile", "talk", "speak", "chat", "work", "play", "swim", "fly", "jump",
+  "leap", "hop", "dance", "sing", "wait", "rest", "die", "wake", "awake", "rise", "sink", "flow",
+  "blow", "shine", "rain", "spin", "revolve", "congeal", "coagulate", "curdle", "bloom", "blossom",
+  "sprout", "grow", "appear", "disappear", "vanish", "happen", "occur", "exist", "belong", "agree",
+  "differ", "quarrel", "fight", "argue", "meet", "gather", "assemble", "kneel", "bow", "stoop",
+  "crawl", "creep", "breathe", "cough", "sneeze", "vomit", "yawn", "snore", "shiver", "tremble",
+  "ache", "hurt", "itch", "bleed", "sweat", "stink", "smell", "taste", "sound", "look", "seem",
+  "pause", "stop", "cease", "continue", "last", "endure", "pass", "depart", "return", "enter",
+  "exit", "ascend", "descend", "climb", "fall", "slip", "slide", "roll", "float", "drift", "hang",
+  "lean", "lie", "recline", "crouch", "squat", "stroll", "wander", "roam", "travel", "hurry",
+  "rush", "linger", "hesitate", "flee", "escape", "retreat", "advance", "proceed", "act", "behave",
+  "react", "respond", "reply", "answer", "listen", "hear", "see", "watch", "gaze", "stare", "peep",
+  "think", "wonder", "dream", "pray", "mourn", "grieve", "rejoice", "suffer", "struggle", "strive",
+  "try", "attempt", "succeed", "fail", "win", "lose", "earn", "engage", "participate", "join",
+  "compete", "cooperate", "collaborate", "communicate", "converse", "whisper", "shout", "yell",
+  "scream", "bark", "howl", "crow", "chirp", "buzz", "ring", "echo", "resound", "drip", "leak",
+  "overflow", "boil", "simmer", "smoke", "glow", "flicker", "flash", "fade", "wither", "rot",
+  "decay", "rust", "swell", "shrink", "expand", "contract", "stretch", "bend", "twist", "turn",
+  "move", "shift", "stir", "shake", "vibrate", "wobble", "sway", "swing", "bounce", "rebound",
+  "dwell", "reside", "settle", "camp", "lodge", "board", "ride", "drive", "sail", "row", "paddle",
+  "dive", "plunge", "wade", "skate", "ski", "march", "parade", "tiptoe", "stagger", "stumble",
+  "trip", "limp", "crawl", "climb", "perch", "nest", "roost", "flock", "swarm", "gather", "part"
+]);
+
+const LIKELY_NON_VERB_START = new Set([
+  "happy", "glad", "sad", "angry", "afraid", "scared", "ashamed", "shy", "tired", "hungry", "thirsty",
+  "full", "sick", "ill", "weak", "strong", "big", "large", "small", "tiny", "long", "short", "tall", "high",
+  "low", "wide", "narrow", "deep", "shallow", "thick", "thin", "heavy", "light", "hard", "soft",
+  "hot", "warm", "cold", "cool", "wet", "sweet", "salty", "sour", "bitter", "spicy", "good", "bad",
+  "beautiful", "pretty", "ugly", "dirty", "old", "young", "new", "fat", "rich", "poor", "difficult",
+  "easy", "fast", "quick", "slow", "red", "white", "black", "yellow", "blue", "green", "dark", "bright",
+  "quiet", "noisy", "loud", "early", "late", "near", "far", "many", "plentiful", "few", "straight",
+  "crooked", "smooth", "rough", "sharp", "dull", "familiar", "aware", "alive", "dead", "ready", "busy",
+  "dizzy", "drunk", "sleepy", "awake", "free", "safe", "sure", "true", "false", "wrong", "right",
+  "nimble", "agile", "cunning", "sly", "visible", "invisible", "clear", "clean", "dry", "loose", "tight",
+  "ripe", "raw", "cooked", "tender", "crazy", "mad", "calm", "gentle", "kind", "cruel", "brave", "proud",
+  "humble", "polite", "rude", "lazy", "diligent", "smart", "clever", "wise", "foolish", "stupid",
+  "patient", "impatient", "jealous", "envious", "lonely", "bored", "excited", "nervous", "worried",
+  "anxious", "confused", "surprised", "shocked", "amazed", "pleased", "satisfied", "content",
+  "pregnant", "naked", "bare", "empty", "crowded", "steep", "flat", "round", "square", "pointed",
+  "blunt", "slippery", "sticky", "oily", "greasy", "muddy", "dusty", "smoky", "foggy", "cloudy",
+  "sunny", "windy", "rainy", "stormy", "calm", "fresh", "stale", "rotten", "spoiled", "fragrant",
+  "smelly", "itchy", "sore", "painful", "numb", "blind", "deaf", "mute", "lame", "bald", "hairy"
+]);
+
+function expandWolffAbbrevs(str) {
+  return String(str || "")
+    .replace(/(^|[^\w])s\.o\.\s*[’']s(?=$|[\s,.;:!?)])/g, "$1someone’s")
+    .replace(/(^|[^\w])s\.t\.\s*[’']s(?=$|[\s,.;:!?)])/g, "$1something’s")
+    .replace(/(^|[^\w])s\.o\.(?=$|[\s,.;:!?)’'"])/g, "$1someone")
+    .replace(/(^|[^\w])s\.t\.?(?=$|[\s,.;:!?)’'"])/g, "$1something")
+    .replace(/(^|[^\w])s\.w\.(?=$|[\s,.;:!?)’'"])/g, "$1somewhere")
+    .replace(/(^|[^\w])k\.o\.(?=$|[\s,.;:!?)’'"])/g, "$1kind of")
+    .replace(/(^|[^\w])esp\.(?=$|[\s,.;:!?)’'"])/g, "$1especially")
+    .replace(/(^|[^\w])usu\.(?=$|[\s,.;:!?)’'"])/g, "$1usually")
+    .replace(/(^|[^\w])lit\.(?=$|[\s,.;:!?)’'"])/g, "$1literally");
+}
+
+function cleanSenseToVerbPhrase(rawSense, preferTransitive = false) {
   let s = String(rawSense || "").trim();
-  if (!s) return "";
-  // Expand Wolff abbreviations
-  s = s
-    .replace(/(^|[^\w])s\.o\.(?=$|[\s,.;:!?)])/g, "$1someone")
-    .replace(/(^|[^\w])s\.t\.(?=$|[\s,.;:!?)])/g, "$1something")
-    .replace(/(^|[^\w])s\.w\.(?=$|[\s,.;:!?)])/g, "$1somewhere")
-    .replace(/(^|[^\w])k\.o\.(?=$|[\s,.;:!?)])/g, "$1kind of")
-    .replace(/(^|[^\w])esp\.(?=$|[\s,.;:!?)])/g, "$1especially")
+  if (!s || isCrossRefSense(s)) return "";
+
+  s = expandWolffAbbrevs(s)
     .replace(/\([^)]*\)/g, " ")
     .replace(/\[[^\]]*\]/g, " ")
     .replace(/\s+/g, " ")
     .trim();
 
-  // Strip leading sense numbers (e.g. "1 live together", "2a walk") & labels ("in weaving:", "fig.:")
+  // Strip leading sense numbers & register labels
   s = s.replace(/^\d+[a-z]?\s+/i, "");
-  s = s.replace(/^(?:in\s+[a-z\s]{2,20}|of\s+[a-z\s]{2,20}|fig\.?|slang|colloq\.?|humorous|lit\.?|naut\.?|arch\.?|rare):\s*/i, "");
+  s = s.replace(/^(?:in\s+[a-z\s]{2,24}|of\s+[a-z\s]{2,24}|fig\.?|slang|colloq\.?|humorous|literally|lit\.?|naut\.?|arch\.?|rare|dialectal|euphemism):\s*/i, "");
   s = s.replace(/^\d+[a-z]?\s+/i, "");
 
   // Handle Wolff's "for [subject] to [verb...]" pattern -> extract "[verb...]"
-  const forToM = s.match(/^for\s+[^,.;]{2,45}?\s+to\s+(.+)$/i);
+  const forToM = s.match(/^for\s+[^,.;]{2,65}?\s+to\s+(.+)$/i);
   if (forToM) s = forToM[1].trim();
 
-  // Strip leading "to "
+  // Strip leading "to " and English perfect/modal auxiliaries ("have entered" -> "enter", "can be done" -> "")
   s = s.replace(/^to\s+/i, "");
+  if (/^(?:can|could|may|might|must|shall|should|will|would)\b/i.test(s)) return "";
+  s = s.replace(/^have\s+(?:the\s+\w+\s+)?/i, (full) => (/\bhave\s+a\s+miscarriage\b/i.test(s) ? full : ""));
+  // Strip trailing subordinate clauses ("when his stock runs out", "if ...", "because ...")
+  s = s.replace(/\s+\b(?:when|while|if|unless|until|because|although|though|before|after|where|which|who|whom|whose|that)\b.*$/i, "").trim();
 
   // Take first clause before ; or : or .
   s = s.split(/[;:.]/)[0].trim();
 
-  // Handle "be, become X" -> "be X"
-  s = s.replace(/^be,\s*become\s+/i, "be ");
-  s = s.replace(/^become,\s*make\s+/i, "become ");
+  // Fix common Wolff compound copula / inchoative phrasing BEFORE comma splitting!
+  s = s.replace(/^(?:be|get|come|turn out),\s*(?:become|get)\s+/i, "become ");
+  s = s.replace(/^be,\s*become\s+/i, "become ");
+  s = s.replace(/^become,\s*make\s+/i, preferTransitive ? "make " : "become ");
+  s = s.replace(/^(?:get|come|grow|turn out)\s+to\s+be\s+/i, "become ");
+  s = s.replace(/^(?:get|become)\s+(?:to\s+)/i, "");
 
-  // Keep first comma-separated alternative
-  const commaParts = s.split(/,\s*/);
-  if (commaParts.length > 1) {
-    s = commaParts[0].trim();
+  // Fix Wolff shared-complement comma patterns like:
+  //   "go, put to sleep" -> active: "go to sleep" / passive: "put to sleep"
+  //   "make, sew into mourning clothes" -> "sew into mourning clothes"
+  //   "climb, bring down" -> active: "climb down" / passive: "bring down"
+  //   "arrive, reach a place" -> passive: "reach a place"
+  const sharedM = s.match(/^([a-z]+),\s*([a-z]+)\s+((?:to|into|in|on|at|out|up|down|off|away|over|back|through|for|with|from|of|by|together|apart)\b.*)$/i);
+  if (sharedM) {
+    const [, v1, v2, comp] = sharedM;
+    const chosenV = (preferTransitive || /^(?:make|be|get|do)$/.test(v1.toLowerCase())) ? v2 : v1;
+    s = `${chosenV} ${comp}`;
+  } else {
+    const commaParts = s.split(/,\s*/);
+    if (commaParts.length > 1) {
+      const p0 = commaParts[0].trim();
+      const p1 = commaParts[1].trim();
+      const p0First = p0.split(/\s+/)[0].toLowerCase();
+      if (preferTransitive && INTRANSITIVE_VERBS.has(p0First) && p1.length >= 3 && !INTRANSITIVE_VERBS.has(p1.split(/\s+/)[0].toLowerCase())) {
+        s = p1;
+      } else if (/^(?:go|come|put|get|make|do|be)$/i.test(p0) && p1.split(/\s+/).length >= 2) {
+        s = p1;
+      } else {
+        s = p0;
+      }
+    }
   }
 
-  // Remove generic object placeholders WITHOUT erasing the complement that follows (so "make someone happy" -> "make happy"!)
+  // Strip generic placeholder pronouns cleanly (preserving complements like "make [someone] happy" -> "make happy")
   s = s
+    .replace(/\b(?:someone|something|somewhere)[’']s\b/gi, "")
     .replace(/\b(?:someone|something|somewhere)\s+or\s+(?:someone|something|somewhere)\b/gi, "")
-    .replace(/\b(?:someone|something|somewhere|one's|oneself)\b/gi, "")
+    .replace(/\b(?:someone|something|somewhere|one[’']s|oneself)\b/gi, "")
     .replace(/\s+/g, " ")
-    .replace(/[.,;:]+$/, "")
+    .replace(/[.,;:!?"]+$/, "")
     .trim();
 
-  // Strip Cebuano words with diacritics (e.g. "dílì") that sometimes appear in Wolff English glosses
+  // Strip Cebuano accented tokens that sometimes appear inline in Wolff glosses
   const rawWords = s.split(/\s+/).filter(Boolean);
   let words = [];
   for (const w of rawWords) {
-    if (/[àáìíùúâîûÀÁÌÍÙÚ]/.test(w)) break;
-    words.push(w);
+    if (/[àáìíùúâîûÀÁÌÍÙÚǎǐǔ]/.test(w)) break;
+    const cleanW = w.replace(/^[^a-zA-Z]+|[^a-zA-Z'-]+$/g, "");
+    if (!cleanW) continue;
+    words.push(cleanW);
   }
   if (!words.length || BAD_START_WORDS.has(words[0].toLowerCase()) || /^\d/.test(words[0])) {
     return "";
   }
-
-  // Keep up to 3-4 words cleanly, trimming any dangling trailing prepositions/articles/conjunctions
+  if (words[0].length < 2) return "";
+  // Avoid chopping idiomatic "now and then" -> "every now"
   if (words.length > 4) {
-    words = words.slice(0, 4);
+    if (words.slice(0, 5).join(" ").toLowerCase().endsWith("now and then")) {
+      words = words.slice(0, 5);
+    } else {
+      words = words.slice(0, 4);
+    }
   }
   while (words.length > 1 && DANGLING_END_WORDS.has(words[words.length - 1].toLowerCase())) {
     words.pop();
   }
-  return words.join(" ").toLowerCase();
+  const out = words.join(" ").toLowerCase().trim();
+  if (!out || BAD_START_WORDS.has(out.split(/\s+/)[0])) return "";
+  return out;
 }
 
 function inflectEnWord(v, form) {
@@ -731,6 +843,7 @@ function inflectEnWord(v, form) {
   }
   if (form === "base") return w;
   if (form === "past" || form === "pp") {
+    if (w.length >= 4 && w.endsWith("ed")) return w;
     if (w.endsWith("e")) return w + "d";
     if (/[bcdfghjklmnpqrstvwxz]y$/.test(w)) return w.slice(0, -1) + "ied";
     if (w.length <= 5 && /^[bcdfghjklmnpqrstvwxz]*[aeiou][bcdfgklmnprstz]$/.test(w) && !/[wxy]$/.test(w)) {
@@ -749,135 +862,340 @@ function inflectEnWord(v, form) {
   return w;
 }
 
-// Check if phrase starts with an adjective/noun rather than a verb (e.g. "happy", "red", "doctor")
-const LIKELY_NON_VERB_START = new Set([
-  "happy", "glad", "sad", "angry", "afraid", "scared", "ashamed", "shy", "tired", "hungry", "thirsty",
-  "full", "sick", "weak", "strong", "big", "large", "small", "tiny", "long", "short", "tall", "high",
-  "low", "wide", "narrow", "deep", "shallow", "thick", "thin", "heavy", "light", "hard", "soft",
-  "hot", "warm", "cold", "cool", "wet", "sweet", "salty", "sour", "bitter", "spicy", "good", "bad",
-  "beautiful", "pretty", "ugly", "dirty", "old", "young", "new", "fat", "rich", "poor", "difficult",
-  "easy", "fast", "quick", "slow", "red", "white", "black", "yellow", "blue", "green", "dark", "bright",
-  "quiet", "noisy", "loud", "early", "late", "near", "far", "many", "plentiful", "few", "straight",
-  "crooked", "smooth", "rough", "sharp", "dull", "familiar", "aware", "alive", "dead", "ready", "busy",
-  "dizzy", "drunk", "sleepy", "awake", "free", "safe", "sure", "true", "false", "wrong", "right",
-  "a", "an", "the", "one", "some"
-]);
-
 function normalizeVerbBase(phrase) {
-  if (!phrase) return { head: "do", rest: "", isAdj: false, isBe: false };
+  if (!phrase) return { head: "", rest: "", isAdj: false, isBe: false, isBePP: false, isIntrans: false };
   const parts = phrase.split(/\s+/).filter(Boolean);
-  if (!parts.length) return { head: "do", rest: "", isAdj: false, isBe: false };
+  if (!parts.length) return { head: "", rest: "", isAdj: false, isBe: false, isBePP: false, isIntrans: false };
   const first = parts[0].toLowerCase();
-  if (first === "be" || first === "become" || first === "get") {
-    return { head: first, rest: parts.slice(1).join(" "), isAdj: parts.length > 1, isBe: true };
+  const restParts = parts.slice(1);
+  const rest = restParts.join(" ");
+
+  if (first === "be" || first === "become") {
+    if (!rest) return { head: "", rest: "", isAdj: false, isBe: false, isBePP: false, isIntrans: false };
+    const r0 = restParts[0].toLowerCase();
+    if (/^(?:to|by|from|for|of|with|at|in|on|into|onto)$/.test(r0)) {
+      if (r0 === "to" && restParts.length >= 2) {
+        return normalizeVerbBase(restParts.slice(1).join(" "));
+      }
+      return { head: "", rest: "", isAdj: false, isBe: false, isBePP: false, isIntrans: false };
+    }
+    const isBePP = looksLikePastParticiple(r0);
+    return { head: first, rest, isAdj: !isBePP, isBe: true, isBePP, isIntrans: true };
+  }
+  if (first === "get" && restParts.length >= 1) {
+    const r0 = restParts[0].toLowerCase();
+    if (LIKELY_NON_VERB_START.has(r0) || looksLikePastParticiple(r0)) {
+      const isBePP = looksLikePastParticiple(r0);
+      return { head: "become", rest, isAdj: !isBePP, isBe: true, isBePP, isIntrans: true };
+    }
   }
   if (LIKELY_NON_VERB_START.has(first)) {
-    return { head: "be", rest: phrase, isAdj: true, isBe: true };
+    return { head: "be", rest: phrase, isAdj: true, isBe: true, isBePP: false, isIntrans: true };
   }
-  return { head: first, rest: parts.slice(1).join(" "), isAdj: false, isBe: false };
+  return {
+    head: first,
+    rest,
+    isAdj: false,
+    isBe: false,
+    isBePP: false,
+    isIntrans: INTRANSITIVE_VERBS.has(first),
+  };
 }
 
-function buildEnglishForRow(phrase, roleId, forms) {
-  const { head, rest, isAdj, isBe } = normalizeVerbBase(phrase);
+// Strict post-validation gate blocking EVERY known ungrammatical English template!
+const BROKEN_EN_PATTERNS = [
+  /\b(?:will|can|was|were)\s+be\s+(?:to|a|an|the|by|in|on|at|for|from|of|with|into|onto)\b/i,
+  /\b(?:be|was|were)\s+made\s+[a-z]+(?:ed|en)\b/i,
+  /\b(?:be|was|were)\s+made\s+(?:a|an|the|to|in|on|at|by|for|of|with)\b/i,
+  /\b(?:will|can|to)\s+make\s+(?:be|become|get|make|a|an|the|to)\b/i,
+  /\bmade\s+(?:be|become|get|make)\b/i,
+  /\b(?:will|can)\s+get\s+(?:went|came|became|was|were|had|did|slept|ran|sat|stood|fell|flew|grew|knew|saw|spoke|wrote|ate|drank|died|lived|worked|walked|met|arrived|left|stayed|cried|laughed)\b/i,
+  /\b(?:be|was|were)\s+(?:been|became|went|came|slept|died|lived|ran|sat|stood|cried|laughed|arrived|departed|canned|had)\b/i,
+  /\bwill\s+become\s+(?:gone|come|slept|died|walked|run|sat|stood|cried|laughed|arrived|met|been)\b/i,
+  /\btogether\s+together\b/i,
+  /[a-z]eded\b/i,
+  /(?:^|\s)s(?:\s|$|[·.,;])/,
+];
+
+function isCleanEnglishGloss(en) {
+  if (!en || typeof en !== "string") return false;
+  const t = en.trim();
+  if (t.length < 3) return false;
+  for (const re of BROKEN_EN_PATTERNS) {
+    if (re.test(t)) return false;
+  }
+  return true;
+}
+
+const SHORT_ROLE_FALLBACK_EN = {
+  0: "will do · did",
+  1: "will do · is/was doing",
+  2: "can do · managed to do",
+  3: "will do (repeatedly) · did (repeatedly)",
+  4: "will have someone do · had someone do",
+  5: "can cause to do · caused to do",
+  6: "will become so · became so",
+  7: "will gradually become so · became so",
+  8: "will do together · did together",
+  9: "will do with someone · did with someone",
+  10: "will be done · was done",
+  11: "will be affected · was affected",
+  12: "can be done · was done",
+  13: "will be done at/for · was done at/for",
+  14: "can be done at/to · was done at/to",
+  15: "happened to be affected · was affected",
+  16: "will be done because of · was done because of",
+  17: "will be overtaken/affected · was overtaken/affected",
+  18: "will be partly affected · was partly affected",
+  19: "will be moved/used · was moved/used",
+  20: "will be used for · was used for",
+  21: "can be moved/used · was moved/used",
+  22: "will cause this state · caused this state",
+  23: "will do · is/was doing",
+  24: "will be done at/for · was done at/for",
+  25: "will be done at/for · was done at/for",
+  26: "will become / can be · became / was",
+  27: "will have someone do · is/was having someone do",
+};
+
+function buildEnglishForRow(rawSense, fallbackGloss, roleId, forms, isMutualHint = false) {
+  const isPassiveRow = roleId >= 10 && roleId !== 23 && roleId !== 26 && roleId !== 27;
+  const phrase =
+    cleanSenseToVerbPhrase(rawSense, isPassiveRow) ||
+    cleanSenseToVerbPhrase(fallbackGloss, isPassiveRow) ||
+    "";
+  const singleForm = forms.length === 1;
+
+  if (!phrase) {
+    const fb = SHORT_ROLE_FALLBACK_EN[roleId] || "will do · did";
+    return singleForm ? fb.split(" · ")[0] : fb;
+  }
+
+  const { head, rest, isAdj, isBe, isBePP, isIntrans } = normalizeVerbBase(phrase);
+  if (!head) {
+    const fb = SHORT_ROLE_FALLBACK_EN[roleId] || "will do · did";
+    return singleForm ? fb.split(" · ")[0] : fb;
+  }
+
   const join = (h, r) => (r ? `${h} ${r}` : h);
   const baseP = join(head, rest);
   const pastP = join(inflectEnWord(head, "past"), rest);
   const ppP = join(inflectEnWord(head, "pp"), rest);
   const ingP = join(inflectEnWord(head, "ing"), rest);
 
-  // Clean passive phrase: avoid "be been happy" -> "be made happy"
-  const passiveBase = isBe ? (rest ? `be made ${rest}` : "be done") : `be ${ppP}`;
-  const passivePast = isBe ? (rest ? `was made ${rest}` : "was done") : `was ${ppP}`;
+  // Clean passive phrase:
+  //   - If already "be [past participle]" (e.g. "be broken", "be filled"): "be broken" / "was broken" (NEVER "be made broken"!)
+  //   - If "be [adjective]" (e.g. "be nimble", "be clean"): "be made nimble" / "was made nimble"
+  //   - If normal transitive verb: "be [pp]" / "was [pp]"
+  //   - If intransitive verb (e.g. "go to sleep", "walk", "run"): clean passive fallback
+  let passiveBase = `be ${ppP}`;
+  let passivePast = `was ${ppP}`;
+  if (isBePP) {
+    passiveBase = `be ${rest}`;
+    passivePast = `was ${rest}`;
+  } else if (isBe) {
+    if (rest && !/^(?:a|an|the|to)\b/.test(rest)) {
+      passiveBase = `be made ${rest}`;
+      passivePast = `was made ${rest}`;
+    } else {
+      passiveBase = "be done";
+      passivePast = "was done";
+    }
+  } else if (isIntrans) {
+    if (/^(?:go|come|sleep|die|live|stay|arrive|depart|sit|stand|cry|laugh|appear|disappear|happen|occur|exist|fall|congeal|spin)$/.test(head)) {
+      passiveBase = "be acted on";
+      passivePast = "was acted on";
+    }
+  }
 
-  const singleForm = forms.length === 1;
-
+  let out = "";
   switch (roleId) {
     case 0: // mu- · mi-
-      if (isAdj && head === "be") {
-        return singleForm ? `will become ${rest}` : `will become ${rest} · became ${rest}`;
+      if (isBe && rest) {
+        out = singleForm ? `will become ${rest}` : `will become ${rest} · became ${rest}`;
+      } else {
+        out = singleForm ? `will ${baseP}` : `will ${baseP} · ${pastP}`;
       }
-      return singleForm ? `will ${baseP}` : `will ${baseP} · ${pastP}`;
+      break;
     case 1: // mag- · nag-
-      if (isAdj && head === "be") {
-        return singleForm ? `will be ${rest}` : `will be ${rest} · is/was ${rest}`;
+      if (isBe && rest) {
+        out = singleForm ? `will be ${rest}` : `will be ${rest} · is/was ${rest}`;
+      } else {
+        out = singleForm ? `will ${baseP}` : `will ${baseP} · is/was ${ingP}`;
       }
-      return singleForm ? `will ${baseP}` : `will ${baseP} · is/was ${ingP}`;
+      break;
     case 23: // mag-/nag- ongoing or mutual
-      return singleForm ? `will ${baseP} (together)` : `will ${baseP} · is/was ${ingP}`;
+      if (isBe && rest) {
+        out = singleForm ? `will be ${rest}` : `will be ${rest} · is/was ${rest}`;
+      } else {
+        out = singleForm ? `will ${baseP} (together)` : `will ${baseP} · is/was ${ingP}`;
+      }
+      break;
     case 2: // maka- · naka-
-      return singleForm ? `can ${baseP}` : `can ${baseP} · managed to ${baseP}`;
+      if (isBe && rest) {
+        out = singleForm ? `can become ${rest}` : `can become ${rest} · managed to become ${rest}`;
+      } else {
+        out = singleForm ? `can ${baseP}` : `can ${baseP} · managed to ${baseP}`;
+      }
+      break;
     case 3: // maN- · naN-
-      return singleForm ? `will ${baseP} (often/many)` : `will ${baseP} · ${pastP} (often/many)`;
-    case 4: // mupa- · nagpa-
-      if (head === "make" || head === "cause" || head === "let") {
-        return singleForm ? `will ${baseP}` : `will ${baseP} · ${pastP}`;
+      if (isBe && rest) {
+        out = singleForm ? `will become ${rest} (often)` : `will become ${rest} · became ${rest} (often)`;
+      } else {
+        out = singleForm ? `will ${baseP} (often/many)` : `will ${baseP} · ${pastP} (often/many)`;
       }
-      return singleForm ? `will have ${ppP}` : `will make ${baseP} · made ${baseP}`;
+      break;
+    case 4: // mupa- · mipa- (punctual causative)
+      if (isBe && rest && !isBePP && !/^(?:a|an|the|to)\b/.test(rest)) {
+        out = singleForm ? `will make ${rest}` : `will make ${rest} · made ${rest}`;
+      } else if (isBe && rest) {
+        out = singleForm ? `will cause to be ${rest}` : `will cause to be ${rest} · caused to be ${rest}`;
+      } else if (head === "make" || head === "cause" || head === "let" || head === "have") {
+        out = singleForm ? `will ${baseP}` : `will ${baseP} · ${pastP}`;
+      } else {
+        out = singleForm ? `will have someone ${baseP}` : `will have someone ${baseP} · had someone ${baseP}`;
+      }
+      break;
+    case 27: // magpa- · nagpa- (durative causative)
+      if (isBe && rest && !isBePP && !/^(?:a|an|the|to)\b/.test(rest)) {
+        out = singleForm ? `will make ${rest}` : `will make ${rest} · is/was making ${rest}`;
+      } else if (isBe && rest) {
+        out = singleForm ? `will cause to be ${rest}` : `will cause to be ${rest} · is/was causing to be ${rest}`;
+      } else if (head === "make" || head === "cause" || head === "let" || head === "have") {
+        out = singleForm ? `will ${baseP}` : `will ${baseP} · is/was ${ingP}`;
+      } else {
+        out = singleForm ? `will have someone ${baseP}` : `will have someone ${baseP} · is/was having someone ${baseP}`;
+      }
+      break;
     case 5: // makapa- · nakapa-
-      if (head === "make" || head === "cause" || head === "let") {
-        return singleForm ? `can ${baseP}` : `can ${baseP} · managed to ${baseP}`;
+      if (isBe && rest && !isBePP && !/^(?:a|an|the|to)\b/.test(rest)) {
+        out = singleForm ? `can make ${rest}` : `can make ${rest} · made ${rest}`;
+      } else if (isBe && rest) {
+        out = singleForm ? `can cause to be ${rest}` : `can cause to be ${rest} · caused to be ${rest}`;
+      } else if (head === "make" || head === "cause" || head === "let") {
+        out = singleForm ? `can ${baseP}` : `can ${baseP} · managed to ${baseP}`;
+      } else {
+        out = singleForm ? `can cause to ${baseP}` : `can cause to ${baseP} · caused to ${baseP}`;
       }
-      return singleForm ? `can make ${baseP}` : `can make ${baseP} · made ${baseP}`;
-    case 6: // ma- · na- (state)
-      if (isBe) {
-        return singleForm ? `will be ${rest}` : `will be ${rest} · became ${rest}`;
+      break;
+    case 6: // ma- · na- (state / inchoative)
+      if (isBe && rest) {
+        out = singleForm ? `will become ${rest}` : `will become ${rest} · became ${rest}`;
+      } else if (isIntrans) {
+        out = singleForm ? `will ${baseP}` : `will ${baseP} · ${pastP}`;
+      } else {
+        out = singleForm ? `will become ${ppP}` : `will become ${ppP} · became ${ppP}`;
       }
-      return singleForm ? `will become ${ppP}` : `will become ${ppP} · became ${ppP}`;
+      break;
     case 26: // ma- · na- (state or possible target)
-      if (isBe) {
-        return singleForm ? `will be ${rest}` : `will be ${rest} · became ${rest}`;
+      if (isBe && rest) {
+        out = singleForm ? `will become ${rest}` : `will become ${rest} · became ${rest}`;
+      } else if (isIntrans) {
+        out = singleForm ? `will ${baseP}` : `will ${baseP} · ${pastP}`;
+      } else {
+        out = singleForm ? `can ${passiveBase}` : `can ${passiveBase} · ${passivePast}`;
       }
-      return singleForm ? `can ${passiveBase}` : `can ${passiveBase} · ${passivePast}`;
-    case 7: // magka- · nagka-
-      if (isBe) {
-        return singleForm ? `will get ${rest}` : `will get ${rest} · got ${rest}`;
+      break;
+    case 7: // magka- · nagka- (developing OR mutual!)
+      if (isMutualHint || /^(?:meet|see|agree|quarrel|fight|argue|unite|separate|reconcile|talk|chat|speak)$/.test(head)) {
+        out = singleForm ? `will ${baseP} together` : `will ${baseP} together · ${pastP} together`;
+      } else if (isBe && rest) {
+        out = singleForm ? `will gradually become ${rest}` : `will gradually become ${rest} · became ${rest}`;
+      } else if (isIntrans) {
+        out = singleForm ? `will gradually ${baseP}` : `will gradually ${baseP} · began to ${baseP}`;
+      } else {
+        out = singleForm ? `will gradually become ${ppP}` : `will gradually become ${ppP} · became ${ppP}`;
       }
-      return singleForm ? `will get ${ppP}` : `will get ${ppP} · got ${ppP}`;
+      break;
     case 8: // mag- · nag- mutual
-      return singleForm ? `will ${baseP} together` : `will ${baseP} together · ${pastP} together`;
+      if (isBe && rest) {
+        out = singleForm ? `will be ${rest} together` : `will be ${rest} together · were ${rest} together`;
+      } else {
+        out = singleForm ? `will ${baseP} together` : `will ${baseP} together · ${pastP} together`;
+      }
+      break;
     case 9: // makig- · nakig-
-      return singleForm ? `will ${baseP} with someone` : `will ${baseP} with someone · ${pastP} with someone`;
+      if (isBe && rest) {
+        out = singleForm ? `will join in being ${rest}` : `will join in being ${rest} · joined in being ${rest}`;
+      } else {
+        out = singleForm ? `will ${baseP} with someone` : `will ${baseP} with someone · ${pastP} with someone`;
+      }
+      break;
     case 10: // -un · gi- (direct target)
     case 11: // -un · gi- (directly affected)
-      return singleForm ? `will ${passiveBase}` : `will ${passiveBase} · ${passivePast}`;
+      out = singleForm ? `will ${passiveBase}` : `will ${passiveBase} · ${passivePast}`;
+      break;
     case 12: // ma- · na- (potential target)
-      return singleForm ? `can ${passiveBase}` : `can ${passiveBase} · ${passivePast}`;
+      out = singleForm ? `can ${passiveBase}` : `can ${passiveBase} · ${passivePast}`;
+      break;
     case 13: // -an · gi-...-an (place / recipient)
     case 24:
     case 25:
     case 18:
-      return singleForm ? `will ${passiveBase} at/for` : `will ${passiveBase} at/for · ${passivePast} at/for`;
+      out = singleForm ? `will ${passiveBase} at/for` : `will ${passiveBase} at/for · ${passivePast} at/for`;
+      break;
     case 14: // ma-...-an · na-...-an
-      return singleForm ? `can ${passiveBase} at/to` : `can ${passiveBase} at/to · ${passivePast} at/to`;
+      out = singleForm ? `can ${passiveBase} at/to` : `can ${passiveBase} at/to · ${passivePast} at/to`;
+      break;
     case 15: // hi-...-an · nahi-...-an
-      return singleForm ? `happened to ${passiveBase}` : `happened to ${passiveBase} · was unexpectedly ${ppP}`;
+      out = singleForm ? `happened to ${passiveBase}` : `happened to ${passiveBase} · unexpectedly ${passivePast}`;
+      break;
     case 16: // reason
-      return singleForm ? `will ${passiveBase} for` : `will ${baseP} because of · ${pastP} because of`;
-    case 17: // affected person
-      return singleForm ? `will be affected by ${ingP}` : `will be caught/affected · was caught/affected`;
+      if (isBe && rest) {
+        out = singleForm ? `will be ${rest} because of` : `will be ${rest} because of · was ${rest} because of`;
+      } else {
+        out = singleForm ? `will ${baseP} because of` : `will ${baseP} because of · ${pastP} because of`;
+      }
+      break;
+    case 17: // affected person (b4 / b4(1))
+      if (/\bmiscarriage\b/i.test(rawSense || "")) {
+        out = singleForm ? "will have a miscarriage" : "will have a miscarriage · had a miscarriage";
+      } else if (/\boutsmart\b/i.test(rawSense || "")) {
+        out = singleForm ? "will be outsmarted" : "will be outsmarted · was outsmarted";
+      } else {
+        out = singleForm ? "will be caught/affected" : "will be caught/affected · was caught/affected";
+      }
+      break;
     case 19: // i- · gi- (conveyance / instrument)
-      return singleForm ? `will ${passiveBase}` : `will ${passiveBase} · ${passivePast}`;
+      out = singleForm ? `will ${passiveBase}` : `will ${passiveBase} · ${passivePast}`;
+      break;
     case 20: // ig- · gi- (instrument)
-      return singleForm ? `will be used to ${baseP}` : `will be used to ${baseP} · was used to ${baseP}`;
+      if (isBe && rest) {
+        out = singleForm ? `will be used to make ${rest}` : `will be used to make ${rest} · was used to make ${rest}`;
+      } else {
+        out = singleForm ? `will be used to ${baseP}` : `will be used to ${baseP} · was used to ${baseP}`;
+      }
+      break;
     case 21: // ika- · gika- (potential conveyance)
-      return singleForm ? `can ${passiveBase}` : `can ${passiveBase} · was able to ${passiveBase}`;
+      out = singleForm ? `can ${passiveBase}` : `can ${passiveBase} · was able to ${passiveBase}`;
+      break;
     case 22: // ika- · gika- (cause of state)
       if (isBe && rest) {
-        return singleForm ? `will be ${rest} about` : `will be ${rest} about · was ${rest} about`;
+        out = singleForm ? `will be ${rest} about` : `will be ${rest} about · was ${rest} about`;
+      } else {
+        out = singleForm ? `will cause to ${baseP}` : `will cause to ${baseP} · caused to ${baseP}`;
       }
-      return singleForm ? `will cause to ${baseP}` : `will cause to ${baseP} · caused to ${baseP}`;
+      break;
     default:
-      return singleForm ? `will ${baseP}` : `will ${baseP} · ${pastP}`;
+      out = singleForm ? `will ${baseP}` : `will ${baseP} · ${pastP}`;
   }
+
+  out = out.replace(/\btogether\s+together\b/gi, "together");
+
+  // Final hard validation gate: never emit broken English templates!
+  if (!isCleanEnglishGloss(out)) {
+    const fb = SHORT_ROLE_FALLBACK_EN[roleId] || "will do · did";
+    return singleForm ? fb.split(" · ")[0] : fb;
+  }
+  return out;
 }
 
 // ---------------------------------------------------------------------------
-// Tagalog Morphological Verb Conjugator
+// Tagalog Morphological Verb Conjugator (Hardened, Zero Illegal Forms!)
 // ---------------------------------------------------------------------------
 function tlFirstSyllableRedup(root) {
   const r = String(root || "").toLowerCase().trim();
   if (!r) return "";
-  // Handle ng- digraph
   if (r.startsWith("ng")) {
     const m = r.match(/^ng([aeiou])/);
     if (m) return "ng" + m[1];
@@ -908,7 +1226,7 @@ function tlApplyUm(root) {
 function tlApplyInfixIn(root) {
   const r = String(root || "").toLowerCase().trim();
   if (/^[aeiou]/.test(r)) return "in" + r;
-  if (/^[lrwy]/.test(r)) return "ni" + r; // Tagalog l/r/w/y -> ni- (nilakad, niluto, niyakap)
+  if (/^[lrwy]/.test(r)) return "ni" + r;
   if (r.startsWith("ng")) return "ngin" + r.slice(2);
   const m = r.match(/^([bcdfghjklmnpqrstvwxyz]+)(.+)$/);
   if (!m) return "in" + r;
@@ -918,18 +1236,15 @@ function tlApplyInfixIn(root) {
 function tlApplySuffix(root, suf) {
   let r = String(root || "").toLowerCase().trim();
   if (!r) return "";
-  // Final o -> u before suffix (luto -> lutuin, tulog -> tulugan)
   if (r.endsWith("o")) {
     return r.slice(0, -1) + "u" + suf;
   }
   if (/([^o])o([bcdfghjklmnpqrstvwxyz]{1,2})$/.test(r)) {
     r = r.replace(/([^o])o([bcdfghjklmnpqrstvwxyz]{1,2})$/, "$1u$2");
   }
-  // Intervocalic d -> r (bayad -> bayaran, lakad -> lakarin)
   if (/[aeiou]d$/.test(r)) {
     r = r.slice(0, -1) + "r";
   }
-  // Final vowel a/e/i/u -> usually -hin / -han (basa -> basahin, hila -> hilahin)
   if (/[aei]$/.test(r)) {
     return r + "h" + suf;
   }
@@ -949,17 +1264,39 @@ function tlApplyMaN(pref, root) {
   return pref + "ng" + r;
 }
 
-function conjugateTagalogRoot(tlRoot, roleId, forms, phraseHint = "") {
-  if (!tlRoot) return "";
-  const r = tlRoot.toLowerCase().replace(/[^a-z-_]/g, "");
+// Hard Tagalog morphological validator: blocks EVERY illegal -um-/mag- hybrid & reduplication bug!
+// (Note: mutual Tagalog magkikita / nagkita is 100% grammatical and explicitly allowed!)
+const ILLEGAL_TL_RE = new RegExp(
+  "\\b(?:" +
+    "(?:mag|nag)(?:gagawa|gawa|kukuha|kuha|dadating|dating|kakain|kain|iin[ou]m|inom|tutulog|tulog|lalakad|lakad|bibili|bili|tatakbo|takbo|uupo|upo|tatayo|tayo|pupunta|punta|susulat|sulat|babasa|basa|sisigaw|sigaw|iiyak|iyak|tatawa|tawa|hihingi|hingi|hihiram|hiram|lilipad|lipad|lalangoy|langoy|tatalon|talon|lalabas|labas|papasok|pasok|babalik|balik|uuwi|uwi|aalis|alis)" +
+    "|(?:mag|nag|mak|nak)akak" +
+    "|magkakak|nagkakak" +
+  ")\\b",
+  "i"
+);
+
+function isValidTagalogGloss(tl) {
+  if (!tl || typeof tl !== "string") return false;
+  const t = tl.trim();
+  if (t.length < 3) return false;
+  if (ILLEGAL_TL_RE.test(t)) return false;
+  if (/([aeiou])\1\1/i.test(t)) return false;
+  return true;
+}
+
+function conjugateTagalogRoot(tlSpec, roleId, forms, phraseHint = "", isMutualHint = false) {
+  if (!tlSpec || !tlSpec.tl) return "";
+  const r = String(tlSpec.tl).toLowerCase().replace(/[^a-z-_]/g, "");
   if (!r || r.length < 2) return "";
-  const irr = TL_VERB_IRREG[r] || {};
-  const cleanR = r.replace(/_[a-z]+$/, ""); // e.g. basa_wet -> basa
+  const irr = MERGED_TL_IRREG[r] || {};
+  const cleanR = irr.root || r.replace(/_[a-z]+$/, "");
   const af = irr.af || (cleanR.length >= 6 ? "mag" : "um");
   const redup = tlFirstSyllableRedup(cleanR);
   const singleForm = forms.length === 1;
   const pLow = String(phraseHint || "").toLowerCase();
-  const isCausativePhrase = /^(make|cause|scare|frighten|annoy|irritate|surprise|shock|startle|anger|embarrass|tire|exhaust)\b/.test(pLow);
+  const isCausativePhrase =
+    Boolean(tlSpec.forceCaus) ||
+    /^(make|cause|induce|put to sleep|scare|frighten|annoy|irritate|surprise|shock|startle|anger|embarrass|tire|exhaust)\b/.test(pLow);
 
   const futActSimple = () => {
     if (isCausativePhrase && af === "ma") {
@@ -968,6 +1305,7 @@ function conjugateTagalogRoot(tlRoot, roleId, forms, phraseHint = "") {
     if (irr.futAct) return irr.futAct;
     if (af === "mag") return tlJoinPrefix("mag", redup + cleanR);
     if (af === "ma") return "ma" + redup + cleanR;
+    if (af === "maka") return "makaka" + cleanR;
     if (af === "mang") return tlApplyMaN("ma", redup + cleanR);
     return redup + cleanR;
   };
@@ -978,6 +1316,7 @@ function conjugateTagalogRoot(tlRoot, roleId, forms, phraseHint = "") {
     if (irr.pastAct) return irr.pastAct;
     if (af === "mag") return tlJoinPrefix("nag", cleanR);
     if (af === "ma") return "na" + cleanR;
+    if (af === "maka") return "naka" + cleanR;
     if (af === "mang") return tlApplyMaN("na", cleanR);
     return tlApplyUm(cleanR);
   };
@@ -985,28 +1324,36 @@ function conjugateTagalogRoot(tlRoot, roleId, forms, phraseHint = "") {
     if (isCausativePhrase && af === "ma") {
       return irr.futCaus || ("magpapa" + cleanR);
     }
-    if ((af === "um" || af === "mang") && irr.durAct) return irr.futAct || (redup + cleanR);
-    if (irr.futAct && (af === "ma" || af === "mang")) return irr.futAct;
-    return tlJoinPrefix("mag", redup + cleanR);
+    if (irr.durFut) return irr.durFut;
+    if (af === "um") return irr.futAct || (redup + cleanR);
+    if (af === "ma") return irr.futAct || ("ma" + redup + cleanR);
+    if (af === "maka") return irr.futAct || ("makaka" + cleanR);
+    if (af === "mang") return irr.futAct || tlApplyMaN("ma", redup + cleanR);
+    return irr.futAct || tlJoinPrefix("mag", redup + cleanR);
   };
   const pastActDur = () => {
     if (isCausativePhrase && af === "ma") {
-      return irr.pastCaus || ("nagpapa" + cleanR);
+      return irr.durCaus || irr.pastCaus || ("nagpapa" + cleanR);
     }
     if (irr.durAct) return irr.durAct;
-    if ((af === "ma" || af === "mang") && irr.pastAct) return irr.pastAct;
+    if (af === "um") return tlApplyUm(redup + cleanR);
+    if (af === "ma") return "na" + redup + cleanR;
+    if (af === "maka") return "nakaka" + cleanR;
+    if (af === "mang") return tlApplyMaN("na", redup + cleanR);
     return tlJoinPrefix("nag", redup + cleanR);
   };
   const futObj = () => {
     if (irr.futOf) return irr.futOf;
     if (irr.of === "i") return "i" + redup + cleanR;
     if (irr.of === "an") return redup + tlApplySuffix(cleanR, "an");
+    if (irr.of === "ma") return "ma" + redup + cleanR;
     return redup + tlApplySuffix(cleanR, "in");
   };
   const pastObj = () => {
     if (irr.pastOf) return irr.pastOf;
     if (irr.of === "i") return /^[aeiou]/.test(cleanR) ? ("ini" + cleanR) : ("i" + tlApplyInfixIn(cleanR));
     if (irr.of === "an") return tlApplyInfixIn(tlApplySuffix(cleanR, "an"));
+    if (irr.of === "ma") return "na" + cleanR;
     return tlApplyInfixIn(cleanR);
   };
   const futLoc = () => {
@@ -1025,11 +1372,23 @@ function conjugateTagalogRoot(tlRoot, roleId, forms, phraseHint = "") {
     if (irr.pastPotOf) return irr.pastPotOf;
     return "na" + cleanR;
   };
+  const futPotLoc = () => {
+    if (irr.futPotLf) return irr.futPotLf;
+    return "ma" + redup + tlApplySuffix(cleanR, "an");
+  };
+  const pastPotLoc = () => {
+    if (irr.pastPotLf) return irr.pastPotLf;
+    return "na" + tlApplySuffix(cleanR, "an");
+  };
   const futConv = () => {
+    if (tlSpec.forceCaus) return "ipapa" + cleanR;
+    if (irr.futConv) return irr.futConv;
     if (irr.of === "i" && irr.futOf) return irr.futOf;
     return "i" + redup + cleanR;
   };
   const pastConv = () => {
+    if (tlSpec.forceCaus) return "ipinapa" + cleanR;
+    if (irr.pastConv) return irr.pastConv;
     if (irr.of === "i" && irr.pastOf) return irr.pastOf;
     if (/^[aeiou]/.test(cleanR)) return "ini" + cleanR;
     return "i" + tlApplyInfixIn(cleanR);
@@ -1047,16 +1406,32 @@ function conjugateTagalogRoot(tlRoot, roleId, forms, phraseHint = "") {
       b = pastActDur();
       break;
     case 2: // maka- · naka-
-      a = "makaka" + cleanR;
-      b = "naka" + cleanR;
+      if (tlSpec.forceCaus) {
+        a = "makapagpapa" + cleanR;
+        b = "nakapagpa" + cleanR;
+      } else if (irr.futMaka && irr.pastMaka) {
+        a = irr.futMaka;
+        b = irr.pastMaka;
+      } else if (cleanR.startsWith("ka")) {
+        a = "makaka" + cleanR.slice(2);
+        if (a.length < 7) a = "maka" + cleanR;
+        b = "naka" + cleanR;
+      } else {
+        a = (af === "maka" && irr.futAct) ? irr.futAct : ("makaka" + cleanR);
+        b = (af === "maka" && irr.pastAct) ? irr.pastAct : ("naka" + cleanR);
+      }
       break;
     case 3: // maN- · naN-
       a = (af === "mang" && irr.futAct) ? irr.futAct : tlApplyMaN("ma", redup + cleanR);
       b = (af === "mang" && irr.pastAct) ? irr.pastAct : tlApplyMaN("na", cleanR);
       break;
-    case 4: // mupa- · nagpa-
+    case 4: // mupa- · mipa- (punctual causative)
       a = irr.futCaus || ("magpapa" + cleanR);
       b = irr.pastCaus || ("nagpa" + cleanR);
+      break;
+    case 27: // magpa- · nagpa- (durative causative)
+      a = irr.futCaus || ("magpapa" + cleanR);
+      b = irr.durCaus || ("nagpapa" + cleanR);
       break;
     case 5: // makapa- · nakapa-
       a = "makapagpapa" + cleanR;
@@ -1064,16 +1439,30 @@ function conjugateTagalogRoot(tlRoot, roleId, forms, phraseHint = "") {
       break;
     case 6: // ma- · na- (state)
     case 26:
-      a = irr.futPotOf || (af === "ma" && irr.futAct) || ("ma" + redup + cleanR);
-      b = irr.pastPotOf || (af === "ma" && irr.pastAct) || ("na" + cleanR);
+      a = irr.futState || irr.futPotOf || (af === "ma" && irr.futAct) || ("ma" + redup + cleanR);
+      b = irr.pastState || irr.pastPotOf || (af === "ma" && irr.pastAct) || ("na" + cleanR);
       break;
-    case 7: // magka- · nagka-
-      a = "magkaka" + cleanR;
-      b = "nagka" + cleanR;
+    case 7: // magka- · nagka- (gradual or mutual)
+      if (isMutualHint && irr.futMut && irr.pastMut) {
+        a = irr.futMut;
+        b = irr.pastMut;
+      } else if (irr.futGrad && irr.pastGrad) {
+        a = irr.futGrad;
+        b = irr.pastGrad;
+      } else if (irr.futState && irr.pastState) {
+        a = irr.futState;
+        b = irr.pastState;
+      } else if (cleanR.startsWith("k")) {
+        a = tlJoinPrefix("mag", redup + tlApplySuffix(cleanR, "an"));
+        b = tlJoinPrefix("nag", tlApplySuffix(cleanR, "an"));
+      } else {
+        a = "magkaka" + cleanR;
+        b = "nagka" + cleanR;
+      }
       break;
     case 8: // mag- · nag- mutual
-      a = tlJoinPrefix("mag", redup + tlApplySuffix(cleanR, "an"));
-      b = tlJoinPrefix("nag", tlApplySuffix(cleanR, "an"));
+      a = irr.futMut || tlJoinPrefix("mag", redup + tlApplySuffix(cleanR, "an"));
+      b = irr.pastMut || tlJoinPrefix("nag", tlApplySuffix(cleanR, "an"));
       break;
     case 9: // makig- · nakig-
       a = tlJoinPrefix("makikipag", cleanR);
@@ -1092,23 +1481,31 @@ function conjugateTagalogRoot(tlRoot, roleId, forms, phraseHint = "") {
     case 24:
     case 25:
     case 16:
-    case 17:
     case 18:
       a = futLoc();
       b = pastLoc();
       break;
+    case 17: // affected person (b4 = -an/gi-...-an; b4(1) = ma-...-an/na-...-an!)
+      if (forms[0] && /^ma/i.test(foldPlain(forms[0]))) {
+        a = futPotLoc();
+        b = pastPotLoc();
+      } else {
+        a = futLoc();
+        b = pastLoc();
+      }
+      break;
     case 14: // ma-...-an · na-...-an
     case 15: // hi-...-an · nahi-...-an
-      a = "ma" + redup + tlApplySuffix(cleanR, "an");
-      b = "na" + tlApplySuffix(cleanR, "an");
+      a = futPotLoc();
+      b = pastPotLoc();
       break;
-    case 19: // i- · gi-
+    case 19: // i- · gi- (conveyance / instrument)
       a = futConv();
       b = pastConv();
       break;
     case 20: // ig- · gi- (instrument)
-      a = tlApplyMaN("ipa", cleanR);
-      b = tlApplyMaN("ipina", cleanR);
+      a = irr.futConv || tlApplyMaN("ipa", cleanR);
+      b = irr.pastConv || tlApplyMaN("ipina", cleanR);
       break;
     case 21: // ika- · gika- (potential conveyance)
       a = "maii" + cleanR;
@@ -1122,20 +1519,20 @@ function conjugateTagalogRoot(tlRoot, roleId, forms, phraseHint = "") {
       a = futActSimple();
       b = pastActSimple();
   }
-  return singleForm ? a : `${a} · ${b}`;
+  const out = singleForm ? a : (a === b ? a : `${a} · ${b}`);
+  return isValidTagalogGloss(out) ? out : "";
 }
 
 // ---------------------------------------------------------------------------
-// Load Harmonized 5,000 Word Cards & Curated Tagalog Families for 100% Coherence
+// Load Harmonized 5,000 Word Cards for Strict Verified Fallback Only
 // ---------------------------------------------------------------------------
-function loadVocabAndTagalogLexicons() {
+function loadVocabLexicon() {
   const html = fs.readFileSync(HTML_PATH, "utf8");
   const m = html.match(/const\s+VOCAB_GZ_B64\s*=\s*"([^"]+)"/);
   const vocab = m ? JSON.parse(zlib.gunzipSync(Buffer.from(m[1], "base64")).toString("utf8")) : [];
 
   const vocabFormSet = new Set();
-  const cardByForm = new Map(); // fold(word) -> [{ word, rootFold, enClean, tlClean }]
-  const cebRootToTlRoot = new Map(); // fold(cebRoot) -> best bare Tagalog root
+  const bareVerbCardByExact = new Map();
 
   const stripPosAndParens = (s) =>
     String(s || "")
@@ -1143,22 +1540,6 @@ function loadVocabAndTagalogLexicons() {
       .replace(/\([^)]*\)/g, "")
       .replace(/\s+/g, " ")
       .trim();
-
-  const extractBareTlRoot = (tlRaw) => {
-    const first = stripPosAndParens(tlRaw).split(/[;/,]/)[0].trim().toLowerCase();
-    if (!first || first.includes(" ")) return "";
-    // If already in TL_VERB_IRREG directly, keep!
-    if (TL_VERB_IRREG[first]) return first;
-    // Strip common Tagalog verb affixes to recover root if clean
-    const stripped = first
-      .replace(/^(?:makipag|nakipag|magpapa|nagpapa|makaka|nakaka|magka|nagka|magpa|nagpa|pagpa|ipag|ipinag|mag|nag|pag|maka|naka|ma|na|ika|ikina)-?/, "")
-      .replace(/^([bcdfghjklmnpqrstvwxyz])(?:um|in)/, "$1")
-      .replace(/^(?:um|in|ni)/, "")
-      .replace(/(hin|han|in|an)$/, "");
-    if (TL_VERB_IRREG[stripped]) return stripped;
-    if (first.length >= 3 && first.length <= 12 && /^[a-z]+$/.test(first)) return first;
-    return "";
-  };
 
   for (const item of vocab) {
     const word = item[1];
@@ -1168,191 +1549,135 @@ function loadVocabAndTagalogLexicons() {
     const wf = foldPlain(word);
     vocabFormSet.add(wf);
 
-    const rootFold = morph && morph[0] ? foldPlain(morph[0]) : wf;
-    const enClean = stripPosAndParens(enRaw).split(/\s*\/\s*/)[0].trim();
-    const tlClean = stripPosAndParens(tlRaw).split(/\s*\/\s*/)[0].trim();
-
-    if (!cardByForm.has(wf)) cardByForm.set(wf, []);
-    cardByForm.get(wf).push({ word, rootFold, enClean, tlClean, isVerb: /^\((?:[^)]*\b)?v\b/i.test(enRaw) });
-
-    // Capture bare root Cebuano -> Tagalog mapping (prefer root cards, i.e., no morph prefix/suffix)
+    const isVerb = /^\((?:[^)]*\b)?v\b/i.test(enRaw);
     const isBare = !morph || (!morph[1] && !morph[2] && !morph[3]);
-    if (isBare && tlClean && !tlClean.includes(" ") && !cebRootToTlRoot.has(wf)) {
-      const bareTl = extractBareTlRoot(tlClean);
-      if (bareTl) cebRootToTlRoot.set(wf, bareTl);
+    if (!isVerb || !isBare) continue;
+
+    const tlFirst = stripPosAndParens(tlRaw).split(/\s*\/\s*/)[0].trim().toLowerCase();
+    if (!tlFirst || tlFirst.includes(" ")) continue;
+    let verifiedTl = "";
+    if (MERGED_TL_IRREG[tlFirst]) {
+      verifiedTl = tlFirst;
+    } else {
+      const stripped = tlFirst
+        .replace(/^(?:makipag|nakipag|magpapa|nagpapa|magka|nagka|magpa|nagpa|mag|nag|maka|naka|ma|na)-?/, "")
+        .replace(/^([bcdfghjklmnpqrstvwxyz])(?:um|in)/, "$1")
+        .replace(/^(?:um|in|ni)/, "")
+        .replace(/(hin|han|in|an)$/, "");
+      if (MERGED_TL_IRREG[stripped]) verifiedTl = stripped;
+    }
+    if (!verifiedTl) continue;
+
+    const wolffAccKey = word
+      .normalize("NFC")
+      .toLowerCase()
+      .replace(/o/g, "u").replace(/ó/g, "ú").replace(/ò/g, "ù")
+      .replace(/e/g, "i").replace(/é/g, "í").replace(/è/g, "ì");
+    const enToks = (stripPosAndParens(enRaw).toLowerCase().match(/[a-z]{4,}/g) || []);
+    if (!bareVerbCardByExact.has(wolffAccKey)) {
+      bareVerbCardByExact.set(wolffAccKey, { enToks, tl: verifiedTl });
     }
   }
 
-  // Merge curated rooted-tagalog files (~3,580 lines!)
-  const curatedFormTl = new Map();
-  for (const obj of [PART1_TL, PART2_TL, SINGLE_TL]) {
-    for (const [k, v] of Object.entries(obj)) {
-      const fk = foldPlain(k);
-      const firstTl = String(v || "").split(/\s*\/\s*/)[0].trim();
-      if (fk && firstTl) {
-        if (!curatedFormTl.has(fk)) curatedFormTl.set(fk, firstTl);
-        if (!cebRootToTlRoot.has(fk)) {
-          const bareTl = extractBareTlRoot(firstTl);
-          if (bareTl) cebRootToTlRoot.set(fk, bareTl);
+  return { vocabFormSet, bareVerbCardByExact };
+}
+
+// ---------------------------------------------------------------------------
+// Strict Cebuano-Root -> Verified Tagalog Resolver (ZERO English Light-Verb Guessing!)
+// ---------------------------------------------------------------------------
+function resolveTlSpec(entryHw, stem, isRootLevel, senseText, fallbackGloss, lex) {
+  const sText = expandWolffAbbrevs(senseText || fallbackGloss || "");
+  const cleanHwNoSub = cleanHead(entryHw).normalize("NFC");
+  const rawHwFirst = String(entryHw || "").split(/[,;]/)[0].trim().normalize("NFC");
+  const stemNorm = String(stem || "").trim().normalize("NFC");
+
+  const evalSpec = (spec) => {
+    if (!spec) return null;
+    if (typeof spec === "string") return { tl: spec };
+    if (Array.isArray(spec.senseOverrides)) {
+      for (const ov of spec.senseOverrides) {
+        if (ov.re && ov.re.test(sText)) {
+          return { tl: ov.tl, forceCaus: Boolean(ov.forceCaus) };
         }
       }
     }
-  }
-
-  return { vocabFormSet, cardByForm, curatedFormTl, cebRootToTlRoot };
-}
-
-function resolveTlRootForEntry(stem, phrase, cebRootToTlRoot) {
-  // 1. Check multi-word English phrase directly in EN_TO_TL_ROOT (e.g. "go home" -> "uwi", "give birth" -> "panganak")
-  const pLow = String(phrase || "").toLowerCase().trim();
-  if (pLow && EN_TO_TL_ROOT[pLow]) return EN_TO_TL_ROOT[pLow];
-
-  // 2. Check English head verb / adjective in EN_TO_TL_ROOT
-  const tokens = pLow.replace(/[^a-z\s]/g, " ").split(/\s+/).filter(Boolean);
-  for (let i = 0; i < Math.min(tokens.length, 3); i++) {
-    const t = tokens[i];
-    if (t === "be" || t === "become" || t === "get" || t === "make" || t === "cause" || t === "do" || t === "have" || t === "had") continue;
-    if (EN_TO_TL_ROOT[t]) return EN_TO_TL_ROOT[t];
-  }
-  if (tokens[0] && EN_TO_TL_ROOT[tokens[0]]) return EN_TO_TL_ROOT[tokens[0]];
-
-  // 3. Check exact Cebuano root in harmonized 5,000 word cards + rooted-tagalog lexicons
-  const sf = foldPlain(stem);
-  if (cebRootToTlRoot.has(sf)) return cebRootToTlRoot.get(sf);
-
-  // 4. Shared Spanish/Filipino cognate root (e.g. bisita, trabaho, pinta, kanta, plano, desisyon, etc.)
-  if (sf.length >= 4 && sf.length <= 12 && /^[a-z]+$/.test(sf) && TL_VERB_IRREG[sf]) {
-    return sf;
-  }
-  return "";
-}
-
-function hasGraveAccent(s) {
-  return String(s || "").normalize("NFD").includes("\u0300");
-}
-
-function looksLikeConjugatedTlVerb(s) {
-  const w = String(s || "").toLowerCase().trim();
-  if (!w || w.includes(" ")) return false;
-  if (/^(mag|nag|maka|naka|makipag|nakipag|mang|nang|mam|nam|man|nan|ipa|ipina|ika|ikina|um|in|ni)/.test(w)) return true;
-  if (/^[bcdfghjklmnpqrstvwxyz](um|in)/.test(w)) return true;
-  if (/^(ma|na)[a-z]{4,}/.test(w) && !/^(mabuti|masaya|malaki|maliit|maganda|masama|mahirap|madali|malayo|malapit)$/.test(w)) return true;
-  if (/(in|an|hin|han)$/.test(w) && w.length >= 6) return true;
-  return false;
-}
-
-function translateConjugationRow(forms, roleId, stem, senseText, fallbackGloss, lex) {
-  const stemFold = foldPlain(stem);
-  const stemHasGrave = hasGraveAccent(stem);
-  const phrase = cleanSenseToVerbPhrase(senseText) || cleanSenseToVerbPhrase(fallbackGloss) || "";
-  const isPassiveRow = roleId >= 10 && roleId !== 23 && roleId !== 26;
-
-  // Check per-form exact matches in harmonized 5,000 lesson word cards & curated Tagalog map!
-  const cardEnMatches = [];
-  const cardTlMatches = [];
-  let matchedAnyCardEn = false;
-  let matchedAnyCardTl = false;
-
-  for (let idx = 0; idx < forms.length; idx++) {
-    const f = forms[idx];
-    const ff = foldPlain(f);
-    const fHasGrave = hasGraveAccent(f);
-    let enHit = "";
-    let tlHit = "";
-
-    const hits = lex.cardByForm.get(ff) || [];
-    const sameRootCard = hits.find((h) => {
-      if (!h.isVerb) return false;
-      if (h.rootFold !== stemFold && !ff.includes(stemFold)) return false;
-      // Prevent homograph collisions like nabása (read) vs nabasâ (got wet) via grave-accent compatibility!
-      const hHasGrave = hasGraveAccent(h.word);
-      if (hHasGrave !== fHasGrave && hHasGrave !== stemHasGrave) return false;
-      // For ma-/na- forms, ensure we don't accidentally grab a bare adjective card (like maáyu = good)
-      if (/^(ma|na)/.test(ff) && /^(good|nice|well|fine|joyful|happy|bad)\b/i.test(h.enClean)) return false;
-      // For passive past forms (idx === 1, e.g. giablíhan), reject bare imperative glosses like "open something"
-      if (isPassiveRow && idx === 1 && !/^(was|were|got|became|been|had|\w+ed\b|bought|given|eaten|drunk|read|paid|cooked|gotten|taken|opened|entered|helped|scared|made|done|seen|heard|said|told|written|sent|kept|found|left|lost|built|broken|chosen|drawn|driven|fallen|felt|forgotten|forgiven|frozen|grown|hidden|held|hurt|known|laid|led|lent|lit|met|put|ridden|rung|risen|run|set|shaken|shown|shut|sung|sunk|sat|slept|spoken|spent|stood|stolen|stuck|struck|sworn|swept|swum|taught|torn|thought|thrown|understood|woken|worn|woven|won)/i.test(h.enClean)) {
-        return false;
+    if (spec.senseRe) {
+      if (spec.senseRe.test(sText)) {
+        return { tl: spec.tl, forceCaus: Boolean(spec.forceCaus) };
       }
-      return true;
-    });
-    if (sameRootCard) {
-      enHit = sameRootCard.enClean;
-      if (looksLikeConjugatedTlVerb(sameRootCard.tlClean)) {
-        tlHit = sameRootCard.tlClean;
+      return { rejected: true };
+    }
+    return { tl: spec.tl, forceCaus: Boolean(spec.forceCaus) };
+  };
+
+  if (Object.prototype.hasOwnProperty.call(CEB_TO_TL_VERBS, stemNorm)) {
+    const res = evalSpec(CEB_TO_TL_VERBS[stemNorm]);
+    if (res && !res.rejected) return res;
+    if (res && res.rejected) return null;
+  }
+
+  if (isRootLevel) {
+    for (const key of [rawHwFirst, cleanHwNoSub]) {
+      if (Object.prototype.hasOwnProperty.call(CEB_TO_TL_VERBS, key)) {
+        const res = evalSpec(CEB_TO_TL_VERBS[key]);
+        if (res && !res.rejected) return res;
+        if (res && res.rejected) return null;
       }
     }
-    if (!tlHit && lex.curatedFormTl.has(ff)) {
-      const cTl = lex.curatedFormTl.get(ff);
-      // Only adopt curated TL when it's an actual conjugated verb form (not a bare noun like "araw" or adj "mabuti")
-      if (looksLikeConjugatedTlVerb(cTl) && stemFold.length >= 3 && !stemHasGrave && (ff.includes(stemFold.slice(0, 3)) || lex.cebRootToTlRoot.has(stemFold))) {
-        tlHit = cTl;
-      }
-    }
-    if (enHit) matchedAnyCardEn = true;
-    if (tlHit) matchedAnyCardTl = true;
-    cardEnMatches.push(enHit);
-    cardTlMatches.push(tlHit);
   }
 
-  // Generate algorithmic EN & TL for the whole row
-  const genEn = buildEnglishForRow(phrase, roleId, forms);
-  const genEnParts = genEn.split(" · ");
-
-  const tlRoot = resolveTlRootForEntry(stem, phrase, lex.cebRootToTlRoot);
-  const genTl = tlRoot ? conjugateTagalogRoot(tlRoot, roleId, forms, phrase) : "";
-  const genTlParts = genTl ? genTl.split(" · ") : [];
-
-  // Blend cleanly: if a form is in our harmonized 5,000 word cards, prefer its exact coherent translation!
-  const finalEnParts = forms.map((_, idx) => {
-    if (matchedAnyCardEn && cardEnMatches[idx]) return cardEnMatches[idx];
-    return genEnParts[Math.min(idx, genEnParts.length - 1)] || genEnParts[0] || "";
-  });
-
-  let finalTl = "";
-  if (matchedAnyCardTl || genTlParts.length) {
-    const tlParts = forms.map((_, idx) => {
-      if (cardTlMatches[idx]) return cardTlMatches[idx];
-      return genTlParts[Math.min(idx, genTlParts.length - 1)] || "";
-    });
-    if (tlParts.every(Boolean)) {
-      finalTl = [...new Set(tlParts)].join(" · ");
-    } else if (genTl) {
-      finalTl = genTl;
-    } else {
-      finalTl = tlParts.filter(Boolean).join(" · ");
+  const cardHit = lex.bareVerbCardByExact.get(stemNorm.toLowerCase());
+  if (cardHit) {
+    const sLow = sText.toLowerCase();
+    const hasSemanticOverlap = cardHit.enToks.some((tok) => sLow.includes(tok.slice(0, 4)));
+    if (hasSemanticOverlap) {
+      return { tl: cardHit.tl };
     }
   }
 
-  const finalEn = [...new Set(finalEnParts.filter(Boolean))].join(" · ");
-  return { en: finalEn, tl: finalTl };
+  return null;
 }
 
 // ---------------------------------------------------------------------------
-// Consolidation & Deduplication
+// Per-Verb-Group Consolidation & Deduplication
 // ---------------------------------------------------------------------------
-function consolidateItems(rawItems, stem, fallbackGloss, lex) {
+function consolidateGroupItems(rawItems, stem, entryHw, isRootLevel, fallbackGloss, lex) {
   if (!rawItems.length) return null;
 
-  // Step 1: Merge items by exact roleId, keeping forms AND the first non-empty senseText for that role!
-  const byRole = new Map(); // roleId -> { forms: [], senseText: "" }
+  const byRole = new Map();
   for (const it of rawItems) {
-    if (!byRole.has(it.roleId)) byRole.set(it.roleId, { forms: [], senseText: "" });
+    if (!byRole.has(it.roleId)) {
+      byRole.set(it.roleId, { forms: [], senseText: "", senseNum: "", isMutualHint: false });
+    }
     const rec = byRole.get(it.roleId);
-    if (!rec.senseText && it.senseText) rec.senseText = it.senseText;
+    // Prefer C-mutual sense over B-stative sense on role 7 (e.g. magkakítà = "meet together" over "become visible")
+    if (it.roleId === 7 && it.isMutualHint && !rec.isMutualHint && it.senseText) {
+      rec.senseText = it.senseText;
+      rec.senseNum = it.senseNum || "";
+      rec.isMutualHint = true;
+    } else if (!rec.senseText && it.senseText) {
+      rec.senseText = it.senseText;
+      rec.senseNum = it.senseNum || "";
+      if (it.isMutualHint) rec.isMutualHint = true;
+    }
     for (const f of it.forms) {
       if (!rec.forms.includes(f)) rec.forms.push(f);
     }
   }
 
-  // Step 2: Merge overlapping form-identical roles so the same forms never appear twice
+  // Step 2: Merge form-identical roles cleanly
   const mergeRoles = (rA, rB, targetR) => {
     if (byRole.has(rA) && byRole.has(rB)) {
       const a = byRole.get(rA), b = byRole.get(rB);
       const mergedForms = [...new Set([...a.forms, ...b.forms])];
-      const sense = a.senseText || b.senseText;
       byRole.delete(rA);
       byRole.delete(rB);
-      byRole.set(targetR, { forms: mergedForms, senseText: sense });
+      byRole.set(targetR, {
+        forms: mergedForms,
+        senseText: a.senseText || b.senseText,
+        senseNum: a.senseNum || b.senseNum,
+        isMutualHint: a.isMutualHint || b.isMutualHint,
+      });
     }
   };
 
@@ -1368,40 +1693,61 @@ function consolidateItems(rawItems, stem, fallbackGloss, lex) {
 
     if (baseLoc.length >= 2) {
       const mergedForms = [...new Set(baseLoc.flatMap((r) => byRole.get(r).forms))];
-      const sense = baseLoc.map((r) => byRole.get(r).senseText).find(Boolean) || "";
+      const firstRec = baseLoc.map((r) => byRole.get(r)).find((x) => x.senseText) || byRole.get(baseLoc[0]);
       const hasReason = baseLoc.includes(16);
       const hasAffected = baseLoc.includes(17) || baseLoc.includes(18);
       for (const r of baseLoc) byRole.delete(r);
-      byRole.set(hasReason && !hasAffected ? 24 : 25, { forms: mergedForms, senseText: sense });
+      byRole.set(hasReason && !hasAffected ? 24 : 25, {
+        forms: mergedForms,
+        senseText: firstRec.senseText,
+        senseNum: firstRec.senseNum,
+        isMutualHint: false,
+      });
     }
     if (potLoc.length >= 2) {
       const mergedForms = [...new Set(potLoc.flatMap((r) => byRole.get(r).forms))];
-      const sense = potLoc.map((r) => byRole.get(r).senseText).find(Boolean) || "";
+      const firstRec = potLoc.map((r) => byRole.get(r)).find((x) => x.senseText) || byRole.get(potLoc[0]);
       for (const r of potLoc) byRole.delete(r);
-      byRole.set(14, { forms: mergedForms, senseText: sense });
+      byRole.set(14, {
+        forms: mergedForms,
+        senseText: firstRec.senseText,
+        senseNum: firstRec.senseNum,
+        isMutualHint: false,
+      });
     }
   }
 
-  // Step 3: Sort into natural pedagogical order & attach crisp EN + TL translations!
-  const ORDER = [0, 1, 23, 2, 3, 4, 5, 6, 26, 7, 8, 9, 10, 11, 12, 13, 24, 25, 14, 15, 16, 17, 18, 19, 20, 21, 22];
-  const out = [];
+  // Step 3: Sort into pedagogical order & build accurate EN + TL per row
+  const ORDER = [0, 1, 23, 2, 3, 4, 27, 5, 6, 26, 7, 8, 9, 10, 11, 12, 13, 24, 25, 14, 15, 16, 17, 18, 19, 20, 21, 22];
+  const rows = [];
   const seenFormSigs = new Set();
 
   for (const r of ORDER) {
     if (!byRole.has(r)) continue;
-    const { forms, senseText } = byRole.get(r);
+    const { forms, senseText, senseNum, isMutualHint } = byRole.get(r);
     if (!forms.length) continue;
-    // Cap duplicate stress variants cleanly to first 2 distinct forms (e.g. magkaun · nagkaun instead of 4)
     const cleanPair = forms.length > 2 ? forms.slice(0, 2) : forms;
     const sig = cleanPair.map(foldPlain).join("|");
     if (seenFormSigs.has(sig)) continue;
     seenFormSigs.add(sig);
 
-    const { en, tl } = translateConjugationRow(cleanPair, r, stem, senseText, fallbackGloss, lex);
-    // Tuple format: [formsStr, roleId, enStr, tlStr]
-    out.push([cleanPair.join(" · "), r, en, tl]);
+    const en = buildEnglishForRow(senseText, fallbackGloss, r, cleanPair, isMutualHint);
+    const tlSpec = resolveTlSpec(entryHw, stem, isRootLevel, senseText, fallbackGloss, lex);
+    const tl = tlSpec ? conjugateTagalogRoot(tlSpec, r, cleanPair, cleanSenseToVerbPhrase(senseText || fallbackGloss), isMutualHint) : "";
+
+    rows.push({ formsStr: cleanPair.join(" · "), roleId: r, en, tl, senseNum });
   }
-  return out.length ? out : null;
+
+  if (!rows.length) return null;
+
+  // Include optional 5th senseNum badge ONLY when a verb group has 2+ distinct conjugated senses!
+  const distinctSenses = new Set(rows.map((x) => x.senseNum).filter(Boolean));
+  const includeSenseBadge = distinctSenses.size >= 2;
+  return rows.map((x) =>
+    includeSenseBadge && x.senseNum
+      ? [x.formsStr, x.roleId, x.en, x.tl, x.senseNum]
+      : [x.formsStr, x.roleId, x.en, x.tl]
+  );
 }
 
 function buildEntryExMap(entry) {
@@ -1429,13 +1775,151 @@ function buildEntryExMap(entry) {
 }
 
 // ---------------------------------------------------------------------------
+// Enrich lakaw (w-l-257) & Clean walà (w-walaq)
+// ---------------------------------------------------------------------------
+function enrichStandardCebuanoEntries(dict) {
+  // 1. Enrich lakaw (w-l-257) — standard modern Cebuano everyday verb (vs. older/literary lakat)
+  const lakawEntry = dict.entries.find((e) => e.id === "w-l-257");
+  if (lakawEntry) {
+    lakawEntry.pos = "v";
+    lakawEntry.gl = ["walk", "go away, depart, leave", "go on foot", "trip, errand, journey"];
+    delete lakawEntry.xr;
+    lakawEntry.sec = [
+      {
+        g: [
+          {
+            p: "v",
+            s: [
+              {
+                n: "1",
+                t: "walk, go on foot. (Everyday modern Cebuano; see also literary/older lakat.)",
+                ex: [
+                  { c: "Molakaw lang ko paingon sa merkado.", e: "I will just walk toward the market." },
+                  { c: "Naglakaw sila sa baybayon karong buntag.", e: "They are walking along the shore this morning." },
+                ],
+              },
+              {
+                n: "2",
+                t: "go away, depart, leave.",
+                ex: [
+                  { c: "Milakaw na si Tatay sayo sa buntag.", e: "Father already left early in the morning." },
+                  { c: "Unsang orasa ka molakaw padulong sa trabaho?", e: "What time will you leave for work?" },
+                ],
+              },
+            ],
+            vc: [
+              ["molakaw · milakaw", 0, "will walk / leave · walked / left", "lalakad · lumakad", "1"],
+              ["maglakaw · naglakaw", 1, "will walk · is/was walking", "lalakad · lumalakad", "1"],
+              ["makalakaw · nakalakaw", 2, "can walk / leave · managed to walk / leave", "makakalakad · nakalakad", "1"],
+              ["lakáwon / laktun · gilakaw", 10, "will be walked · was walked", "lalakarin · nilakad", "1"],
+              ["lakáwan / laktan · gilakáwan", 13, "will be walked on/to · was walked on/to", "lalakaran · nilakaran", "2"],
+              ["ilakaw · gilakaw", 19, "will be taken along / walked with · was walked with", "ilalakad · inilakad", "2"],
+            ],
+          },
+          {
+            p: "n",
+            s: [
+              {
+                n: "1",
+                t: "trip, errand, outing, business to attend to.",
+                ex: [
+                  { c: "Naa koy importanteng lakaw unyang hapon.", e: "I have an important errand this afternoon." },
+                ],
+              },
+            ],
+          },
+        ],
+      },
+      {
+        h: "palakaw, palákaw",
+        g: [
+          {
+            p: "v",
+            s: [
+              {
+                n: "1",
+                t: "make someone walk or depart; run or operate an organization or enterprise.",
+                ex: [
+                  { c: "Siya ang nagpalakaw sa gamayng tindahan.", e: "She is the one running the small store." },
+                ],
+              },
+            ],
+            vc: [
+              ["mopalakaw · mipalakaw", 4, "will make walk / run · made walk / ran", "magpapalakad · nagpalakad"],
+              ["magpalakaw · nagpalakaw", 27, "will run / operate · is/was running / operating", "magpapalakad · nagpapalakad"],
+              ["ipalakaw · gipalakaw", 19, "will be run / put into motion · was run / put into motion", "ipapalakad · ipinalakad"],
+            ],
+          },
+          {
+            p: "n",
+            s: [
+              {
+                n: "1",
+                t: "system, policy, procedure, way of running something.",
+                ex: [
+                  { c: "Maayo ang palakaw sa ilang komunidad.", e: "The system in their community is good." },
+                ],
+              },
+            ],
+          },
+        ],
+      },
+    ];
+  }
+
+  // 2. Clean walà (w-walaq) stray empty leading section & leading ". "
+  const walaq = dict.entries.find((e) => e.id === "w-walaq");
+  if (walaq && Array.isArray(walaq.sec)) {
+    if (walaq.sec[0] && !walaq.sec[0].h && walaq.sec[0].g?.length === 1 && walaq.sec[0].g[0].s?.length === 1 && !walaq.sec[0].g[0].s[0].t) {
+      walaq.sec.shift();
+    }
+    for (const sec of walaq.sec) {
+      for (const g of sec.g || []) {
+        for (const s of g.s || []) {
+          if (typeof s.t === "string" && s.t.startsWith(". ")) {
+            s.t = s.t.slice(2).trim();
+          }
+        }
+      }
+    }
+  }
+
+  // 3. Repair any remaining addenda/generated entries whose gl was truncated on s.o./s.t.
+  const TRUNC_RE = /(?:^|\s)(?:s|k|lit|esp|usu|fig|var|cf|coll)$/;
+  for (const e of dict.entries) {
+    if (!Array.isArray(e.gl) || !e.gl.length) continue;
+    const hasTrunc = e.gl.some((g) => TRUNC_RE.test(String(g).trim()) && !/d,\s*e,\s*and\s*s$/i.test(String(g).trim()));
+    if (!hasTrunc) continue;
+    const rebuilt = [];
+    for (const sec of e.sec || []) {
+      for (const g of sec.g || []) {
+        for (const s of g.s || []) {
+          if (!s.t) continue;
+          const clean = expandWolffAbbrevs(s.t).replace(/\s+/g, " ").replace(/[.;:,\s]+$/, "").trim();
+          if (clean && !rebuilt.includes(clean)) rebuilt.push(clean);
+          if (rebuilt.length >= 5) break;
+        }
+        if (rebuilt.length >= 5) break;
+      }
+      if (rebuilt.length >= 5) break;
+    }
+    if (rebuilt.length) {
+      e.gl = rebuilt;
+    } else {
+      // Fallback for gloss-only addenda like w-addenda-513 ("said to s" -> "said to someone")
+      e.gl = e.gl.map((g) => String(g).replace(/\b(said to|shouted at|for)\s+s$/i, "$1 someone"));
+    }
+  }
+}
+
+// ---------------------------------------------------------------------------
 // Main Build Execution
 // ---------------------------------------------------------------------------
 const dryRun = process.argv.includes("--dry-run");
 const dict = JSON.parse(zlib.gunzipSync(fs.readFileSync(DICT_PATH)).toString("utf8"));
 const parsedArr = JSON.parse(fs.readFileSync(PARSED_PATH, "utf8"));
 const genObj = JSON.parse(fs.readFileSync(GENERATED_PATH, "utf8"));
-const lex = loadVocabAndTagalogLexicons();
+const lex = loadVocabLexicon();
 
 const sourceById = new Map();
 for (const e of parsedArr) sourceById.set(e.id, e);
@@ -1459,33 +1943,56 @@ if (fs.existsSync(WORDFORMS_PATH)) {
   }
 }
 
-let entriesWithRootVc = 0;
-let derivedSecsWithVc = 0;
+let syncedGlossEntries = 0;
+let entriesWithGroupVc = 0;
+let verbGroupsWithVc = 0;
 let totalCodesProcessed = 0;
+let skippedCrossRefCodes = 0;
+let skippedInvalidDerived = 0;
+let splitIdiomVerbGroups = 0;
 let totalRows = 0;
 let rowsWithEn = 0;
 let rowsWithTl = 0;
-let skippedInvalidDerived = 0;
 
 for (const e of dict.entries) {
   const src = sourceById.get(e.id);
-  const entryExMap = buildEntryExMap(e);
-  const rootStem = cleanHead(e.hw);
-  const fallbackGloss = (e.gl && e.gl[0]) || e.sec?.[0]?.g?.[0]?.s?.[0]?.t || "";
+  // Sync freshly fixed non-truncated gl array from scripts/data/wolff-parsed.json!
+  if (!e.sup && src && Array.isArray(src.gl) && src.gl.length) {
+    e.gl = src.gl;
+    syncedGlossEntries++;
+  }
 
   delete e.vc;
-  const rootItems = [];
+  if (e.id === "w-l-257") continue; // Handled cleanly by enrichStandardCebuanoEntries
+
+  const entryExMap = buildEntryExMap(e);
+  const fallbackGloss = (e.gl && e.gl[0]) || e.sec?.[0]?.g?.[0]?.s?.[0]?.t || "";
+  let entryHasAnyVc = false;
 
   for (let sIdx = 0; sIdx < (e.sec || []).length; sIdx++) {
     const sec = e.sec[sIdx];
-    const srcSec = src && src.sec ? src.sec[sIdx] : null;
+    const srcSec = src && src.sec && e.sec.length === src.sec.length ? src.sec[sIdx] : null;
     delete sec.vc;
+
+    // Make repeated runs 100% idempotent by rebuilding sec.g cleanly from srcSec.g when available
+    if (!e.sup && srcSec && Array.isArray(srcSec.g)) {
+      sec.g = srcSec.g.map((sg) => {
+        const clone = {};
+        if (sg.p) clone.p = sg.p;
+        clone.s = (sg.s || []).map((ss) => {
+          const sc = { n: ss.n || "", t: ss.t || "" };
+          if (ss.ex && ss.ex.length) sc.ex = ss.ex;
+          return sc;
+        });
+        return clone;
+      });
+    }
 
     const { stem, isRootLevel, mode } = classifySectionStem(e.hw, sec.h, srcSec && srcSec.h);
     if (mode === "skip") {
       skippedInvalidDerived++;
-      // Still clean any legacy g.c/g.i/s.c/s.i
       for (const g of sec.g || []) {
+        delete g.vc;
         delete g.c;
         delete g.i;
         for (const s of g.s || []) {
@@ -1496,117 +2003,220 @@ for (const e of dict.entries) {
       continue;
     }
 
-    const secItems = [];
     const secFallbackGloss = sec.g?.[0]?.s?.[0]?.t || fallbackGloss;
+    const newGroups = [];
 
     for (let gIdx = 0; gIdx < (sec.g || []).length; gIdx++) {
       const g = sec.g[gIdx];
       const srcG = srcSec && srcSec.g ? srcSec.g[gIdx] : null;
+      delete g.vc;
       delete g.c;
       delete g.i;
+      for (const s of g.s || []) {
+        delete s.c;
+        delete s.i;
+      }
 
-      const grpSense = g.s?.[0]?.t || secFallbackGloss;
+      // Skip explicitly non-verb POS groups (Noun, Adjective, Adverb, Particle, etc.)
+      if (g.p && !/^v\b/i.test(String(g.p).trim())) {
+        newGroups.push(g);
+        continue;
+      }
+
+      // Handle mixed idiom + numbered verb-sense groups (like kítà sec[1]: idiom "see stars" + 1b..3 verb senses!)
+      const hasMixedIdiomAndVerbs =
+        !g.p &&
+        Array.isArray(g.s) &&
+        g.s.length >= 2 &&
+        !g.s[0].n &&
+        !(srcG && srcG.i) &&
+        !(srcG && srcG.s && srcG.s[0] && srcG.s[0].i) &&
+        Boolean(srcG && srcG.s && srcG.s.slice(1).some((x) => x && x.i && !isCrossRefSense(x.t)));
+
+      if (hasMixedIdiomAndVerbs) {
+        const idiomGroup = { s: [g.s[0]] };
+        const verbSenses = g.s.slice(1);
+        const verbSrcSenses = (srcG && srcG.s) ? srcG.s.slice(1) : [];
+        const verbGroup = { p: "v", s: verbSenses };
+
+        const grpItems = [];
+        for (let i = 0; i < verbSenses.length; i++) {
+          const s = verbSenses[i];
+          const srcS = verbSrcSenses[i];
+          if (srcS && srcS.i) {
+            if (isCrossRefSense(s.t)) {
+              skippedCrossRefCodes++;
+              continue;
+            }
+            const items = extractCodeItems(srcS.i, stem, mode, s.t, s.n || "", entryExMap, corpusMap, lex.vocabFormSet);
+            if (items.length) {
+              totalCodesProcessed++;
+              grpItems.push(...items);
+            }
+          }
+        }
+        if (grpItems.length) {
+          const consolidated = consolidateGroupItems(grpItems, stem, e.hw, isRootLevel, verbSenses[0]?.t || secFallbackGloss, lex);
+          if (consolidated) {
+            verbGroup.vc = consolidated;
+            verbGroupsWithVc++;
+            entryHasAnyVc = true;
+            for (const row of consolidated) {
+              totalRows++;
+              if (row[2]) rowsWithEn++;
+              if (row[3]) rowsWithTl++;
+            }
+          }
+        }
+        newGroups.push(idiomGroup, verbGroup);
+        splitIdiomVerbGroups++;
+        continue;
+      }
+
+      // Standard verb group (g.p === "v" or unmarked group with verb affix codes)
+      const grpItems = [];
+      const firstRealSense = (g.s || []).find((x) => !isCrossRefSense(x.t));
+      const grpSenseText = firstRealSense ? firstRealSense.t : "";
+
       if (srcG && srcG.i) {
-        const items = extractCodeItems(srcG.i, stem, mode, grpSense, entryExMap, corpusMap, lex.vocabFormSet);
-        if (items.length) {
-          totalCodesProcessed++;
-          if (isRootLevel) rootItems.push(...items);
-          else secItems.push(...items);
+        if (!firstRealSense) {
+          skippedCrossRefCodes++;
+        } else {
+          const items = extractCodeItems(srcG.i, stem, mode, grpSenseText, firstRealSense.n || "", entryExMap, corpusMap, lex.vocabFormSet);
+          if (items.length) {
+            totalCodesProcessed++;
+            grpItems.push(...items);
+          }
         }
       }
 
       for (let snIdx = 0; snIdx < (g.s || []).length; snIdx++) {
         const s = g.s[snIdx];
         const srcS = srcG && srcG.s ? srcG.s[snIdx] : null;
-        delete s.c;
-        delete s.i;
-
         if (srcS && srcS.i) {
-          const items = extractCodeItems(srcS.i, stem, mode, s.t || grpSense, entryExMap, corpusMap, lex.vocabFormSet);
+          if (isCrossRefSense(s.t)) {
+            skippedCrossRefCodes++;
+            continue;
+          }
+          const items = extractCodeItems(srcS.i, stem, mode, s.t || grpSenseText, s.n || "", entryExMap, corpusMap, lex.vocabFormSet);
           if (items.length) {
             totalCodesProcessed++;
-            if (isRootLevel) rootItems.push(...items);
-            else secItems.push(...items);
+            grpItems.push(...items);
           }
         }
       }
-    }
 
-    if (!isRootLevel && secItems.length) {
-      const consolidated = consolidateItems(secItems, stem, secFallbackGloss, lex);
-      if (consolidated) {
-        sec.vc = consolidated;
-        derivedSecsWithVc++;
-        for (const row of consolidated) {
-          totalRows++;
-          if (row[2]) rowsWithEn++;
-          if (row[3]) rowsWithTl++;
+      if (grpItems.length) {
+        const consolidated = consolidateGroupItems(grpItems, stem, e.hw, isRootLevel, grpSenseText || secFallbackGloss, lex);
+        if (consolidated) {
+          if (!g.p) g.p = "v";
+          g.vc = consolidated;
+          verbGroupsWithVc++;
+          entryHasAnyVc = true;
+          for (const row of consolidated) {
+            totalRows++;
+            if (row[2]) rowsWithEn++;
+            if (row[3]) rowsWithTl++;
+          }
         }
       }
+
+      newGroups.push(g);
     }
+
+    sec.g = newGroups;
   }
 
-  if (rootItems.length) {
-    const consolidatedRoot = consolidateItems(rootItems, rootStem, fallbackGloss, lex);
-    if (consolidatedRoot) {
-      e.vc = consolidatedRoot;
-      entriesWithRootVc++;
-      for (const row of consolidatedRoot) {
-        totalRows++;
-        if (row[2]) rowsWithEn++;
-        if (row[3]) rowsWithTl++;
-      }
-      const rootSig = JSON.stringify(consolidatedRoot.map((x) => x[0]));
-      for (const sec of e.sec || []) {
-        if (sec.vc && JSON.stringify(sec.vc.map((x) => x[0])) === rootSig) {
-          delete sec.vc;
-          derivedSecsWithVc--;
+  if (entryHasAnyVc) entriesWithGroupVc++;
+}
+
+enrichStandardCebuanoEntries(dict);
+dict.conjRoles = CONJ_ROLES;
+
+// ---------------------------------------------------------------------------
+// Comprehensive Post-Build Audit & Diagnostics
+// ---------------------------------------------------------------------------
+let residualRootVc = 0;
+let residualSecVc = 0;
+let asymmetricMupaNagpa = 0;
+let brokenEnCount = 0;
+let illegalTlCount = 0;
+let truncGlossCount = 0;
+const brokenEnSamples = [];
+const illegalTlSamples = [];
+
+for (const e of dict.entries) {
+  if (e.vc) residualRootVc++;
+  for (const g of e.gl || []) {
+    if (/(?:^|\s)(?:s|k|lit|esp|usu|fig|e|i|var|cf|coll)$/.test(String(g).trim())) truncGlossCount++;
+  }
+  for (const sec of e.sec || []) {
+    if (sec.vc) residualSecVc++;
+    for (const g of sec.g || []) {
+      for (const row of g.vc || []) {
+        const [f, , en, tl] = row;
+        if (/^mupa\S*\s*·\s*nagpa/i.test(f)) asymmetricMupaNagpa++;
+        if (!isCleanEnglishGloss(en)) {
+          brokenEnCount++;
+          if (brokenEnSamples.length < 15) brokenEnSamples.push(`${e.hw}: ${f} -> ${en}`);
+        }
+        if (tl && !isValidTagalogGloss(tl)) {
+          illegalTlCount++;
+          if (illegalTlSamples.length < 15) illegalTlSamples.push(`${e.hw}: ${f} -> ${tl}`);
         }
       }
     }
   }
 }
 
-dict.conjRoles = CONJ_ROLES;
-
 console.log({
   dryRun,
+  syncedGlossEntries,
   totalCodesProcessed,
-  entriesWithRootVc,
-  derivedSecsWithVc,
+  skippedCrossRefCodes,
   skippedInvalidDerived,
+  splitIdiomVerbGroups,
+  entriesWithGroupVc,
+  verbGroupsWithVc,
   totalRows,
   rowsWithEn,
   rowsWithTl,
-  tlCoveragePct: totalRows ? ((rowsWithTl / totalRows) * 100).toFixed(1) + "%" : "0%",
+  tlVerifiedPct: totalRows ? ((rowsWithTl / totalRows) * 100).toFixed(1) + "%" : "0%",
+  residualRootVc,
+  residualSecVc,
+  asymmetricMupaNagpa,
+  brokenEnCount,
+  illegalTlCount,
+  truncGlossCount,
 });
+if (brokenEnSamples.length) console.log("Broken EN samples:", brokenEnSamples);
+if (illegalTlSamples.length) console.log("Illegal TL samples:", illegalTlSamples);
 
-// Detailed spot-checks across common & tricky Cebuano verbs
+// Spot-check ALL report-cited & core Cebuano verbs!
 for (const target of [
-  "lakat", "káun", "bása", "palit", "hátag", "hadluk", "lípay",
-  "abli", "sulud", "inum", "báyad", "lútù", "kúhà", "tábang",
-  "puyù", "áyu", "anak", "*ama", "adlaw", "anay₁"
+  "palit", "túlug", "kítà", "lútu", "lútù", "kúhà", "abtik", "*ala", "lakaw",
+  "káun", "bása", "basà", "hátag", "inum", "báyad", "abli", "sulud", "hadluk", "abut"
 ]) {
   const e = dict.entries.find((x) => x.hw === target);
   if (!e) continue;
-  console.log(`\n=== ${e.hw} ===`);
-  if (e.vc) {
-    for (const [f, , en, tl] of e.vc) {
-      console.log(`  ${f.padEnd(28)} | EN: ${en}  |  TL: ${tl || "—"}`);
-    }
-  }
+  console.log(`\n=== ${e.hw} (${e.id}) gl=${JSON.stringify(e.gl?.slice(0, 3))} ===`);
+  let foundAny = false;
   for (const sec of e.sec || []) {
-    if (sec.vc) {
-      console.log(`  [${sec.h}]:`);
-      for (const [f, , en, tl] of sec.vc) {
-        console.log(`    ${f.padEnd(26)} | EN: ${en}  |  TL: ${tl || "—"}`);
+    for (const g of sec.g || []) {
+      if (!g.vc || !g.vc.length) continue;
+      foundAny = true;
+      console.log(`  [${sec.h || "(root)"} | ${g.p}] (${(g.s || []).map((x) => `${x.n ? x.n + " " : ""}${(x.t || "").slice(0, 30)}`).slice(0, 2).join("; ")}):`);
+      for (const row of g.vc) {
+        const [f, , en, tl, sn] = row;
+        console.log(`    ${(sn ? `[${sn}] ` : "").padEnd(6)}${f.padEnd(28)} | EN: ${en}  |  TL: ${tl || "—"}`);
       }
     }
   }
+  if (!foundAny) console.log("  (no verb conjugations — clean!)");
 }
 
 if (!dryRun) {
   const gz = zlib.gzipSync(Buffer.from(JSON.stringify(dict), "utf8"), { level: 9 });
   fs.writeFileSync(DICT_PATH, gz);
-  console.log(`\nWrote ${DICT_PATH} (${(gz.length / 1024 / 1024).toFixed(2)} MB)`);
+  console.log(`\nWrote ${DICT_PATH} (${(gz.length / 1024 / 1024).toFixed(2)} MB gzipped).`);
 }
