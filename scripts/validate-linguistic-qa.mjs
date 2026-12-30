@@ -415,6 +415,39 @@ if (/lakat\s*\(walk\)|lakat\s*→\s*(?:hinglákat|talilákat|lakatlakat)/i.test(
 }
 
 // ---------------------------------------------------------------------------
+// Gate 10: Archipelago Cultural Marker Density & Schema
+// ---------------------------------------------------------------------------
+const archSandbox = {};
+new Function('window', archSrc)(archSandbox);
+const archIslands = (archSandbox.SUGBO_ARCHIPELAGO_DATA && archSandbox.SUGBO_ARCHIPELAGO_DATA.ISLANDS) || [];
+const ARCH_MIN_PER_SUBREGION = { bohol: 4, leyte: 3, negros: 3, cebu: 2, mindanao: 2 };
+const seenLandmarkIds = new Set();
+let totalArchLandmarks = 0;
+for (const isl of archIslands) {
+  const lms = isl.landmarks || [];
+  totalArchLandmarks += lms.length;
+  for (const lm of lms) {
+    if (!lm.id || seenLandmarkIds.has(lm.id)) fail('ARCH_LANDMARK', `Duplicate or missing landmark id: ${lm.id}`);
+    seenLandmarkIds.add(lm.id);
+    if (!lm.name || !lm.icon || !lm.region || !lm.summary || !lm.phraseCeb || !lm.phraseEn || !lm.phraseTl || !lm.unitId) {
+      fail('ARCH_LANDMARK', `Incomplete landmark metadata on ${lm.id}`);
+    }
+    if (/\b(?:kag|kung|po)\b/i.test(strip(lm.phraseCeb || ''))) {
+      fail('ARCH_LANDMARK', `Non-standard Cebuano token in landmark ${lm.id}: ${lm.phraseCeb}`);
+    }
+  }
+  const minReq = ARCH_MIN_PER_SUBREGION[isl.id];
+  if (minReq) {
+    for (const sr of isl.subregions || []) {
+      const cnt = lms.filter((m) => m.unitId === sr.unitId).length;
+      if (cnt < minReq) {
+        fail('ARCH_LANDMARK', `Island ${isl.id} unit ${sr.unitId} has ${cnt} cultural markers (expected >= ${minReq})`);
+      }
+    }
+  }
+}
+
+// ---------------------------------------------------------------------------
 // Summary
 // ---------------------------------------------------------------------------
 if (failures.length > 0) {
@@ -424,5 +457,6 @@ if (failures.length > 0) {
   process.exit(1);
 }
 
-console.log(`✅ LINGUISTIC QA GATE PASSED (0 failures across 5,000 cards, 15,000 sentences, 50 grammar units, 66 archipelago phrases, sentence-gloss.js, ${groupVcCount.toLocaleString()} per-verb-group conjugations, and wolff-dict.bin).`);
+console.log(`✅ LINGUISTIC QA GATE PASSED (0 failures across 5,000 cards, 15,000 sentences, 50 grammar units, ${totalArchLandmarks} archipelago cultural markers, sentence-gloss.js, ${groupVcCount.toLocaleString()} per-verb-group conjugations, and wolff-dict.bin).`);
+
 

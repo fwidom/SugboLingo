@@ -1805,20 +1805,42 @@
       .join("");
 
     // 4. Clickable animated cultural landmarks (tagged by unitId so zoomed view displays only that subregion's markers)
+    const overviewLandmarkScale = isDenseIsland
+      ? 0.78
+      : island.id === "bohol"
+        ? 0.94
+        : 0.86;
+    const overviewScaleAttr = `scale(${overviewLandmarkScale.toFixed(2)})`;
+    const minUnitClear = isDenseIsland ? 19.5 : 22;
+    const minPairClear = isDenseIsland ? 18.0 : 21.0;
+    const placedOverviewMarks = [];
     const landmarksHtml = island.landmarks
       .map((lm, idx) => {
         let lx = lm.x;
         let ly = lm.y;
-        island.subregions.forEach((sr) => {
-          const dx = lx - sr.cx;
-          const dy = ly - sr.cy;
-          const dist = Math.hypot(dx, dy);
-          if (dist < 22) {
-            const ang = dist > 0.1 ? Math.atan2(dy, dx) : idx * 1.4;
-            lx = sr.cx + Math.cos(ang) * 23;
-            ly = sr.cy + Math.sin(ang) * 23;
-          }
-        });
+        for (let pass = 0; pass < 2; pass++) {
+          island.subregions.forEach((sr) => {
+            const dx = lx - sr.cx;
+            const dy = ly - sr.cy;
+            const dist = Math.hypot(dx, dy);
+            if (dist < minUnitClear) {
+              const ang = dist > 0.1 ? Math.atan2(dy, dx) : idx * 1.4;
+              lx = sr.cx + Math.cos(ang) * (minUnitClear + 1);
+              ly = sr.cy + Math.sin(ang) * (minUnitClear + 1);
+            }
+          });
+          placedOverviewMarks.forEach((pm) => {
+            const dx = lx - pm.x;
+            const dy = ly - pm.y;
+            const dist = Math.hypot(dx, dy);
+            if (dist < minPairClear) {
+              const ang = dist > 0.1 ? Math.atan2(dy, dx) : idx * 1.9;
+              lx = pm.x + Math.cos(ang) * (minPairClear + 0.8);
+              ly = pm.y + Math.sin(ang) * (minPairClear + 0.8);
+            }
+          });
+        }
+        placedOverviewMarks.push({ x: lx, y: ly });
         const unitIdAttr = lm.unitId != null ? String(lm.unitId) : "";
         return `
           <g class="arch-landmark cursor-pointer"
@@ -1826,6 +1848,7 @@
              data-landmark-unit="${unitIdAttr}"
              data-overview-x="${lx.toFixed(1)}"
              data-overview-y="${ly.toFixed(1)}"
+             data-overview-scale="${overviewScaleAttr}"
              data-zoom-x="${Number(lm.x).toFixed(1)}"
              data-zoom-y="${Number(lm.y).toFixed(1)}"
              style="transition: opacity 0.22s ease"
@@ -1833,7 +1856,7 @@
              tabindex="0"
              aria-label="Explore culture: ${escapeHtml(lm.name)}"
              transform="translate(${lx.toFixed(1)}, ${ly.toFixed(1)})">
-            <g class="arch-landmark-scale">
+            <g class="arch-landmark-scale" transform="${overviewScaleAttr}">
               <g class="arch-landmark-float" style="animation-delay: ${(idx * 0.45).toFixed(2)}s">
                 <circle r="18" fill="transparent"/>
                 <circle cy="1.8" r="11" fill="rgba(15, 23, 42, 0.28)" pointer-events="none"/>
@@ -2333,7 +2356,10 @@
           const oy = el.dataset.overviewY;
           if (ox && oy) el.setAttribute("transform", `translate(${ox}, ${oy})`);
           const scaleEl = el.querySelector(".arch-landmark-scale");
-          if (scaleEl) scaleEl.removeAttribute("transform");
+          if (scaleEl) {
+            if (el.dataset.overviewScale) scaleEl.setAttribute("transform", el.dataset.overviewScale);
+            else scaleEl.removeAttribute("transform");
+          }
         });
       }
       if (markersLayer) {
