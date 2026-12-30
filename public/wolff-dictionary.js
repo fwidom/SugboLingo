@@ -185,7 +185,9 @@
   let idMap = new Map();
   let headFoldMap = new Map();
   let headAllMap = new Map();
+  let headBridgeMap = new Map();
   let derivedFormMap = new Map();
+  let derivedBridgeMap = new Map();
   let conjFormMap = new Map();
 
   let uiWired = false;
@@ -235,6 +237,40 @@
       .replace(/ñ/g, "ny")
       .replace(/ll/g, "ly")
       .replace(/-/g, "");
+  }
+
+  // Bridges modern Cebuano / Spanish-loan orthography with Wolff 1972 phonemic spelling
+  // (e.g. probinsya <-> prubinsiya, estudyante <-> istudiyanti, radyo <-> radiyu, opisyal <-> upisiyal)
+  function foldOrthoBridge(str) {
+    return foldOrthoLoose(str)
+      .replace(/iy(?=[au])/g, "y")
+      .replace(/uw(?=[ai])/g, "w")
+      .replace(/ks/g, "s")
+      .replace(/x/g, "s")
+      .replace(/^h(?=[aiu])/, "");
+  }
+
+  function isEnglishWolffUsageNote(cebText) {
+    const s = String(cebText || "").trim();
+    if (!s) return false;
+    // Any text containing Cebuano accent marks is real Cebuano (unless explicitly prefixed with English usage note)
+    const hasDiacritics = /[áéíóúàèìòùÁÉÍÓÚÀÈÌÒÙ]/.test(s);
+    if (/^(?:short for|short forms?\b|vocative short form|in phrases?|with\s+(?:noun|verb|adjective|indirect|interrogative|exclamation|a\s+statement|an\s+exclamation|plurals?|numbers?|time|negatives?|imperatives?|names?|pronouns?|dates?|quantities?|words?|n\.|v\.|a\.)|preceding\s+|following\s+|particle\s+(?:with|indicating|conceding|used|added)|used\s+(?:with|in|before|after|to|as)|referring\s+to|forming\s+|as\s+a\s+|before\s+(?:the\s+)?(?:noun|verb|subjunctive|adjective|pronoun|name|a\s+)|after\s+(?:the\s+)?(?:noun|verb|subjunctive|adjective)|potential\s+forms?\b|active\s+forms?\b|passive\s+forms?\b|local\s+passive|direct\s+passive|instrumental\s+passive|term\s+of\s+|familiar\s+term\s+of|exclamation\s+of\s+|expression\s+of\s+|phases?\s+of\s+|shapes?\s+of\s+|kinds?\s+of\s+|types?\s+of\s+|word\s+referring\s+to|making\s+a\s+statement|added\s+to\s+|in\s+the\s+(?:phrase|expression|sense|meaning)|also\s+used\s+|under\s+the\s+)/i.test(s)) {
+      return true;
+    }
+    if (!hasDiacritics && /\b(?:subjunctive|imperative|interrogative|vocative|nominative|genitive|dative|discomfiture|metaphorically|figuratively|euphemism|euphemistic)\b/i.test(s)) {
+      return true;
+    }
+    if (!hasDiacritics && /(?:^|\s)(?:n\.|v\.|a\.|adv\.|adj\.)(?:\s|,|;|:|$)/.test(s) && /\b(?:with|of|the|or|and|in|forms?|verb|noun|under|preceding|following|used|phrases?)\b/i.test(s)) {
+      return true;
+    }
+    if (!hasDiacritics && /:\s*$/.test(s) && /\b(?:with|for|phrases?|forms?|short|noun|verb|adjective|particle|imperative|plural|singular|question|statement|exclamation|expression|term|address|reproach|disgust|discomfiture|past|future|present|active|passive|meaning|sense|referring|used)\b/i.test(s)) {
+      return true;
+    }
+    if (!hasDiacritics && /^(?:the|a|an|in|with|used|word|term|form|forms|short|exclamation|expression)\b/i.test(s) && /\b(?:noun|verb|adjective|adverb|pronoun|particle|prefix|suffix|infix|passive|active|imperative|plural|singular|vocative|interrogative|exclamation|discomfiture|reproach|disgust|meaning|phrase|statement|forms?)\b/i.test(s)) {
+      return true;
+    }
+    return false;
   }
 
   function formatPosLabel(pos) {
@@ -375,7 +411,9 @@
     idMap = new Map();
     headFoldMap = new Map();
     headAllMap = new Map();
+    headBridgeMap = new Map();
     derivedFormMap = new Map();
+    derivedBridgeMap = new Map();
     conjFormMap = new Map();
     const out = new Array(entries.length);
 
@@ -409,6 +447,12 @@
         if (!headFoldMap.has(hp)) headFoldMap.set(hp, e);
         if (!headAllMap.has(hp)) headAllMap.set(hp, []);
         headAllMap.get(hp).push(e);
+        const bk = foldOrthoBridge(hp);
+        if (bk && bk.length >= 3) {
+          if (!headBridgeMap.has(bk)) headBridgeMap.set(bk, []);
+          const bArr = headBridgeMap.get(bk);
+          if (!bArr.includes(e)) bArr.push(e);
+        }
       }
 
       if (e.vc) indexVcList(e.vc, e, null);
@@ -429,8 +473,12 @@
               const trimmedSh = sh.replace(/\([^)]*\)/g, "").trim();
               if (!trimmedSh || trimmedSh.includes(" ")) continue;
               const sfk = foldWolff(trimmedSh);
-              if (sfk && !derivedFormMap.has(sfk)) {
-                derivedFormMap.set(sfk, { entry: e, sec });
+              if (sfk) {
+                if (!derivedFormMap.has(sfk)) derivedFormMap.set(sfk, { entry: e, sec });
+                const sbk = foldOrthoBridge(trimmedSh);
+                if (sbk && sbk.length >= 4 && !derivedBridgeMap.has(sbk)) {
+                  derivedBridgeMap.set(sbk, { entry: e, sec });
+                }
               }
             }
           }
@@ -690,8 +738,9 @@
                              .map((ex) => {
                                const cebEx = expandWolffText(ex.c, entry.hw, false);
                                const enEx = ex.e ? expandWolffText(ex.e, entry.hw, true) : "";
+                               const isUsageNote = isEnglishWolffUsageNote(cebEx);
                                const cebHtml =
-                                 window.SugboSentenceGloss && typeof window.SugboSentenceGloss.renderClickableSentence === "function"
+                                 !isUsageNote && window.SugboSentenceGloss && typeof window.SugboSentenceGloss.renderClickableSentence === "function"
                                    ? window.SugboSentenceGloss.renderClickableSentence(cebEx, {
                                        en: enEx,
                                        searchQuery: query,
@@ -1417,15 +1466,28 @@
     if (!indexedEntries) return null;
     const fk = foldWolff(word);
     if (!fk) return null;
-    const heads = headAllMap.get(fk) || [];
-    const derived = derivedFormMap.get(fk) || null;
+    let heads = headAllMap.get(fk) || [];
+    let derived = derivedFormMap.get(fk) || null;
     const conjs = conjFormMap.get(fk) || [];
+    if (!heads.length && !derived && !conjs.length) {
+      const bk = foldOrthoBridge(word);
+      if (bk && bk.length >= 3) {
+        heads = headBridgeMap.get(bk) || [];
+        derived = derivedBridgeMap.get(bk) || null;
+      }
+    }
     if (!heads.length && !derived && !conjs.length) return null;
     return { heads, derived, conj: conjs[0] || null, conjs };
   }
 
   function getEntryById(id) {
     return idMap.get(id) || null;
+  }
+
+  function getEntryForCardRank(rank) {
+    if (!dictData || !Array.isArray(dictData.cardMap) || !rank) return null;
+    const idx = dictData.cardMap[rank - 1];
+    return idx >= 0 && dictData.entries[idx] ? dictData.entries[idx] : null;
   }
 
   function isLoaded() {
@@ -1493,7 +1555,9 @@
     isLoaded,
     lookupWord,
     getEntryById,
+    getEntryForCardRank,
     getConjRole: getConjRoleText,
     foldWolff,
+    isEnglishWolffUsageNote,
   };
 })();

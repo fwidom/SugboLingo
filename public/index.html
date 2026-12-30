@@ -6811,8 +6811,8 @@
   <script src="/archipelago-data.js?v=34"></script>
   <script src="/archipelago-map.js?v=49"></script>
   <script src="/games-engine.js?v=36"></script>
-  <script src="/sentence-gloss.js?v=4"></script>
-  <script src="/wolff-dictionary.js?v=13"></script>
+  <script src="/sentence-gloss.js?v=5"></script>
+  <script src="/wolff-dictionary.js?v=14"></script>
   <script>
     // =========================================================================
     // EMBEDDED GZIPPED BASE64 DATABASE (5,000 REAL CEBUANO WORDS, 500 LESSONS)
@@ -8680,6 +8680,7 @@
                 en: s.en || (s.translationLang === "English" ? s.translation : ""),
                 tl: s.tl || (s.translationLang === "Tagalog" ? s.translation : ""),
                 targetWord: parsed.word,
+                cardRank: parsed.rank,
               })
             : highlightTargetWord(s.ceb, parsed.word);
         return `
@@ -9923,7 +9924,10 @@
       return patterns.map((pat) => {
         const cebHtml =
           window.SugboSentenceGloss && typeof window.SugboSentenceGloss.renderClickableSentence === "function"
-            ? window.SugboSentenceGloss.renderClickableSentence(pat.ceb || "", { en: pat.en || "" })
+            ? window.SugboSentenceGloss.renderClickableSentence(pat.ceb || "", {
+                en: pat.en || "",
+                skipGrammarAnnotations: true,
+              })
             : escapeHtml(pat.ceb || "");
         return `
         <div class="grammar-pattern-row rounded-xl px-3 py-2 flex flex-col sm:flex-row sm:items-baseline sm:justify-between gap-0.5 sm:gap-3">
@@ -10018,7 +10022,10 @@
         const dlgHtml = (unitGr.dialogue || []).map((line, i) => {
           const lineCebHtml =
             window.SugboSentenceGloss && typeof window.SugboSentenceGloss.renderClickableSentence === "function"
-              ? window.SugboSentenceGloss.renderClickableSentence(line.ceb || "", { en: line.en || "" })
+              ? window.SugboSentenceGloss.renderClickableSentence(line.ceb || "", {
+                  en: line.en || "",
+                  skipGrammarAnnotations: true,
+                })
               : escapeHtml(line.ceb || "");
           return `
           <div class="grammar-pattern-row rounded-xl px-3 py-2 space-y-0.5">
@@ -11331,6 +11338,7 @@
           promptEl.innerHTML = window.SugboSentenceGloss.renderClickableSentence(parsedSent.ceb, {
             en: parsedSent.en || "",
             tl: parsedSent.tl || "",
+            cardRank: parsed.rank,
           });
         } else {
           promptEl.textContent = parsedSent ? parsedSent.ceb : parsed.enClean;

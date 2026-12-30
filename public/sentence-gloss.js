@@ -1,14 +1,16 @@
 /* ============================================================================
  * SugboLingo Contextual Cebuano Sentence Word-Gloss Popover Engine
- * - Makes every word in Cebuano sample sentences across the entire app
+ * - Makes every Cebuano word in sample sentences across the entire app
  *   clickable to inspect its brief, context-accurate definition, POS badge,
- *   and descriptive grammatical pills (matching word-card pill design).
+ *   accurate Tagalog gloss (when sense-matched), and descriptive pills.
  * - Resolves words using:
- *     1. Context-aware Cebuano function words, particles, markers & clitics
- *     2. All 5,000 SugboLingo word cards (simplified to the in-sentence sense)
- *     3. Full John U. Wolff (1972) 22,160-entry dictionary + conjugation index
- *     4. Cebuano morphological affix analyzer (prefixes, infixes, suffixes,
- *        circumfixes, enclitics -ng / -y / -g, and reduplication)
+ *     1. Context-aware proper-noun recognizer & Philippine gazetteer
+ *     2. Comprehensive Cebuano function words, particles, markers & contractions
+ *     3. Host-sentence anchoring (Wolff dictionary sense & 5,000 word cards)
+ *     4. Full John U. Wolff (1972) 22,160-entry dictionary + conjugation index
+ *        with orthographic bridging & recursive cross-reference dereferencing
+ *     5. Cebuano morphological analyzer (affixes, syncope, reduplication,
+ *        demonstrative -a, enclitics -ng / -y / -g, and bilingual EN+TL scoring)
  * ============================================================================ */
 (function () {
   "use strict";
@@ -25,11 +27,23 @@
   function foldWolff(str) {
     return stripDiacritics(str)
       .toLowerCase()
-      .replace(/[₀₁₂₃₄₅₆₇₈₉†*]/g, "")
+      .replace(/[₀₁₂₃₄₅₆₇₈₉†‡*]/g, "")
       .replace(/o/g, "u")
       .replace(/e/g, "i")
       .replace(/[^a-z0-9'-]/g, "")
       .trim();
+  }
+
+  function foldPlain(str) {
+    return stripDiacritics(str)
+      .toLowerCase()
+      .replace(/[₀₁₂₃₄₅₆₇₈₉†‡*’'`]/g, "")
+      .replace(/[^a-z0-9-]/g, "")
+      .trim();
+  }
+
+  function isCapitalized(tok) {
+    return /^[A-ZÁÉÍÓÚÀÈÌÒÙÑ]/.test(String(tok || ""));
   }
 
   function escapeHtml(str) {
@@ -44,36 +58,79 @@
   function cleanHeadword(hw) {
     return String(hw || "")
       .split(/[,;]/)[0]
-      .replace(/[₀₁₂₃₄₅₆₇₈₉†*]/g, "")
+      .replace(/[₀₁₂₃₄₅₆₇₈₉†‡*]/g, "")
       .replace(/\([^)]*\)/g, "")
       .trim();
   }
 
-  // Split Cebuano sentence into alternating word tokens and non-word delimiters
   // Preserves diacritics, internal hyphens (kan-un, bag-u, pag-anhi), and internal apostrophes
   const WORD_TOKEN_RE = /([\p{L}\p{M}]+(?:[-'’][\p{L}\p{M}]+)*|\d+(?:[.,:]\d+)*)/gu;
 
-  function tokenizeSentence(sentence) {
+  // Grammar meta-labels that appear in grammar pattern comparison strings (not Cebuano words)
+  const GRAMMAR_META_PREFIX_RE = /^(?:AF|BF|GF|LF|IF|OF|Non-AF|A|B|Q|L|L\d+|1st|2nd|3rd|4th|Formal|Spoken|Standard|Colloquial|Direct|Indirect|Correct|Wrong|Trap|Goal|Causative|Benefactive|Instrumental|Locative|Actor|Patient|Active|Passive):$/i;
+  const GRAMMAR_META_TOKENS = new Set([
+    "af", "bf", "gf", "lf", "if", "of", "non-af", "vs", "vs.", "goal", "correct", "wrong",
+    "trap", "causative", "colloquial", "benefactive", "direct", "indirect", "formal", "spoken",
+    "standard", "factual", "aptative",
+  ]);
+  const ORDINAL_SUFFIX_RE = /^(?:st|nd|rd|th)$/i;
+
+  // Split sentence while optionally keeping parenthetical English grammar notes unclickable
+  function tokenizeSentence(sentence, skipGrammarAnnotations = false) {
     const raw = String(sentence || "");
     const parts = [];
-    let last = 0;
-    let m;
-    WORD_TOKEN_RE.lastIndex = 0;
-    while ((m = WORD_TOKEN_RE.exec(raw)) !== null) {
-      if (m.index > last) {
-        parts.push({ isWord: false, text: raw.slice(last, m.index) });
+
+    const pushWordsFromChunk = (chunk) => {
+      let last = 0;
+      let m;
+      WORD_TOKEN_RE.lastIndex = 0;
+      while ((m = WORD_TOKEN_RE.exec(chunk)) !== null) {
+        if (m.index > last) {
+          parts.push({ isWord: false, text: chunk.slice(last, m.index) });
+        }
+        const tok = m[0];
+        const prevChar = m.index > 0 ? chunk[m.index - 1] : "";
+        const nextChar = chunk[m.index + tok.length] || "";
+        const isOrdinalSuffix = skipGrammarAnnotations && /\d/.test(prevChar) && ORDINAL_SUFFIX_RE.test(tok);
+        const isLessonCode = skipGrammarAnnotations && tok.toLowerCase() === "l" && /\d/.test(nextChar);
+        const isMetaLabel =
+          skipGrammarAnnotations &&
+          (isOrdinalSuffix ||
+            isLessonCode ||
+            (nextChar === ":" && GRAMMAR_META_PREFIX_RE.test(tok + ":")) ||
+            GRAMMAR_META_TOKENS.has(tok.toLowerCase()));
+        parts.push({ isWord: !isMetaLabel, text: tok });
+        last = m.index + tok.length;
       }
-      parts.push({ isWord: true, text: m[0] });
-      last = m.index + m[0].length;
+      if (last < chunk.length) {
+        parts.push({ isWord: false, text: chunk.slice(last) });
+      }
+    };
+
+    if (!skipGrammarAnnotations) {
+      pushWordsFromChunk(raw);
+      return parts;
     }
-    if (last < raw.length) {
-      parts.push({ isWord: false, text: raw.slice(last) });
+
+    // Separate parenthetical grammar annotations like "(Factual)", "(vocative — no [si])", "(man)"
+    const parenRe = /\([^()]{1,80}\)/g;
+    let lastIdx = 0;
+    let pm;
+    while ((pm = parenRe.exec(raw)) !== null) {
+      if (pm.index > lastIdx) {
+        pushWordsFromChunk(raw.slice(lastIdx, pm.index));
+      }
+      parts.push({ isWord: false, text: pm[0] });
+      lastIdx = pm.index + pm[0].length;
+    }
+    if (lastIdx < raw.length) {
+      pushWordsFromChunk(raw.slice(lastIdx));
     }
     return parts;
   }
 
   // ---------------------------------------------------------------------------
-  // 2. English Stemmer & Context Scoring Helpers
+  // 2. Bilingual Stemmer (English + Tagalog) & Context Scoring Helpers
   // ---------------------------------------------------------------------------
   const EN_STOP = new Set([
     "a", "an", "the", "to", "of", "in", "on", "at", "for", "with", "by", "from",
@@ -86,6 +143,14 @@
     "someone", "something", "one", "kind", "some", "any", "all", "about", "up",
     "out", "into", "over", "after", "before", "when", "while", "what", "who",
     "which", "where", "how", "why", "let", "s", "t", "don", "doesn", "didn", "re",
+  ]);
+
+  const TL_STOP = new Set([
+    "ang", "ng", "mga", "sa", "na", "at", "ay", "si", "ni", "kay", "ko", "mo",
+    "ka", "siya", "sila", "kami", "tayo", "kayo", "niya", "nila", "namin", "natin",
+    "ninyo", "ako", "ikaw", "ito", "iyan", "iyon", "hindi", "wala", "may", "mayroon",
+    "ba", "pa", "rin", "din", "lang", "lamang", "naman", "nga", "pala", "po", "ho",
+    "kung", "dahil", "kasi", "pero", "ngunit", "para", "upang", "habang", "kahit",
   ]);
 
   const EN_IRREG = {
@@ -141,6 +206,8 @@
     rode: "ride", ridden: "ride", riding: "ride",
     rose: "rise", risen: "rise", rising: "rise",
     woke: "wake", woken: "wake", waking: "wake",
+    forgot: "forget", forgotten: "forget", forgetting: "forget",
+    understood: "understand", understanding: "understand",
     children: "child", babies: "baby", people: "person", men: "man", women: "woman",
     feet: "foot", teeth: "tooth", years: "year", days: "day", houses: "house",
     better: "good", best: "good", worse: "bad", worst: "bad",
@@ -188,11 +255,27 @@
     return out;
   }
 
+  function extractTlStems(tlText) {
+    const out = new Set();
+    const toks = stripDiacritics(tlText).toLowerCase().match(/[a-z]+/g) || [];
+    for (const t of toks) {
+      if (t.length < 3 || TL_STOP.has(t)) continue;
+      out.add(t);
+      if (t.endsWith("ng") && t.length >= 5) out.add(t.slice(0, -2));
+      if (t.endsWith("g") && t.length >= 5) out.add(t.slice(0, -1));
+      // Strip common Tagalog verb prefixes to catch root matches
+      const stripped = t.replace(/^(?:nag|mag|naka|maka|pina|pinag|pag|ni|na|ma|um|in)/, "");
+      if (stripped.length >= 3) out.add(stripped);
+    }
+    return out;
+  }
+
   // ---------------------------------------------------------------------------
   // 3. POS Metadata & Pill Helpers (matching SugboLingo word cards)
   // ---------------------------------------------------------------------------
   const POS_INFO = {
     noun: { key: "noun", label: "Noun" },
+    proper: { key: "noun", label: "Proper Noun" },
     verb: { key: "verb", label: "Verb" },
     adjective: { key: "adjective", label: "Adjective" },
     adverb: { key: "adverb", label: "Adverb" },
@@ -218,6 +301,7 @@
       .trim();
     if (raw === "v" || raw === "verb") return POS_INFO.verb;
     if (raw === "n" || raw === "noun") return POS_INFO.noun;
+    if (raw === "proper" || raw === "proper noun") return POS_INFO.proper;
     if (raw === "a" || raw === "adj" || raw === "adjective") return POS_INFO.adjective;
     if (raw === "adv" || raw === "adverb") return POS_INFO.adverb;
     if (raw === "pron" || raw === "pronoun") return POS_INFO.pronoun;
@@ -234,7 +318,486 @@
   }
 
   // ---------------------------------------------------------------------------
-  // 4. Context-Aware Cebuano Function Words, Markers, Pronouns & Particles
+  // 4. Proper Noun Gazetteer & Context Recognizer
+  //    (All keys stored in folded ASCII to keep zero diacritic-bug footprints)
+  // ---------------------------------------------------------------------------
+  const PERSON_MARKERS = new Set([
+    "si", "ni", "kang", "sina", "silas", "kila", "santa", "santu", "san",
+    "dun", "dunya", "amuy", "birhin", "manung", "manang", "nung", "nang",
+    "tiyu", "tiya", "iyu", "iya", "padri", "duktur", "duktura", "ginuung", "ginang",
+    "g", "gng", "mr", "mrs", "ms", "al",
+  ]);
+
+  const PLACE_LEAD_WORDS = new Set([
+    "busay", "isla", "siyudad", "syudad", "lungsud", "prubinsya", "prubinsiya",
+    "baybayun", "bukid", "bungtud", "suba", "simbahan", "tulay", "pantalan",
+    "parki", "plasa", "mirikadu", "kalye", "dalan", "distritu", "barangay",
+    "munisipyu", "kagasangan", "tubud", "langub", "lawa", "dagat",
+  ]);
+
+  // Curated Proper Nouns (only triggered when capitalized or preceded by a marker)
+  const PROPER_NOUN_GAZETTEER = {
+    // Common Filipino / Cebuano personal names
+    maria: { en: "Maria (personal name)", pills: ["person’s name"] },
+    mariya: { en: "Maria / Mary (personal name)", pills: ["person’s name"] },
+    juan: { en: "Juan (personal name)", pills: ["person’s name"] },
+    huwan: { en: "Juan (personal name)", pills: ["person’s name"] },
+    pedru: { en: "Pedro (personal name)", pills: ["person’s name"] },
+    pidru: { en: "Pedro (personal name)", pills: ["person’s name"] },
+    ana: { en: "Ana (personal name)", pills: ["person’s name"] },
+    ilina: { en: "Elena (personal name)", pills: ["person’s name"] },
+    husi: { en: "Jose (personal name)", pills: ["person’s name"] },
+    jusi: { en: "Jose (personal name)", pills: ["person’s name"] },
+    rusa: { en: "Rosa (personal name)", pills: ["person’s name"] },
+    karlus: { en: "Carlos (personal name)", pills: ["person’s name"] },
+    carlus: { en: "Carlos (personal name)", pills: ["person’s name"] },
+    migil: { en: "Miguel (personal name)", pills: ["person’s name"] },
+    miguil: { en: "Miguel (personal name)", pills: ["person’s name"] },
+    litu: { en: "Lito (personal name)", pills: ["person’s name"] },
+    marku: { en: "Marco (personal name)", pills: ["person’s name"] },
+    marcu: { en: "Marco (personal name)", pills: ["person’s name"] },
+    supiya: { en: "Sofia (personal name)", pills: ["person’s name"] },
+    sufiya: { en: "Sofia (personal name)", pills: ["person’s name"] },
+    luwis: { en: "Luis (personal name)", pills: ["person’s name"] },
+    luis: { en: "Luis (personal name)", pills: ["person’s name"] },
+    ramun: { en: "Ramon (personal name)", pills: ["person’s name"] },
+    antunyu: { en: "Antonio (personal name)", pills: ["person’s name"] },
+    antuniu: { en: "Antonio (personal name)", pills: ["person’s name"] },
+    isabil: { en: "Isabel (personal name)", pills: ["person’s name"] },
+    tirisa: { en: "Teresa (personal name)", pills: ["person’s name"] },
+    lusiya: { en: "Lucia (personal name)", pills: ["person’s name"] },
+    klara: { en: "Clara (personal name)", pills: ["person’s name"] },
+    andris: { en: "Andres (personal name)", pills: ["person’s name"] },
+    gabriil: { en: "Gabriel (personal name)", pills: ["person’s name"] },
+    rapail: { en: "Rafael (personal name)", pills: ["person’s name"] },
+    matiyu: { en: "Mateo (personal name)", pills: ["person’s name"] },
+    tumas: { en: "Tomas (personal name)", pills: ["person’s name"] },
+    pablu: { en: "Pablo (personal name)", pills: ["person’s name"] },
+    diyigu: { en: "Diego (personal name)", pills: ["person’s name"] },
+    hulyu: { en: "Julio (personal name)", pills: ["person’s name"] },
+    maryu: { en: "Mario (personal name)", pills: ["person’s name"] },
+    nina: { en: "Nena (personal name)", pills: ["person’s name"] },
+    tirisita: { en: "Teresita (personal name)", pills: ["person’s name"] },
+    pidung: { en: "Pedong (nickname for Pedro)", pills: ["person’s name"] },
+    magnu: { en: "Magno (personal name)", pills: ["person’s name"] },
+    militun: { en: "Meliton (personal name)", pills: ["person’s name"] },
+    kristina: { en: "Cristina (personal / landmark name)", pills: ["proper name"] },
+    cristina: { en: "Cristina (personal / landmark name)", pills: ["proper name"] },
+    risal: { en: "Jose Rizal (Philippine national hero)", pills: ["historical figure"] },
+    rizal: { en: "Jose Rizal (Philippine national hero)", pills: ["historical figure"] },
+    lapulapu: { en: "Lapulapu (Mactan chieftain / Cebu city)", pills: ["historical / place"] },
+    "lapu-lapu": { en: "Lapu-Lapu (Mactan chieftain / Cebu city)", pills: ["historical / place"] },
+    daguhuy: { en: "Francisco Dagohoy (Boholano hero)", pills: ["historical figure"] },
+    magillan: { en: "Ferdinand Magellan (explorer)", pills: ["historical figure"] },
+    hisus: { en: "Jesus", pills: ["religious name"] },
+    jisus: { en: "Jesus", pills: ["religious name"] },
+    kristu: { en: "Christ", pills: ["religious name"] },
+    cristu: { en: "Christ", pills: ["religious name"] },
+    ninyu: { en: "Santo Nino (Child Jesus)", pills: ["religious title"] },
+    // Philippine regions, islands, provinces, cities, towns & cultural landmarks
+    pilipinas: { en: "the Philippines", tl: "Pilipinas", pills: ["country"] },
+    manila: { en: "Manila (capital city of the Philippines)", tl: "Maynila", pills: ["Philippine city"] },
+    maynila: { en: "Manila (capital city of the Philippines)", tl: "Maynila", pills: ["Philippine city"] },
+    lusun: { en: "Luzon (northern Philippine island group)", tl: "Luzon", pills: ["island group"] },
+    luzun: { en: "Luzon (northern Philippine island group)", tl: "Luzon", pills: ["island group"] },
+    bisayas: { en: "Visayas (central Philippine island group)", tl: "Visayas", pills: ["island group"] },
+    visayas: { en: "Visayas (central Philippine island group)", tl: "Visayas", pills: ["island group"] },
+    "kabisay-an": { en: "the Visayas (central Philippine island region)", tl: "Kabisayaan", pills: ["Philippine region"] },
+    kabisayan: { en: "the Visayas (central Philippine island region)", tl: "Kabisayaan", pills: ["Philippine region"] },
+    mindanaw: { en: "Mindanao (southern Philippine island group)", tl: "Mindanao", pills: ["island group"] },
+    mindanau: { en: "Mindanao (southern Philippine island group)", tl: "Mindanao", pills: ["island group"] },
+    iurupa: { en: "Europe", tl: "Europa", pills: ["continent"] },
+    eurupa: { en: "Europe", tl: "Europa", pills: ["continent"] },
+    amirika: { en: "America / United States", tl: "Amerika", pills: ["country / continent"] },
+    ispanya: { en: "Spain", tl: "Espanya", pills: ["country"] },
+    murus: { en: "Moro (Muslim peoples of the southern Philippines)", tl: "Moro", pills: ["people"] },
+    manubu: { en: "Manobo (indigenous people of Mindanao)", tl: "Manobo", pills: ["indigenous people"] },
+    bitkung: { en: "Viet Cong (historical Vietnamese guerrilla force)", pills: ["historical name"] },
+    magiliw: { en: "Magiliw (in Bayang Magiliw, Philippine national anthem)", tl: "Magiliw", pills: ["proper title"] },
+    bayang: { en: "Bayang (in Bayang Magiliw, Philippine national anthem)", tl: "Bayang", pills: ["proper title"] },
+    upun: { en: "Opon (historic name of Lapu-Lapu City, Mactan)", pills: ["Cebu place"] },
+    lutupan: { en: "Lutopan (barangay and mining area in Toledo, Cebu)", pills: ["Cebu place"] },
+    hibukhibuk: { en: "Mount Hibok-Hibok (volcano on Camiguin Island)", pills: ["Mindanao landmark"] },
+    ininsik: { en: "Chinese language", tl: "Intsik", pills: ["language"] },
+    nasyunalista: { en: "Nacionalista (Philippine political party)", tl: "Nasyonalista", pills: ["political party"] },
+    kamay: { en: "Camay (soap brand)", pills: ["brand name"] },
+    dumingguha: { en: "this Sunday", tl: "Linggong ito", pills: ["Duminggu + -ha", "day of week"] },
+    abrila: { en: "this April", tl: "Abril na ito", pills: ["Abril + -a", "month"] },
+    sibu: { en: "Cebu (province and city in Central Visayas)", tl: "Cebu", pills: ["place in Visayas"] },
+    cibu: { en: "Cebu (province and city in Central Visayas)", tl: "Cebu", pills: ["place in Visayas"] },
+    sugbu: { en: "Cebu (native Cebuano name for Cebu)", tl: "Cebu", pills: ["place in Visayas"] },
+    buhul: { en: "Bohol (island province in Central Visayas)", tl: "Bohol", pills: ["island province"] },
+    layti: { en: "Leyte (island province in Eastern Visayas)", tl: "Leyte", pills: ["island province"] },
+    liyti: { en: "Leyte (island province in Eastern Visayas)", tl: "Leyte", pills: ["island province"] },
+    nigrus: { en: "Negros (island in the Visayas)", tl: "Negros", pills: ["island"] },
+    samar: { en: "Samar (island in Eastern Visayas)", tl: "Samar", pills: ["island"] },
+    panay: { en: "Panay (island in Western Visayas)", tl: "Panay", pills: ["island"] },
+    sikihur: { en: "Siquijor (island province in Central Visayas)", tl: "Siquijor", pills: ["island province"] },
+    siquijur: { en: "Siquijor (island province in Central Visayas)", tl: "Siquijor", pills: ["island province"] },
+    biliran: { en: "Biliran (island province in Eastern Visayas)", pills: ["island province"] },
+    kamigin: { en: "Camiguin (volcanic island province in Mindanao)", pills: ["island province"] },
+    camiguin: { en: "Camiguin (volcanic island province in Mindanao)", pills: ["island province"] },
+    maktan: { en: "Mactan (island in Cebu)", pills: ["Cebu island"] },
+    mactan: { en: "Mactan (island in Cebu)", pills: ["Cebu island"] },
+    mandawi: { en: "Mandaue (city in Metro Cebu)", pills: ["Cebu city"] },
+    mandaui: { en: "Mandaue (city in Metro Cebu)", pills: ["Cebu city"] },
+    talisay: { en: "Talisay (city in Cebu / Negros)", pills: ["Philippine city"] },
+    karkar: { en: "Carcar (heritage city in southern Cebu)", pills: ["Cebu city"] },
+    carcar: { en: "Carcar (heritage city in southern Cebu)", pills: ["Cebu city"] },
+    argaw: { en: "Argao (heritage town in southern Cebu)", pills: ["Cebu town"] },
+    argau: { en: "Argao (heritage town in southern Cebu)", pills: ["Cebu town"] },
+    dalagiti: { en: "Dalaguete (mountain town in southern Cebu)", pills: ["Cebu town"] },
+    dalaguiti: { en: "Dalaguete (mountain town in southern Cebu)", pills: ["Cebu town"] },
+    uslub: { en: "Oslob (coastal town in southern Cebu)", pills: ["Cebu town"] },
+    mualbual: { en: "Moalboal (coastal town in southwestern Cebu)", pills: ["Cebu town"] },
+    badian: { en: "Badian (town in southwestern Cebu)", pills: ["Cebu town"] },
+    kawasan: { en: "Kawasan Falls (famous waterfall in Badian, Cebu)", pills: ["Cebu landmark"] },
+    bantayan: { en: "Bantayan Island (northern Cebu)", pills: ["Cebu island"] },
+    malapaskwa: { en: "Malapascua Island (northern Cebu)", pills: ["Cebu island"] },
+    malapascua: { en: "Malapascua Island (northern Cebu)", pills: ["Cebu island"] },
+    kamutis: { en: "Camotes Islands (eastern Cebu)", pills: ["Cebu islands"] },
+    camutis: { en: "Camotes Islands (eastern Cebu)", pills: ["Cebu islands"] },
+    alkuy: { en: "Alcoy (coastal town in southern Cebu)", pills: ["Cebu town"] },
+    alcuy: { en: "Alcoy (coastal town in southern Cebu)", pills: ["Cebu town"] },
+    sugud: { en: "Sogod (town in Cebu / Southern Leyte)", pills: ["Visayan town"] },
+    tabugun: { en: "Tabogon (town in northern Cebu)", pills: ["Cebu town"] },
+    danaw: { en: "Danao (city in northern Cebu)", pills: ["Cebu city"] },
+    danau: { en: "Danao (city in northern Cebu)", pills: ["Cebu city"] },
+    tulidu: { en: "Toledo (city in western Cebu)", pills: ["Cebu city"] },
+    balamban: { en: "Balamban (town in western Cebu)", pills: ["Cebu town"] },
+    tuburan: { en: "Tuburan (town in northwestern Cebu)", pills: ["Cebu town"] },
+    daanbantayan: { en: "Daanbantayan (town in northern Cebu)", pills: ["Cebu town"] },
+    karbun: { en: "Carbon Market (historic public market in Cebu City)", pills: ["Cebu landmark"] },
+    carbun: { en: "Carbon Market (historic public market in Cebu City)", pills: ["Cebu landmark"] },
+    kulun: { en: "Colon Street (historic street in Cebu City)", pills: ["Cebu landmark"] },
+    culun: { en: "Colon Street (historic street in Cebu City)", pills: ["Cebu landmark"] },
+    tagbilaran: { en: "Tagbilaran (capital city of Bohol)", pills: ["Bohol city"] },
+    panglaw: { en: "Panglao (island and beach town in Bohol)", pills: ["Bohol island"] },
+    panglau: { en: "Panglao (island and beach town in Bohol)", pills: ["Bohol island"] },
+    lubuk: { en: "Loboc (river town in Bohol)", pills: ["Bohol town"] },
+    baklayun: { en: "Baclayon (historic town in Bohol)", pills: ["Bohol town"] },
+    baclayun: { en: "Baclayon (historic town in Bohol)", pills: ["Bohol town"] },
+    talibun: { en: "Talibon (coastal town in northern Bohol)", pills: ["Bohol town"] },
+    sagbayan: { en: "Sagbayan (town in Bohol)", pills: ["Bohol town"] },
+    anda: { en: "Anda (beach town in eastern Bohol)", pills: ["Bohol town"] },
+    luun: { en: "Loon (coastal town in western Bohol)", pills: ["Bohol town"] },
+    tubigun: { en: "Tubigon (port town in Bohol)", pills: ["Bohol town"] },
+    ubay: { en: "Ubay (town in northeastern Bohol)", pills: ["Bohol town"] },
+    hagna: { en: "Jagna (port town in southern Bohol)", pills: ["Bohol town"] },
+    jagna: { en: "Jagna (port town in southern Bohol)", pills: ["Bohol town"] },
+    dauis: { en: "Dauis (town on Panglao Island, Bohol)", pills: ["Bohol town"] },
+    karmn: { en: "Carmen (town in Bohol, home of the Chocolate Hills)", pills: ["Bohol town"] },
+    takluban: { en: "Tacloban (capital city of Leyte)", pills: ["Leyte city"] },
+    tacluban: { en: "Tacloban (capital city of Leyte)", pills: ["Leyte city"] },
+    urmuk: { en: "Ormoc (city in western Leyte)", pills: ["Leyte city"] },
+    urmuc: { en: "Ormoc (city in western Leyte)", pills: ["Leyte city"] },
+    maasin: { en: "Maasin (capital city of Southern Leyte)", pills: ["Southern Leyte city"] },
+    baybay: { en: "Baybay (coastal city in western Leyte)", pills: ["Leyte city"] },
+    palu: { en: "Palo (historic town in Leyte)", pills: ["Leyte town"] },
+    hilungus: { en: "Hilongos (town in southwestern Leyte)", pills: ["Leyte town"] },
+    limasawa: { en: "Limasawa (historic island in Southern Leyte)", pills: ["Leyte island"] },
+    nabal: { en: "Naval (capital town of Biliran)", pills: ["Biliran town"] },
+    naval: { en: "Naval (capital town of Biliran)", pills: ["Biliran town"] },
+    kalbayug: { en: "Calbayog (city in Samar)", pills: ["Samar city"] },
+    calbayug: { en: "Calbayog (city in Samar)", pills: ["Samar city"] },
+    katbalugan: { en: "Catbalogan (capital city of Samar)", pills: ["Samar city"] },
+    catbalugan: { en: "Catbalogan (capital city of Samar)", pills: ["Samar city"] },
+    dumagiti: { en: "Dumaguete (capital city of Negros Oriental)", pills: ["Negros city"] },
+    dumaguiti: { en: "Dumaguete (capital city of Negros Oriental)", pills: ["Negros city"] },
+    bakulud: { en: "Bacolod (capital city of Negros Occidental)", pills: ["Negros city"] },
+    baculud: { en: "Bacolod (capital city of Negros Occidental)", pills: ["Negros city"] },
+    silay: { en: "Silay (heritage city in Negros Occidental)", pills: ["Negros city"] },
+    bais: { en: "Bais (coastal city in Negros Oriental)", pills: ["Negros city"] },
+    mambukal: { en: "Mambukal (mountain hot-spring resort in Negros Occidental)", pills: ["Negros landmark"] },
+    "mag-asu": { en: "Mag-Aso Falls (waterfall in Kabankalan, Negros Occidental)", pills: ["Negros landmark"] },
+    kanlaun: { en: "Canlaon / Mount Kanlaon (volcano and city in Negros)", pills: ["Negros landmark"] },
+    canlaun: { en: "Canlaon / Mount Kanlaon (volcano and city in Negros)", pills: ["Negros landmark"] },
+    kabankalan: { en: "Kabankalan (city in Negros Occidental)", pills: ["Negros city"] },
+    sipalay: { en: "Sipalay (coastal city in Negros Occidental)", pills: ["Negros city"] },
+    dauin: { en: "Dauin (diving town in Negros Oriental)", pills: ["Negros town"] },
+    tanjay: { en: "Tanjay (city in Negros Oriental)", pills: ["Negros city"] },
+    lazi: { en: "Lazi (historic town in Siquijor)", pills: ["Siquijor town"] },
+    valincia: { en: "Valencia (mountain town in Negros Oriental)", pills: ["Negros town"] },
+    dabaw: { en: "Davao (major city and region in Mindanao)", pills: ["Mindanao city"] },
+    davau: { en: "Davao (major city and region in Mindanao)", pills: ["Mindanao city"] },
+    kagayan: { en: "Cagayan de Oro (city in Northern Mindanao)", pills: ["Mindanao city"] },
+    cagayan: { en: "Cagayan de Oro (city in Northern Mindanao)", pills: ["Mindanao city"] },
+    iligan: { en: "Iligan (city of waterfalls in Northern Mindanao)", pills: ["Mindanao city"] },
+    butuan: { en: "Butuan (historic city in Caraga, Mindanao)", pills: ["Mindanao city"] },
+    surigaw: { en: "Surigao (province and city in northeastern Mindanao)", pills: ["Mindanao place"] },
+    surigau: { en: "Surigao (province and city in northeastern Mindanao)", pills: ["Mindanao place"] },
+    siargaw: { en: "Siargao (surfing island in Surigao del Norte)", pills: ["Mindanao island"] },
+    siargau: { en: "Siargao (surfing island in Surigao del Norte)", pills: ["Mindanao island"] },
+    zambuangga: { en: "Zamboanga (peninsula and city in western Mindanao)", pills: ["Mindanao place"] },
+    zambuanga: { en: "Zamboanga (peninsula and city in western Mindanao)", pills: ["Mindanao place"] },
+    dipulug: { en: "Dipolog (city in Zamboanga del Norte)", pills: ["Mindanao city"] },
+    dapitan: { en: "Dapitan (historic shrine city in Zamboanga del Norte)", pills: ["Mindanao city"] },
+    pagadian: { en: "Pagadian (city in Zamboanga del Sur)", pills: ["Mindanao city"] },
+    uzamis: { en: "Ozamiz (city in Misamis Occidental)", pills: ["Mindanao city"] },
+    bukidnun: { en: "Bukidnon (highland province in Northern Mindanao)", pills: ["Mindanao province"] },
+    malaybalay: { en: "Malaybalay (capital city of Bukidnon)", pills: ["Mindanao city"] },
+    kutabatu: { en: "Cotabato (city and province in Mindanao)", pills: ["Mindanao place"] },
+    cutabatu: { en: "Cotabato (city and province in Mindanao)", pills: ["Mindanao place"] },
+    marawi: { en: "Marawi (city in Lanao del Sur)", pills: ["Mindanao city"] },
+    tandag: { en: "Tandag (capital city of Surigao del Sur)", pills: ["Mindanao city"] },
+    bislig: { en: "Bislig (city in Surigao del Sur)", pills: ["Mindanao city"] },
+    mati: { en: "Mati (capital city of Davao Oriental)", pills: ["Mindanao city"] },
+    tagum: { en: "Tagum (capital city of Davao del Norte)", pills: ["Mindanao city"] },
+    digus: { en: "Digos (capital city of Davao del Sur)", pills: ["Mindanao city"] },
+    kidapawan: { en: "Kidapawan (capital city of Cotabato)", pills: ["Mindanao city"] },
+    iluilu: { en: "Iloilo (province and city in Western Visayas)", pills: ["Philippine city"] },
+    burakay: { en: "Boracay (island in Aklan)", pills: ["Philippine island"] },
+    buracay: { en: "Boracay (island in Aklan)", pills: ["Philippine island"] },
+    palawan: { en: "Palawan (island province in the Philippines)", pills: ["island province"] },
+    baguiu: { en: "Baguio (mountain city in northern Luzon)", pills: ["Philippine city"] },
+    // Festivals, institutions & brands
+    sinulug: { en: "Sinulog (grand annual Cebu festival honoring Santo Nino)", pills: ["Cebu festival"] },
+    sandugu: { en: "Sandugo (Bohol blood-compact festival)", pills: ["Bohol festival"] },
+    pintadus: { en: "Pintados (Leyte cultural festival)", pills: ["Leyte festival"] },
+    maskara: { en: "MassKara (Bacolod festival of smiles)", pills: ["Negros festival"] },
+    masskara: { en: "MassKara (Bacolod festival of smiles)", pills: ["Negros festival"] },
+    kadayawan: { en: "Kadayawan (Davao harvest festival)", pills: ["Mindanao festival"] },
+    buglasan: { en: "Buglasan (Negros Oriental festival of festivals)", pills: ["Negros festival"] },
+    tanduay: { en: "Tanduay (Philippine rum brand)", pills: ["brand name"] },
+    jullibii: { en: "Jollibee (Philippine fast-food chain)", pills: ["brand name"] },
+    // Languages & peoples (when capitalized in noun position)
+    binisaya: { en: "Visayan / Cebuano language", tl: "Bisaya", pills: ["language"] },
+    bisaya: { en: "Visayan / Cebuano (language or person)", tl: "Bisaya", pills: ["language / people"] },
+    ininglis: { en: "English language", tl: "Ingles", pills: ["language"] },
+    inglis: { en: "English language", tl: "Ingles", pills: ["language"] },
+    tinagalug: { en: "Tagalog language", tl: "Tagalog", pills: ["language"] },
+    tagalug: { en: "Tagalog language", tl: "Tagalog", pills: ["language"] },
+    sinugbuanun: { en: "Cebuano language", tl: "Cebuano", pills: ["language"] },
+    sugbuanun: { en: "Cebuano (person or language of Cebu)", tl: "Cebuano", pills: ["people / language"] },
+    sibuanu: { en: "Cebuano (language or person)", tl: "Cebuano", pills: ["language / people"] },
+    cibuanu: { en: "Cebuano (language or person)", tl: "Cebuano", pills: ["language / people"] },
+    kinatsila: { en: "Spanish language", tl: "Kastila", pills: ["language"] },
+    katsila: { en: "Spanish / Spaniard", tl: "Kastila", pills: ["people / language"] },
+    "bul-anun": { en: "Boholano (person from Bohol)", tl: "Boholano", pills: ["demonym"] },
+    buhulanu: { en: "Boholano (person from Bohol)", tl: "Boholano", pills: ["demonym"] },
+    pilipinu: { en: "Filipino (person or language)", tl: "Pilipino", pills: ["nationality"] },
+    filipinu: { en: "Filipino (person or language)", tl: "Filipino", pills: ["nationality"] },
+    amirikanu: { en: "American", tl: "Amerikano", pills: ["nationality"] },
+    hapun: { en: "Japanese (when capitalized as nationality)", tl: "Hapon", pills: ["nationality"] },
+    intsik: { en: "Chinese", tl: "Intsik", pills: ["nationality"] },
+    // Months & Days (often capitalized in Cebuano)
+    iniru: { en: "January", tl: "Enero", pills: ["month"] },
+    pibriru: { en: "February", tl: "Pebrero", pills: ["month"] },
+    fibriru: { en: "February", tl: "Pebrero", pills: ["month"] },
+    marsu: { en: "March", tl: "Marso", pills: ["month"] },
+    abril: { en: "April", tl: "Abril", pills: ["month"] },
+    mayu: { en: "May", tl: "Mayo", pills: ["month"] },
+    hunyu: { en: "June", tl: "Hunyo", pills: ["month"] },
+    hulyu_m: { en: "July", tl: "Hulyo", pills: ["month"] },
+    agustu: { en: "August", tl: "Agosto", pills: ["month"] },
+    siptiyimbri: { en: "September", tl: "Setyembre", pills: ["month"] },
+    sityimbri: { en: "September", tl: "Setyembre", pills: ["month"] },
+    uktubri: { en: "October", tl: "Oktubre", pills: ["month"] },
+    nubyimbri: { en: "November", tl: "Nobyembre", pills: ["month"] },
+    disyimbri: { en: "December", tl: "Disyembre", pills: ["month"] },
+    lunis: { en: "Monday", tl: "Lunes", pills: ["day of week"] },
+    martis: { en: "Tuesday", tl: "Martes", pills: ["day of week"] },
+    miyirkulis: { en: "Wednesday", tl: "Miyerkules", pills: ["day of week"] },
+    myirkulis: { en: "Wednesday", tl: "Miyerkules", pills: ["day of week"] },
+    huwibis: { en: "Thursday", tl: "Huwebes", pills: ["day of week"] },
+    byirnis: { en: "Friday", tl: "Biyernes", pills: ["day of week"] },
+    biyirnis: { en: "Friday", tl: "Biyernes", pills: ["day of week"] },
+    sabadu: { en: "Saturday", tl: "Sabado", pills: ["day of week"] },
+    duminggu: { en: "Sunday", tl: "Linggo", pills: ["day of week"] },
+  };
+
+  // Words that can also be ordinary capitalized sentence-initial Cebuano words
+  const AMBIGUOUS_WHEN_INITIAL = new Set([
+    "ana", "hapun", "palu", "anda", "baybay", "bantayan", "sugud", "mayu", "abril", "nina", "mati",
+  ]);
+
+  function resolveProperNoun(rawTok, foldTok, wordIdx, wordTokens, ctx) {
+    const cap = isCapitalized(rawTok);
+    const prevRaw = wordIdx > 0 ? wordTokens[wordIdx - 1] : "";
+    const nextRaw = wordIdx < wordTokens.length - 1 ? wordTokens[wordIdx + 1] : "";
+    const prevFold = foldWolff(prevRaw);
+    const nextFold = foldWolff(nextRaw);
+    const enLower = String(ctx.en || "").toLowerCase();
+
+    // 0. Origin prefix "taga-<Place>" (e.g. "taga-Davao", "taga-Sugbo", "taga-Manila")
+    if (foldTok.startsWith("taga-") && foldTok.length > 6) {
+      const placeFold = foldTok.slice(5);
+      const placeGaz = PROPER_NOUN_GAZETTEER[placeFold];
+      const rawPlace = String(rawTok).split("-").slice(1).join("-");
+      if (placeGaz) {
+        return {
+          word: rawTok,
+          pos: POS_INFO.adjective,
+          en: `from ${rawPlace || placeGaz.en.split(" (")[0]} / native of ${rawPlace || placeGaz.en.split(" (")[0]}`,
+          tl: `taga-${rawPlace || placeGaz.tl || ""}`.replace(/-$/, ""),
+          pills: ["taga- + place"],
+        };
+      }
+      if (rawPlace && isCapitalized(rawPlace)) {
+        return {
+          word: rawTok,
+          pos: POS_INFO.adjective,
+          en: `from ${rawPlace} / native of ${rawPlace}`,
+          tl: `taga-${rawPlace}`,
+          pills: ["taga- + place"],
+        };
+      }
+    }
+
+    // 1. Capitalized token immediately after a personal marker (si / ni / kang / sina / silas / Don / Santa / Manang...)
+    if (cap && PERSON_MARKERS.has(prevFold)) {
+      const gaz = PROPER_NOUN_GAZETTEER[foldTok];
+      if (gaz) {
+        return {
+          word: rawTok,
+          pos: POS_INFO.proper,
+          en: gaz.en,
+          tl: gaz.tl || "",
+          pills: [...gaz.pills],
+        };
+      }
+      // Kinship/title tokens after si/ni like "Si Manang Maria" -> Manang is a respectful title
+      if (foldTok === "manang" || foldTok === "nang") {
+        return { word: rawTok, pos: POS_INFO.noun, en: "older sister / respectful title for a woman", tl: "Ate / Aling", pills: ["title"] };
+      }
+      if (foldTok === "manung" || foldTok === "nung") {
+        return { word: rawTok, pos: POS_INFO.noun, en: "older brother / respectful title for a man", tl: "Kuya / Mang", pills: ["title"] };
+      }
+      if (foldTok === "tatay" || foldTok === "papa") {
+        return { word: rawTok, pos: POS_INFO.noun, en: "father / dad", tl: "Tatay", pills: ["kinship"] };
+      }
+      if (foldTok === "nanay" || foldTok === "mama") {
+        return { word: rawTok, pos: POS_INFO.noun, en: "mother / mom", tl: "Nanay", pills: ["kinship"] };
+      }
+      const isPlaceTitle = prevFold === "santa" || prevFold === "santu" || prevFold === "san";
+      return {
+        word: rawTok,
+        pos: POS_INFO.proper,
+        en: isPlaceTitle ? `${rawTok} (saint / place name)` : `${rawTok} (person’s name)`,
+        tl: "",
+        pills: [isPlaceTitle ? "saint / place" : "person’s name"],
+      };
+    }
+
+    // 1b. Surname / second token of a multi-word proper name (e.g. "Si Áyik Lusáda", "G. Purtunátu Búut", "Al Kapun")
+    if (
+      cap &&
+      wordIdx >= 2 &&
+      isCapitalized(prevRaw) &&
+      !PROPER_NOUN_GAZETTEER[foldTok] &&
+      (PERSON_MARKERS.has(foldWolff(wordTokens[wordIdx - 2])) ||
+        (wordIdx >= 3 && PERSON_MARKERS.has(foldWolff(wordTokens[wordIdx - 3]))))
+    ) {
+      return {
+        word: rawTok,
+        pos: POS_INFO.proper,
+        en: `${rawTok} (family / proper name)`,
+        tl: "",
+        pills: ["person’s name"],
+      };
+    }
+
+    // 2. Capitalized "Bay" immediately after a place name (e.g. "Sógod Bay")
+    if (cap && foldTok === "bay" && wordIdx > 0 && isCapitalized(prevRaw)) {
+      return {
+        word: rawTok,
+        pos: POS_INFO.proper,
+        en: "bay (body of water in place name)",
+        tl: "look",
+        pills: ["geographic name"],
+      };
+    }
+
+    // 3. Capitalized "Santa" / "Santo" / "San" / "Birhin" / "Don" / "Dun" before a capitalized name
+    if (cap && nextRaw && isCapitalized(nextRaw)) {
+      if (foldTok === "santa" || foldTok === "santu" || foldTok === "san") {
+        return { word: rawTok, pos: POS_INFO.proper, en: "Saint (in saint or place name)", tl: rawTok, pills: ["title"] };
+      }
+      if (foldTok === "birhin") {
+        return { word: rawTok, pos: POS_INFO.proper, en: "Virgin (religious title)", tl: "Birhen", pills: ["religious title"] };
+      }
+      if (foldTok === "dun" || foldTok === "don") {
+        return { word: rawTok, pos: POS_INFO.proper, en: "Don (respectful title for a gentleman)", tl: "Don", pills: ["title"] };
+      }
+      if (foldTok === "amuy") {
+        return { word: rawTok, pos: POS_INFO.noun, en: "uncle / elder (respectful title)", tl: "Tiyo", pills: ["title"] };
+      }
+    }
+
+    // 4. Capitalized gazetteer match
+    const gaz = PROPER_NOUN_GAZETTEER[foldTok];
+    if (cap && gaz) {
+      // Disambiguate words that can be regular words at sentence start (e.g., "Hapon" afternoon vs Japanese, "Palo" stick vs town)
+      if (AMBIGUOUS_WHEN_INITIAL.has(foldTok)) {
+        const hasPlaceLead =
+          prevFold === "sa" || prevFold === "taga" || prevFold === "ngadtu" ||
+          PLACE_LEAD_WORDS.has(prevFold) ||
+          (wordIdx >= 2 && PLACE_LEAD_WORDS.has(foldWolff(wordTokens[wordIdx - 2])));
+        const plainName = foldPlain(rawTok);
+        const mentionedInEn = plainName.length >= 3 && new RegExp(`\\b${plainName}\\b`, "i").test(enLower);
+        if (wordIdx === 0 && !hasPlaceLead && !mentionedInEn) {
+          return null;
+        }
+        // For "Hapon" meaning afternoon ("afternoon" in EN, not "Japanese")
+        if (foldTok === "hapun" && !/\bjapan/i.test(enLower)) return null;
+        // For "Ana" with grave accent (ánà = "like that")
+        if (foldTok === "ana" && String(rawTok).normalize("NFD").includes("\u0300")) return null;
+        // For "Baybay" when EN says "beach/shore" and not "Baybay"
+        if (foldTok === "baybay" && !/\bbaybay\b/i.test(enLower)) return null;
+        // For "Bantayan" when EN says "watch/guard" and not "Bantayan"
+        if (foldTok === "bantayan" && !/\bbantayan\b/i.test(enLower)) return null;
+        // For "Sugud" when EN says "start/begin" and not "Sogod"
+        if (foldTok === "sugud" && !/\bsogod\b/i.test(enLower)) return null;
+      }
+      // Special check for "Hulyu" (July vs person Julio)
+      if (foldTok === "hulyu" && /\bjuly\b/i.test(enLower)) {
+        return { word: rawTok, pos: POS_INFO.proper, en: "July", tl: "Hulyo", pills: ["month"] };
+      }
+      // Check if language/demonym word is actually used as a verb (e.g. "Magbinisaya", not bare "Binisayà")
+      return {
+        word: rawTok,
+        pos: POS_INFO.proper,
+        en: gaz.en,
+        tl: gaz.tl || "",
+        pills: [...gaz.pills],
+      };
+    }
+
+    // 5. Capitalized "Amihanang" / "Habagatang" before a capitalized place (e.g. "Amihanang Lusun")
+    if (cap && nextRaw && isCapitalized(nextRaw)) {
+      if (foldTok === "amihanang") {
+        return { word: rawTok, pos: POS_INFO.adjective, en: "northern", tl: "hilagang", pills: ["amihánan + -ng"] };
+      }
+      if (foldTok === "habagatang") {
+        return { word: rawTok, pos: POS_INFO.adjective, en: "southern", tl: "timog na", pills: ["habagátan + -ng"] };
+      }
+    }
+
+    // 6. Capitalized non-initial word appearing verbatim in the English translation (strong signal for proper name!)
+    if (cap && wordIdx > 0) {
+      const plain = foldPlain(rawTok);
+      if (plain.length >= 3 && new RegExp(`\\b${plain}\\b`, "i").test(enLower)) {
+        // Make sure it's actually capitalized in the English sentence too (not a common English loanword like "taxi" or "radio")
+        const enRaw = String(ctx.en || "");
+        const capInEn = new RegExp(`(?<!^|[.!?]\\s+)\\b${plain[0].toUpperCase()}${plain.slice(1)}\\b`).test(stripDiacritics(enRaw));
+        const afterPlace = prevFold === "sa" || PLACE_LEAD_WORDS.has(prevFold);
+        if (capInEn || afterPlace) {
+          return {
+            word: rawTok,
+            pos: POS_INFO.proper,
+            en: afterPlace ? `${rawTok} (place / landmark name)` : `${rawTok} (proper name)`,
+            tl: "",
+            pills: [afterPlace ? "place name" : "proper name"],
+          };
+        }
+      }
+    }
+
+    return null;
+  }
+
+  // ---------------------------------------------------------------------------
+  // 5. Context-Aware Cebuano Function Words, Markers, Pronouns & Contractions
   // ---------------------------------------------------------------------------
   const NUMERALS_FOLD = new Set([
     "usa", "isa", "duha", "tulu", "upat", "lima", "unum", "pitu", "walu", "siyam",
@@ -242,20 +805,18 @@
     "ubay", "ubay-ubay", "pipila", "tunga", "katunga", "unang", "ikaduha", "ikatulu",
   ]);
 
-  const NOMINAL_BEFORE = new Set([
-    "ang", "sa", "ug", "mga", "si", "ni", "kang", "kining", "kanang", "kadtung",
-    "ning", "nang", "tung", "akung", "imung", "iyang", "atung", "amung", "inyung", "ilang",
-    "usa", "duha", "tulu", "upat", "lima", "unum", "pitu", "walu", "siyam", "ka",
-    "may", "duna", "dunay", "naa", "naay", "wala", "wa", "way", "walay",
-  ]);
-
   const NEGATORS_FOLD = new Set(["wala", "wa", "dili", "di", "ayaw", "way", "walay"]);
+
+  const GREETING_TIME_NOUNS = new Set([
+    "buntag", "udtu", "hapun", "gabii", "adlaw", "pasku", "tuig", "pag-abut", "biyahing", "lawas", "balita",
+  ]);
 
   const STATIC_FUNCTION_WORDS = {
     // Markers & Linkers
     ang: { word: "ang", pos: "marker", en: "the", tl: "ang", pills: ["focus / subject marker"] },
     si: { word: "si", pos: "marker", en: "subject marker for a person’s name", tl: "si", pills: ["personal", "singular"] },
     sila: { word: "silá", pos: "pronoun", en: "they", tl: "sila", pills: ["subject", "plural"] },
+    silas: { word: "silá’s", pos: "contraction", en: "and companions", tl: "sina", pills: ["silá + si", "personal plural"] },
     sina: { word: "sina", pos: "marker", en: "and companions (before a person’s name)", tl: "sina", pills: ["personal", "plural"] },
     kang: { word: "kang", pos: "marker", en: "to / for / of (a person)", tl: "kay", pills: ["personal indirect marker"] },
     nila: { word: "níla", pos: "pronoun", en: "they / their / by them", tl: "nila", pills: ["non-focus", "plural"] },
@@ -264,16 +825,27 @@
     // Aspect & Discourse Particles
     ba: { word: "ba", pos: "particle", en: "question marker", tl: "ba", pills: ["yes/no question"] },
     ra: { word: "ra", pos: "particle", en: "only / just", tl: "lang", pills: ["softener", "limiting"] },
+    rag: { word: "rag", pos: "contraction", en: "just / only (+ marker)", tl: "lang ng", pills: ["ra + ug"] },
+    ray: { word: "ray", pos: "contraction", en: "only / just (+ focus marker)", tl: "lang ang", pills: ["ra + -y"] },
+    rang: { word: "rang", pos: "contraction", en: "just / only (+ linker)", tl: "lang na", pills: ["ra + -ng"] },
     da: { word: "da", pos: "particle", en: "only / just", tl: "lang", pills: ["variant of ra"] },
     man: { word: "man", pos: "particle", en: "indeed / actually / after all", tl: "naman / nga", pills: ["emphasis", "explanation"] },
+    mang: { word: "mang", pos: "contraction", en: "indeed (+ marker)", tl: "namang", pills: ["man + ug / -ng"] },
     lang: { word: "lang", pos: "particle", en: "just / only", tl: "lang", pills: ["limiting", "politeness"] },
+    lag: { word: "lag", pos: "contraction", en: "just / only (+ marker)", tl: "lang ng", pills: ["lang + ug"] },
+    lay: { word: "lay", pos: "contraction", en: "just / only (+ focus marker)", tl: "lang ang", pills: ["lang + -y"] },
     lamang: { word: "lámang", pos: "particle", en: "only / merely", tl: "lamang", pills: ["formal"] },
     sab: { word: "sab", pos: "particle", en: "also / too", tl: "din / rin", pills: ["addition"] },
     pud: { word: "pud", pos: "particle", en: "also / too", tl: "din / rin", pills: ["addition"] },
     usab: { word: "usab", pos: "particle", en: "also / again", tl: "din / ulit", pills: ["addition / repetition"] },
     upud: { word: "upud", pos: "particle", en: "also / too", tl: "din / rin", pills: ["formal variant of pud"] },
     gyud: { word: "gyud", pos: "particle", en: "really / truly / definitely", tl: "talaga", pills: ["strong emphasis"] },
+    giyud: { word: "giyud", pos: "particle", en: "really / truly / definitely", tl: "talaga", pills: ["Wolff spelling of gyud", "emphasis"] },
+    giyuy: { word: "giyuy", pos: "contraction", en: "really / truly (+ focus marker)", tl: "talaga ang", pills: ["giyud + -y", "emphasis"] },
+    gyuy: { word: "gyuy", pos: "contraction", en: "really / truly (+ focus marker)", tl: "talaga ang", pills: ["gyud + -y", "emphasis"] },
+    gyung: { word: "gyung", pos: "contraction", en: "really / truly (+ linker)", tl: "talagang", pills: ["gyud + -ng", "emphasis"] },
     jud: { word: "jud", pos: "particle", en: "really / truly / definitely", tl: "talaga", pills: ["colloquial emphasis"] },
+    juy: { word: "juy", pos: "contraction", en: "really (+ focus marker)", tl: "talaga ang", pills: ["jud + -y"] },
     gayud: { word: "gayud", pos: "particle", en: "really / truly / indeed", tl: "talaga", pills: ["formal emphasis"] },
     bitaw: { word: "bitaw", pos: "particle", en: "indeed / really / right", tl: "nga naman", pills: ["agreement", "confirmation"] },
     diay: { word: "diay", pos: "particle", en: "oh / so / turns out", tl: "pala", pills: ["realization", "surprise"] },
@@ -288,9 +860,16 @@
     daw: { word: "daw", pos: "particle", en: "like / seemingly / reportedly", tl: "parang / daw", pills: ["comparison / hearsay"] },
     mura: { word: "mura", pos: "particle", en: "seems like / as if", tl: "parang", pills: ["resemblance"] },
     murag: { word: "murag", pos: "contraction", en: "seems like / looks like", tl: "parang", pills: ["mura + ug"] },
+    midyu: { word: "medyo", pos: "adverb", en: "somewhat / a bit / slightly", tl: "medyo", pills: ["degree"] },
     puhun: { word: "puhun", pos: "particle", en: "God willing / in the future", tl: "sa hinaharap", pills: ["hopeful future"] },
     intawun: { word: "intáwun", pos: "particle", en: "please / alas / poor thing", tl: "naman / kawawa", pills: ["sympathy / plea"] },
     tawun: { word: "táwun", pos: "particle", en: "please / poor thing", tl: "naman", pills: ["short for intáwun"] },
+    puy: { word: "pu’y", pos: "contraction", en: "also / too (+ focus marker)", tl: "din ang", pills: ["pud + -y"] },
+    untay: { word: "untà’y", pos: "contraction", en: "hopefully / wish (+ focus marker)", tl: "sana ang", pills: ["untà + -y"] },
+    hinuuy: { word: "hinúu’y", pos: "contraction", en: "instead / rather (+ focus marker)", tl: "sa halip ang", pills: ["hinúun + -y"] },
+    syaru: { word: "syáru", pos: "interjection", en: "come on! / surely! / it’s impossible that not", tl: "naman / imposible", pills: ["exclamation"] },
+    pwidi: { word: "pwéde", pos: "adverb", en: "can / may / possible / allowed", tl: "puwede", pills: ["possibility / permission"] },
+    pwiding: { word: "pwédeng", pos: "adverb", en: "can / may / possible (+ linker)", tl: "puwedeng", pills: ["pwéde + -ng"] },
     // Pronouns (Nominative / Subject, Genitive / Non-focus, Possessive, Oblique)
     aku: { word: "aku", pos: "pronoun", en: "I", tl: "ako", pills: ["subject", "singular"] },
     ikaw: { word: "ikaw", pos: "pronoun", en: "you", tl: "ikaw", pills: ["subject", "singular"] },
@@ -317,6 +896,8 @@
     iya: { word: "íya", pos: "pronoun", en: "his / hers", tl: "kanya", pills: ["possessive", "singular"] },
     atu: { word: "átù", pos: "pronoun", en: "our / ours (inclusive)", tl: "atin", pills: ["possessive", "inclusive"] },
     amu: { word: "ámù", pos: "pronoun", en: "our / ours (exclusive)", tl: "amin", pills: ["possessive", "exclusive"] },
+    amua: { word: "amúa", pos: "pronoun", en: "ours / our place (exclusive)", tl: "amin", pills: ["possessive", "exclusive"] },
+    atua: { word: "atúa", pos: "particle", en: "is over there", tl: "naroon", pills: ["far"] },
     inyu: { word: "ínyu", pos: "pronoun", en: "your / yours (plural)", tl: "inyo", pills: ["possessive", "plural"] },
     ila: { word: "íla", pos: "pronoun", en: "their / theirs", tl: "kanila", pills: ["possessive", "plural"] },
     kanaku: { word: "kanákù", pos: "pronoun", en: "to me / for me", tl: "sa akin", pills: ["oblique"] },
@@ -326,59 +907,87 @@
     kanamu: { word: "kanámù", pos: "pronoun", en: "to us (exclusive)", tl: "sa amin", pills: ["oblique", "exclusive"] },
     kaninyu: { word: "kanínyu", pos: "pronoun", en: "to you (plural)", tl: "sa inyo", pills: ["oblique", "plural"] },
     kanila: { word: "kaníla", pos: "pronoun", en: "to them", tl: "sa kanila", pills: ["oblique", "plural"] },
+    "usag-usa": { word: "usag-usa", pos: "pronoun", en: "each other / one another", tl: "isa’t isa", pills: ["usa + ug + usa"] },
     // Demonstratives & Locatives
     kini: { word: "kini", pos: "determiner", en: "this", tl: "ito", pills: ["near speaker"] },
     kana: { word: "kanà", pos: "determiner", en: "that", tl: "iyan", pills: ["near listener"] },
     kadtu: { word: "kadtu", pos: "determiner", en: "that (over there)", tl: "iyon", pills: ["far from both"] },
-    kining: { word: "kining", pos: "determiner", en: "this", tl: "itong", pills: ["near speaker", "+ linker -ng"] },
-    kanang: { word: "kanang", pos: "determiner", en: "that", tl: "iyang", pills: ["near listener", "+ linker -ng"] },
-    kadtung: { word: "kadtung", pos: "determiner", en: "that (over there)", tl: "iyong", pills: ["far", "+ linker -ng"] },
-    ning: { word: "ning", pos: "determiner", en: "this", tl: "itong", pills: ["short for kining", "+ linker -ng"] },
-    nang: { word: "nang", pos: "determiner", en: "that", tl: "iyang", pills: ["short for kanang", "+ linker -ng"] },
-    tung: { word: "tung", pos: "determiner", en: "that (far)", tl: "iyong", pills: ["short for kadtung", "+ linker -ng"] },
+    kining: { word: "kiníng", pos: "determiner", en: "this", tl: "itong", pills: ["near speaker", "+ linker -ng"] },
+    kanang: { word: "kanáng", pos: "determiner", en: "that", tl: "iyang", pills: ["near listener", "+ linker -ng"] },
+    kadtung: { word: "kádtung", pos: "determiner", en: "that (over there)", tl: "iyong", pills: ["far", "+ linker -ng"] },
+    ning: { word: "ning", pos: "determiner", en: "this", tl: "itong", pills: ["short for kiníng", "+ linker -ng"] },
+    nig: { word: "nig", pos: "contraction", en: "of this / when (+ marker)", tl: "nitong", pills: ["ni + ug / inig"] },
+    nang: { word: "nang", pos: "determiner", en: "that", tl: "iyang", pills: ["short for kanáng", "+ linker -ng"] },
+    tung: { word: "tung", pos: "determiner", en: "that (far)", tl: "iyong", pills: ["short for kádtung", "+ linker -ng"] },
     niini: { word: "niíni", pos: "determiner", en: "of / in / with this", tl: "nito", pills: ["non-focus", "near speaker"] },
+    niining: { word: "niíning", pos: "determiner", en: "of / in this", tl: "nitong", pills: ["niíni + -ng"] },
     niana: { word: "niánà", pos: "determiner", en: "of / in / with that", tl: "niyan", pills: ["non-focus", "near listener"] },
+    nianang: { word: "niánang", pos: "determiner", en: "of / in that", tl: "niyang", pills: ["niánà + -ng"] },
     ana: { word: "ánà", pos: "determiner", en: "of / like that", tl: "niyan", pills: ["short for niánà"] },
     anang: { word: "ánang", pos: "determiner", en: "of / in that", tl: "niyang", pills: ["short for niánang", "+ linker -ng"] },
+    aning: { word: "áning", pos: "determiner", en: "of / in this", tl: "nitong", pills: ["short for niíning", "+ linker -ng"] },
     niadtu: { word: "niadtu", pos: "determiner", en: "of that / back then", tl: "noon / niyon", pills: ["non-focus", "far / past"] },
+    niadtung: { word: "niádtung", pos: "determiner", en: "that (past) / back then", tl: "noong", pills: ["niádtu + -ng"] },
     dinhi: { word: "dinhi", pos: "adverb", en: "here", tl: "dito", pills: ["near speaker"] },
+    dinhig: { word: "dinhig", pos: "contraction", en: "here (+ object marker)", tl: "dito ng", pills: ["dinhi + ug"] },
     diri: { word: "diri", pos: "adverb", en: "here", tl: "dito", pills: ["near speaker"] },
     diha: { word: "dihà", pos: "adverb", en: "there (near you)", tl: "diyan", pills: ["near listener"] },
+    dinha: { word: "dinhà", pos: "adverb", en: "there (near you)", tl: "diyan", pills: ["near listener"] },
+    dinhay: { word: "dinhà’y", pos: "contraction", en: "there (+ focus marker)", tl: "diyan ang", pills: ["dinhà + -y"] },
     dira: { word: "dirà", pos: "adverb", en: "there (near you)", tl: "diyan", pills: ["near listener"] },
     didtu: { word: "didtu", pos: "adverb", en: "over there", tl: "doon", pills: ["far from both"] },
+    didtug: { word: "didtug", pos: "contraction", en: "over there (+ object marker)", tl: "doon ng", pills: ["didtu + ug"] },
     nganhi: { word: "nganhi", pos: "adverb", en: "toward here", tl: "papunta rito", pills: ["direction"] },
     nganha: { word: "nganhà", pos: "adverb", en: "toward there", tl: "papunta riyan", pills: ["direction"] },
     ngadtu: { word: "ngadtu", pos: "adverb", en: "toward there / to", tl: "papunta roon", pills: ["direction"] },
+    ngadtug: { word: "ngadtug", pos: "contraction", en: "over there (+ marker)", tl: "doon ng", pills: ["ngadtu + ug"] },
     // Negators & Existentials
     wala: { word: "walà", pos: "particle", en: "not / none / there is no", tl: "wala", pills: ["past negator", "non-existence"] },
     wa: { word: "wà", pos: "particle", en: "not / none / there is no", tl: "wala", pills: ["short for walà"] },
-    way: { word: "way", pos: "contraction", en: "no / without / there is no", tl: "walang", pills: ["walà + -y"] },
-    walay: { word: "walay", pos: "contraction", en: "no / without / there is no", tl: "walang", pills: ["walà + -y"] },
+    way: { word: "wà’y", pos: "contraction", en: "no / without / there is no", tl: "walang", pills: ["walà + -y"] },
+    walay: { word: "walá’y", pos: "contraction", en: "no / without / there is no", tl: "walang", pills: ["walà + -y"] },
+    walag: { word: "walag", pos: "contraction", en: "no / without (+ marker)", tl: "walang", pills: ["walà + ug"] },
+    wag: { word: "wag", pos: "contraction", en: "no / without (+ marker)", tl: "walang", pills: ["wà + ug"] },
     dili: { word: "dílì", pos: "particle", en: "not / no", tl: "hindi", pills: ["future / general negator"] },
     di: { word: "dì", pos: "particle", en: "not / no", tl: "hindi", pills: ["short for dílì"] },
     ayaw: { word: "ayaw", pos: "particle", en: "don’t", tl: "huwag", pills: ["negative command"] },
+    ayawg: { word: "ayawg", pos: "contraction", en: "don’t (+ object marker)", tl: "huwag", pills: ["ayaw + ug", "negative command"] },
+    ayg: { word: "ay’g", pos: "contraction", en: "don’t (+ object marker)", tl: "huwag", pills: ["ayaw + ug", "colloquial"] },
     may: { word: "may", pos: "particle", en: "there is / has", tl: "may", pills: ["existential"] },
     duna: { word: "dúna", pos: "particle", en: "there is / has", tl: "mayroon", pills: ["existential"] },
     dunay: { word: "dúnay", pos: "contraction", en: "there is / has", tl: "mayroong", pills: ["dúna + -y"] },
+    dunag: { word: "dúnag", pos: "contraction", en: "there is / has (+ marker)", tl: "mayroong", pills: ["dúna + ug"] },
+    aduna: { word: "adúna", pos: "particle", en: "there is / has", tl: "mayroon", pills: ["existential", "formal"] },
+    adunay: { word: "adúnay", pos: "contraction", en: "there is / has", tl: "mayroong", pills: ["adúna + -y"] },
+    adunag: { word: "adúnag", pos: "contraction", en: "there is / has (+ marker)", tl: "mayroong", pills: ["adúna + ug"] },
     naa: { word: "naa", pos: "particle", en: "there is / is present / has", tl: "nasa / mayroon", pills: ["existential / location"] },
     naay: { word: "naay", pos: "contraction", en: "there is / has", tl: "mayroong", pills: ["naa + -y"] },
+    naag: { word: "naag", pos: "contraction", en: "there is / has (+ marker)", tl: "mayroong", pills: ["naa + ug"] },
     ania: { word: "ania", pos: "particle", en: "is here", tl: "narito", pills: ["near speaker"] },
     anaa: { word: "anaa", pos: "particle", en: "is there", tl: "nariyan", pills: ["near listener"] },
-    atua: { word: "atua", pos: "particle", en: "is over there", tl: "naroon", pills: ["far"] },
     // Interrogatives
     unsa: { word: "unsa", pos: "pronoun", en: "what", tl: "ano", pills: ["question word"] },
     unsay: { word: "unsay", pos: "contraction", en: "what is", tl: "ano ang", pills: ["unsa + -y"] },
+    unsag: { word: "unsag", pos: "contraction", en: "what (+ marker)", tl: "anong", pills: ["unsa + ug"] },
+    say: { word: "sa’y", pos: "contraction", en: "what is (short for unsa’y)", tl: "ano ang", pills: ["unsa + -y", "colloquial"] },
     kinsa: { word: "kinsa", pos: "pronoun", en: "who", tl: "sino", pills: ["question word"] },
     kinsay: { word: "kinsay", pos: "contraction", en: "who is", tl: "sino ang", pills: ["kinsa + -y"] },
+    kinsang: { word: "kinsang", pos: "pronoun", en: "whose / which person", tl: "kaninong", pills: ["kinsa + -ng"] },
+    kinsag: { word: "kinsag", pos: "contraction", en: "who (+ marker)", tl: "sinong", pills: ["kinsa + ug"] },
     asa: { word: "asa", pos: "adverb", en: "where", tl: "saan", pills: ["question word"] },
+    asay: { word: "ásay", pos: "contraction", en: "which / where is", tl: "alin ang", pills: ["ása + -y"] },
+    asag: { word: "ásag", pos: "contraction", en: "where (+ marker)", tl: "saan ng", pills: ["ása + ug"] },
     hain: { word: "hain", pos: "adverb", en: "where (is)", tl: "nasaan", pills: ["question word"] },
     diin: { word: "diin", pos: "adverb", en: "where (past)", tl: "saan", pills: ["past location question"] },
     "kanus-a": { word: "kanus-a", pos: "adverb", en: "when", tl: "kailan", pills: ["question word"] },
     nganu: { word: "ngánu", pos: "adverb", en: "why", tl: "bakit", pills: ["question word"] },
     nganung: { word: "ngánung", pos: "adverb", en: "why", tl: "bakit", pills: ["ngánu + -ng"] },
+    nganug: { word: "ngánug", pos: "contraction", en: "why (+ marker)", tl: "bakit", pills: ["ngánu + ug"] },
     pila: { word: "pila", pos: "pronoun", en: "how many / how much", tl: "ilan / magkano", pills: ["question word"] },
     // Conjunctions & Prepositions
+    inig: { word: "inig", pos: "conjunction", en: "when / upon / by the time", tl: "pag / kapag", pills: ["future time"] },
     kay: { word: "kay", pos: "conjunction", en: "because / since / than", tl: "kasi / dahil", pills: ["cause / comparison"] },
+    kaysa: { word: "kaysa", pos: "conjunction", en: "than / rather than", tl: "kaysa", pills: ["comparison"] },
     kun: { word: "kun", pos: "conjunction", en: "if / whether / or", tl: "kung", pills: ["condition"] },
     kung: { word: "kung", pos: "conjunction", en: "if / when", tl: "kung", pills: ["condition"] },
     apan: { word: "apan", pos: "conjunction", en: "but / however", tl: "ngunit", pills: ["contrast", "formal"] },
@@ -389,29 +998,78 @@
     arun: { word: "arun", pos: "conjunction", en: "so that / in order to", tl: "upang / para", pills: ["purpose"] },
     para: { word: "para", pos: "preposition", en: "for / in order to", tl: "para", pills: ["purpose / recipient"] },
     tungud: { word: "tungud", pos: "preposition", en: "because of / regarding", tl: "dahil sa", pills: ["cause"] },
+    mahitungud: { word: "mahitungud", pos: "preposition", en: "about / regarding / concerning", tl: "tungkol sa", pills: ["topic"] },
     bisan: { word: "bísan", pos: "conjunction", en: "even / although", tl: "kahit", pills: ["concession"] },
+    bisag: { word: "bisag", pos: "contraction", en: "even though / although / even if", tl: "kahit / kahit na", pills: ["bísan + ug", "concession"] },
     gikan: { word: "gíkan", pos: "preposition", en: "from", tl: "galing sa", pills: ["origin"] },
     padulung: { word: "padúlung", pos: "preposition", en: "toward / heading to", tl: "patungo sa", pills: ["direction"] },
+    paingun: { word: "paingun", pos: "preposition", en: "toward / heading to", tl: "papunta sa", pills: ["direction"] },
     alang: { word: "álang", pos: "preposition", en: "for", tl: "para sa", pills: ["formal"] },
     matud: { word: "matud", pos: "preposition", en: "according to", tl: "ayon sa", pills: ["attribution"] },
+    ilawum: { word: "iláwum", pos: "preposition", en: "under / beneath / below", tl: "ilalim", pills: ["location"] },
     mas: { word: "mas", pos: "adverb", en: "more", tl: "mas", pills: ["comparative"] },
     labing: { word: "labing", pos: "adverb", en: "most", tl: "pinaka-", pills: ["superlative"] },
     kaayu: { word: "kaáyu", pos: "adverb", en: "very / very much", tl: "napaka- / sobra", pills: ["intensifier"] },
-    // Common pronoun + ug contractions
-    kag: { word: "kag", pos: "contraction", en: "you + a / some", tl: "ka ng", pills: ["ka + ug"] },
+    kagapun: { word: "kagahápun", pos: "adverb", en: "yesterday", tl: "kahapon", pills: ["colloquial for kagahápun"] },
+    // Common pronoun + ug / -y / -s (= + sa) contractions
+    kag: { word: "ka’g", pos: "contraction", en: "you + a / some", tl: "ka ng", pills: ["ka + ug"] },
+    "ka'g": { word: "ka’g", pos: "contraction", en: "you + a / some", tl: "ka ng", pills: ["ka + ug"] },
     kug: { word: "kug", pos: "contraction", en: "I + a / some", tl: "ako ng", pills: ["ku + ug"] },
     tag: { word: "tag", pos: "contraction", en: "we + a / some", tl: "tayo ng", pills: ["ta + ug"] },
     mig: { word: "mig", pos: "contraction", en: "we + a / some", tl: "kami ng", pills: ["mi + ug"] },
     mug: { word: "mug", pos: "contraction", en: "you (pl.) + a / some", tl: "kayo ng", pills: ["mu + ug"] },
     silag: { word: "silag", pos: "contraction", en: "they + a / some", tl: "sila ng", pills: ["silá + ug"] },
-    siyag: { word: "siyag", pos: "contraction", en: "he/she + a / some", tl: "siya ng", pills: ["siya + ug"] },
-    syag: { word: "syag", pos: "contraction", en: "he/she + a / some", tl: "siya ng", pills: ["siya + ug"] },
+    siyag: { word: "siyag", pos: "contraction", en: "he / she + a / some", tl: "siya ng", pills: ["siya + ug"] },
+    syag: { word: "syag", pos: "contraction", en: "he / she + a / some", tl: "siya ng", pills: ["siya + ug"] },
+    siyas: { word: "siya’s", pos: "contraction", en: "he / she + in / at / to", tl: "siya sa", pills: ["siya + sa"] },
+    syas: { word: "sya’s", pos: "contraction", en: "he / she + in / at / to", tl: "siya sa", pills: ["siya + sa"] },
+    niyas: { word: "níya’s", pos: "contraction", en: "he / she / by him/her + in / at / to", tl: "niya sa", pills: ["níya + sa"] },
+    ngadtus: { word: "ngadtu’s", pos: "contraction", en: "over there + in / at / to", tl: "doon sa", pills: ["ngadtu + sa"] },
+    didtus: { word: "didtu’s", pos: "contraction", en: "over there + in / at", tl: "doon sa", pills: ["didtu + sa"] },
+    dinhis: { word: "dinhi’s", pos: "contraction", en: "here + in / at", tl: "dito sa", pills: ["dinhi + sa"] },
+    nas: { word: "na’s", pos: "contraction", en: "already + in / at / to", tl: "na sa", pills: ["na + sa"] },
+    tas: { word: "ta’s", pos: "contraction", en: "we (incl.) + in / at / to", tl: "tayo sa", pills: ["ta + sa"] },
+    kas: { word: "ka’s", pos: "contraction", en: "you + in / at / to", tl: "ka sa", pills: ["ka + sa"] },
+    kus: { word: "ku’s", pos: "contraction", en: "I + in / at / to", tl: "ako sa", pills: ["ku + sa"] },
+    mis: { word: "mi’s", pos: "contraction", en: "we (excl.) + in / at / to", tl: "kami sa", pills: ["mi + sa"] },
+    mus: { word: "mu’s", pos: "contraction", en: "you (pl.) + in / at / to", tl: "kayo sa", pills: ["mu + sa"] },
+    was: { word: "wà’s", pos: "contraction", en: "not + in / at", tl: "wala sa", pills: ["wà + sa"] },
+    dis: { word: "dì’s", pos: "contraction", en: "not + in / at", tl: "hindi sa", pills: ["dì + sa"] },
+    ras: { word: "ra’s", pos: "contraction", en: "only / just + in / at", tl: "lang sa", pills: ["ra + sa"] },
+    las: { word: "la’s", pos: "contraction", en: "just + in / at", tl: "lang sa", pills: ["lang + sa"] },
+    pas: { word: "pa’s", pos: "contraction", en: "still + in / at", tl: "pa sa", pills: ["pa + sa"] },
+    niy: { word: "ni’y", pos: "contraction", en: "this (+ focus marker)", tl: "ito ang", pills: ["ni + -y"] },
+    tug: { word: "tu’g", pos: "contraction", en: "that (+ object marker)", tl: "iyon ng", pills: ["tu + ug"] },
+    rug: { word: "ru’g", pos: "contraction", en: "now / just (+ marker)", tl: "ngayon ng", pills: ["run / ra + ug"] },
+    unsaug: { word: "unsáug", pos: "contraction", en: "how / what to do (+ marker)", tl: "paano", pills: ["unsáun + ug"] },
+    tikawg: { word: "tikaw’g", pos: "contraction", en: "I to you (+ object marker)", tl: "kita ng", pills: ["tikaw + ug"] },
+    daghag: { word: "daghag", pos: "contraction", en: "many / much (+ marker)", tl: "maraming", pills: ["daghan + ug"] },
+    kuy: { word: "ku’y", pos: "contraction", en: "I (have / am)", tl: "ako’y", pills: ["ku + -y"] },
     akuy: { word: "akuy", pos: "contraction", en: "I am the one who", tl: "ako ang", pills: ["aku + -y"] },
-    siyay: { word: "siyay", pos: "contraction", en: "he/she is the one who", tl: "siya ang", pills: ["siya + -y"] },
+    siyay: { word: "siyay", pos: "contraction", en: "he / she is the one who", tl: "siya ang", pills: ["siya + -y"] },
     silay: { word: "silay", pos: "contraction", en: "they are the ones who", tl: "sila ang", pills: ["silá + -y"] },
     kitay: { word: "kitay", pos: "contraction", en: "we are the ones who", tl: "tayo ang", pills: ["kita + -y"] },
     kamiy: { word: "kamiy", pos: "contraction", en: "we are the ones who", tl: "kami ang", pills: ["kami + -y"] },
-    // Numerals
+    tay: { word: "ta’y", pos: "contraction", en: "we (inclusive) (+ marker)", tl: "tayo’y", pills: ["ta + -y"] },
+    miy: { word: "mi’y", pos: "contraction", en: "we (exclusive) (+ marker)", tl: "kami’y", pills: ["mi + -y"] },
+    muy: { word: "mu’y", pos: "contraction", en: "you (plural) (+ marker)", tl: "kayo’y", pills: ["mu + -y"] },
+    imuy: { word: "ímu’y", pos: "contraction", en: "yours is", tl: "iyo ang", pills: ["ímu + -y"] },
+    atuy: { word: "átù’y", pos: "contraction", en: "ours (inclusive) is", tl: "atin ang", pills: ["átù + -y"] },
+    amuy: { word: "ámù’y", pos: "contraction", en: "ours (exclusive) is", tl: "amin ang", pills: ["ámù + -y"] },
+    inyuy: { word: "ínyu’y", pos: "contraction", en: "yours (plural) is", tl: "inyo ang", pills: ["ínyu + -y"] },
+    ilay: { word: "íla’y", pos: "contraction", en: "theirs is", tl: "kanila ang", pills: ["íla + -y"] },
+    kiniy: { word: "kiní’y", pos: "contraction", en: "this is what", tl: "ito ang", pills: ["kini + -y"] },
+    kanay: { word: "kanà’y", pos: "contraction", en: "that is what", tl: "iyan ang", pills: ["kanà + -y"] },
+    kadtuy: { word: "kádtu’y", pos: "contraction", en: "that (yonder) is what", tl: "iyon ang", pills: ["kádtu + -y"] },
+    pay: { word: "pa’y", pos: "contraction", en: "still / yet (+ focus marker)", tl: "pa’y", pills: ["pa + -y"] },
+    nay: { word: "na’y", pos: "contraction", en: "already (+ focus marker)", tl: "na’y", pills: ["na + -y"] },
+    // Linked high-frequency function words
+    karung: { word: "karúng", pos: "adverb", en: "this / now", tl: "ngayong", pills: ["karún + -ng"] },
+    tanang: { word: "tanáng", pos: "determiner", en: "all / every", tl: "lahat ng", pills: ["tanán + -ng"] },
+    ubang: { word: "ubáng", pos: "determiner", en: "other / some", tl: "ibang", pills: ["ubán + -ng"] },
+    maung: { word: "maúng", pos: "conjunction", en: "that is why / the said", tl: "kaya / ang nasabing", pills: ["maú + -ng"] },
+    mauy: { word: "maúy", pos: "contraction", en: "is the one that / is what", tl: "ang siyang", pills: ["maú + -y"] },
+    // Numerals (native + Spanish loans used in Wolff & cards)
     usa: { word: "usa", pos: "numeral", en: "one / a", tl: "isa", pills: ["number"] },
     duha: { word: "duha", pos: "numeral", en: "two", tl: "dalawa", pills: ["number"] },
     tulu: { word: "tulu", pos: "numeral", en: "three", tl: "tatlo", pills: ["number"] },
@@ -422,40 +1080,44 @@
     walu: { word: "walu", pos: "numeral", en: "eight", tl: "walo", pills: ["number"] },
     siyam: { word: "siyam", pos: "numeral", en: "nine", tl: "siyam", pills: ["number"] },
     napulu: { word: "napúlù", pos: "numeral", en: "ten", tl: "sampu", pills: ["number"] },
-
-    // High-frequency Cebuano enclitic + -y (uy) contractions
-    kuy: { word: "ku’y", pos: "pronoun", en: "I (have / am)", tl: "ako’y", pills: ["subject", "short for ku + uy"] },
-    akuy: { word: "akú’y", pos: "pronoun", en: "I am the one who", tl: "ako ang", pills: ["emphatic subject", "+ marker -y"] },
-    siyay: { word: "siyá’y", pos: "pronoun", en: "he / she is the one who", tl: "siya ang", pills: ["subject", "+ marker -y"] },
-    tay: { word: "ta’y", pos: "pronoun", en: "we (incl.)", tl: "tayo’y", pills: ["inclusive", "+ marker -y"] },
-    miy: { word: "mi’y", pos: "pronoun", en: "we (excl.)", tl: "kami’y", pills: ["exclusive", "+ marker -y"] },
-    muy: { word: "mu’y", pos: "pronoun", en: "you (plural)", tl: "kayo’y", pills: ["plural", "+ marker -y"] },
-    imuy: { word: "ímu’y", pos: "pronoun", en: "yours is", tl: "iyo ang", pills: ["possessive", "+ marker -y"] },
-    atuy: { word: "átù’y", pos: "pronoun", en: "ours (incl.) is", tl: "atin ang", pills: ["possessive", "+ marker -y"] },
-    amuy: { word: "ámù’y", pos: "pronoun", en: "ours (excl.) is", tl: "amin ang", pills: ["possessive", "+ marker -y"] },
-    inyuy: { word: "ínyu’y", pos: "pronoun", en: "yours (pl.) is", tl: "inyo ang", pills: ["possessive", "+ marker -y"] },
-    ilay: { word: "íla’y", pos: "pronoun", en: "theirs is", tl: "kanila ang", pills: ["possessive", "+ marker -y"] },
-    way: { word: "wà’y", pos: "particle", en: "have no / there is no", tl: "walang", pills: ["negator", "short for walà + uy"] },
-    walay: { word: "walá’y", pos: "particle", en: "have no / there is no", tl: "walang", pills: ["negator", "+ marker -y"] },
-    naay: { word: "naá’y", pos: "particle", en: "there is / have", tl: "mayroon", pills: ["existential", "+ marker -y"] },
-    dunay: { word: "duná’y", pos: "particle", en: "there is / have", tl: "mayroon", pills: ["existential", "+ marker -y"] },
-    unsay: { word: "únsa’y", pos: "pronoun", en: "what", tl: "ano ang", pills: ["interrogative", "+ marker -y"] },
-    kinsay: { word: "kínsa’y", pos: "pronoun", en: "who", tl: "sino ang", pills: ["interrogative", "+ marker -y"] },
-    asay: { word: "ása’y", pos: "pronoun", en: "which / where", tl: "alin ang", pills: ["interrogative", "+ marker -y"] },
-    kiniy: { word: "kiní’y", pos: "determiner", en: "this is what", tl: "ito ang", pills: ["near speaker", "+ marker -y"] },
-    kanay: { word: "kanà’y", pos: "determiner", en: "that is what", tl: "iyan ang", pills: ["near listener", "+ marker -y"] },
-    kadtuy: { word: "kádtu’y", pos: "determiner", en: "that (yonder) is what", tl: "iyon ang", pills: ["far", "+ marker -y"] },
-    pay: { word: "pa’y", pos: "particle", en: "still / yet (+ marker)", tl: "pa’y", pills: ["ongoing", "+ marker -y"] },
-    nay: { word: "na’y", pos: "particle", en: "already (+ marker) / there is", tl: "na’y", pills: ["aspect", "+ marker -y"] },
-
-    // High-frequency linked (-ng / -g) function words so obscure homographs never shadow them
-    karung: { word: "karúng", pos: "adverb", en: "this / now", tl: "ngayong", pills: ["time", "+ linker -ng"] },
-    tanang: { word: "tanáng", pos: "determiner", en: "all / every", tl: "lahat ng", pills: ["quantifier", "+ linker -ng"] },
-    ubang: { word: "ubáng", pos: "determiner", en: "other / some", tl: "ibang", pills: ["quantifier", "+ linker -ng"] },
-    kanang: { word: "kanáng", pos: "determiner", en: "that", tl: "iyang", pills: ["near listener", "+ linker -ng"] },
-    kining: { word: "kiníng", pos: "determiner", en: "this", tl: "itong", pills: ["near speaker", "+ linker -ng"] },
-    kadtung: { word: "kádtung", pos: "determiner", en: "that (over there)", tl: "iyong", pills: ["far", "+ linker -ng"] },
-    maung: { word: "maúng", pos: "conjunction", en: "that is why / the said", tl: "kaya / ang nasabing", pills: ["linked form of maú"] },
+    sais: { word: "sais", pos: "numeral", en: "six (esp. time or money)", tl: "sais", pills: ["Spanish numeral"] },
+    says: { word: "says", pos: "numeral", en: "six (esp. time or money)", tl: "sais", pills: ["Spanish numeral"] },
+    syiti: { word: "syete", pos: "numeral", en: "seven (esp. time or money)", tl: "siyete", pills: ["Spanish numeral"] },
+    utsu: { word: "otso", pos: "numeral", en: "eight (esp. time or money)", tl: "otso", pills: ["Spanish numeral"] },
+    nwibi: { word: "nwebe", pos: "numeral", en: "nine (esp. time or money)", tl: "nuwebe", pills: ["Spanish numeral"] },
+    nuybi: { word: "nuybe", pos: "numeral", en: "nine (esp. time or money)", tl: "nuwebe", pills: ["Spanish numeral"] },
+    diyis: { word: "diyis", pos: "numeral", en: "ten (esp. money or time)", tl: "diyes", pills: ["Spanish numeral"] },
+    unsi: { word: "unsi", pos: "numeral", en: "eleven (esp. money or time)", tl: "onse", pills: ["Spanish numeral"] },
+    dusi: { word: "dusi", pos: "numeral", en: "twelve (esp. money or time)", tl: "dose", pills: ["Spanish numeral"] },
+    trisi: { word: "trisi", pos: "numeral", en: "thirteen (esp. money or time)", tl: "trese", pills: ["Spanish numeral"] },
+    katursi: { word: "katursi", pos: "numeral", en: "fourteen (esp. money or time)", tl: "katorse", pills: ["Spanish numeral"] },
+    kinsi: { word: "kinsi", pos: "numeral", en: "fifteen (esp. money or time)", tl: "kinse", pills: ["Spanish numeral"] },
+    baynti: { word: "baynti", pos: "numeral", en: "twenty (esp. money or time)", tl: "bente", pills: ["Spanish numeral"] },
+    traynta: { word: "traynta", pos: "numeral", en: "thirty (esp. money or time)", tl: "trenta", pills: ["Spanish numeral"] },
+    kwarinta: { word: "kwarinta", pos: "numeral", en: "forty (esp. money or time)", tl: "kuwarenta", pills: ["Spanish numeral"] },
+    singkwinta: { word: "singkwinta", pos: "numeral", en: "fifty (esp. money or time)", tl: "singkuwenta", pills: ["Spanish numeral"] },
+    sisinta: { word: "sisinta", pos: "numeral", en: "sixty (esp. money or time)", tl: "sisenta", pills: ["Spanish numeral"] },
+    sitinta: { word: "sitinta", pos: "numeral", en: "seventy (esp. money or time)", tl: "sitenta", pills: ["Spanish numeral"] },
+    utsinta: { word: "utsinta", pos: "numeral", en: "eighty (esp. money or time)", tl: "otsenta", pills: ["Spanish numeral"] },
+    nubinta: { word: "nubinta", pos: "numeral", en: "ninety (esp. money or time)", tl: "nobenta", pills: ["Spanish numeral"] },
+    syintu: { word: "syintu", pos: "numeral", en: "hundred (Spanish loan)", tl: "siyento", pills: ["Spanish numeral"] },
+    // High-frequency kinship/address & common trap words
+    dudung: { word: "Dudung", pos: "noun", en: "young boy / son (affectionate term of address)", tl: "Totoy", pills: ["term of address"] },
+    inday: { word: "Inday", pos: "noun", en: "young girl / daughter (affectionate term of address)", tl: "Nene", pills: ["term of address"] },
+    maistru: { word: "maistru", pos: "noun", en: "male teacher", tl: "guro", pills: ["profession"] },
+    maistra: { word: "maistra", pos: "noun", en: "female teacher", tl: "guro", pills: ["profession"] },
+    sir: { word: "sir", pos: "noun", en: "sir / respectful address for a man or teacher", tl: "sir", pills: ["term of address"] },
+    mam: { word: "mam", pos: "noun", en: "ma’am / respectful address for a woman or teacher", tl: "ma’am", pills: ["term of address"] },
+    // High-frequency verbs/nouns prone to Wolff homograph collisions
+    maminaw: { word: "mamínaw", pos: "verb", en: "listen / pay attention", tl: "makinig", pills: ["doer focus", "future", "root: pamínaw"] },
+    naminaw: { word: "namínaw", pos: "verb", en: "listened / is listening", tl: "nakinig / nakikinig", pills: ["doer focus", "ongoing / past", "root: pamínaw"] },
+    paminaw: { word: "pamínaw", pos: "verb", en: "listen / feel / perception", tl: "makinig / pakiramdam", pills: ["root: pamínaw"] },
+    pagpaminaw: { word: "pagpamínaw", pos: "noun", en: "listening / paying attention", tl: "pakikinig", pills: ["action noun", "root: pamínaw"] },
+    panghitabu: { word: "panghitabò", pos: "noun", en: "event / happening / incident", tl: "pangyayari", pills: ["root: hitabò"] },
+    panghitabug: { word: "panghitabò’g", pos: "noun", en: "event / incident (+ marker)", tl: "pangyayaring", pills: ["panghitabò + ug"] },
+    panghitabung: { word: "panghitabóng", pos: "noun", en: "event / incident (+ linker)", tl: "pangyayaring", pills: ["panghitabò + -ng"] },
+    // English/Spanish loanword traps where Wolff homographs would otherwise mislead
+    lati: null, // handled contextually below (late vs calf)
   };
 
   function resolveFunctionWord(rawTok, foldTok, wordIdx, wordTokens, ctx) {
@@ -464,8 +1126,208 @@
     const prevFold = foldWolff(prevRaw);
     const nextFold = foldWolff(nextRaw);
     const enLower = String(ctx.en || "").toLowerCase();
+    const rawCleanLow = stripDiacritics(rawTok).toLowerCase();
 
-    // Ambiguous high-frequency words resolved strictly by sentence context!
+    // Context-aware trap: English "late" / "malate" vs Wolff "lati" (calf)
+    if (rawCleanLow === "late" && /\blate\b/.test(enLower)) {
+      return { word: rawTok, pos: POS_INFO.adjective, en: "late / tardy", tl: "huli", pills: ["English loanword"] };
+    }
+    if (rawCleanLow === "malate" && /\blate\b/.test(enLower)) {
+      return { word: rawTok, pos: POS_INFO.verb, en: "be late / get delayed", tl: "mahuli", pills: ["ma- + late"] };
+    }
+    // Context-aware trap: "ate" ("older sister" vs Wolff "ati" hunt with dog)
+    if (rawCleanLow === "ate") {
+      return { word: rawTok, pos: POS_INFO.noun, en: "older sister", tl: "ate", pills: ["kinship"] };
+    }
+    // Context-aware trap: "natawhan" ("birth / birthday / birthplace" vs generic "person")
+    if (foldTok === "natawhan") {
+      const isBday = prevFold === "adlawng" || prevFold === "adlaw" || /\bbirthday\b/i.test(enLower);
+      return {
+        word: rawTok,
+        pos: POS_INFO.noun,
+        en: isBday ? "birth (adlaw’ng natawhan = birthday)" : "birth / birthplace / born",
+        tl: "kapanganakan",
+        pills: ["root: táwu"],
+      };
+    }
+    // Context-aware trap: "grábe" ("extreme / intense / heavy" vs medical "in serious condition")
+    if (foldTok === "grabi" && !/\b(serious condition|critical|ill|sick|hospital)\b/i.test(enLower)) {
+      return {
+        word: rawTok,
+        pos: POS_INFO.adjective,
+        en: "extreme / intense / heavy / very",
+        tl: "grabe / matindi",
+        pills: ["intensifier"],
+      };
+    }
+    // Context-aware trap: "ingon" before demonstrative ("like / such as" vs verb "say")
+    if (foldTok === "ingun" && ["ani", "ana", "niini", "niana", "niadtu", "adtu", "ning", "nang"].includes(nextFold)) {
+      return {
+        word: rawTok,
+        pos: POS_INFO.preposition,
+        en: "like / such as (with áni / ánà)",
+        tl: "ganito / ganyan",
+        pills: ["comparison"],
+      };
+    }
+    // Context-aware trap: "human" ("after / finished / done" vs rare baseball "run for home")
+    if (foldTok === "human" && !/\b(home run|run for home|baseball)\b/i.test(enLower)) {
+      const isAfter = /\bafter\b/i.test(enLower) || (wordIdx < wordTokens.length - 1 && !["na", "pa"].includes(nextFold));
+      return {
+        word: rawTok,
+        pos: isAfter ? POS_INFO.conjunction : POS_INFO.adjective,
+        en: isAfter ? "after / once finished" : "finished / done / after",
+        tl: isAfter ? "pagkatapos" : "tapos",
+        pills: ["time / completion"],
+      };
+    }
+    // Context-aware trap: "alas" before time numerals ("o'clock" vs "ace of cards")
+    if (
+      foldTok === "alas" &&
+      (/^\d/.test(nextRaw) ||
+        ["una", "dus", "tris", "kwatru", "singku", "sais", "says", "syiti", "siti", "utsu", "nwibi", "nuybi", "diyis", "unsi", "dusi", "midya"].includes(nextFold) ||
+        /\b(o'clock|o’clock|a\.m\.|p\.m\.|am|pm|\d:\d\d|at\s+(?:one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve))\b/i.test(enLower))
+    ) {
+      return {
+        word: rawTok,
+        pos: POS_INFO.adverb,
+        en: "o’clock (telling time)",
+        tl: "alas",
+        pills: ["time expression"],
+      };
+    }
+    // Context-aware trap: inflected "áyu" ("fix / repair") written with grave accent ("nag-ayò") vs Wolff "ayù" ("ask for trouble")
+    if (
+      ["nag-ayu", "mag-ayu", "giayu", "gipang-ayu", "napaayu", "pag-ayu", "ayuhun", "ayuha"].includes(foldTok) &&
+      /\b(fix|repair|mend|restor|rebuilt|rebuild|fixed|repaired)\b/i.test(enLower)
+    ) {
+      const isPast = foldTok.startsWith("nag") || foldTok.startsWith("gi") || foldTok.startsWith("napa");
+      const isNoun = foldTok.startsWith("pag");
+      return {
+        word: rawTok,
+        pos: isNoun ? POS_INFO.noun : POS_INFO.verb,
+        en: isNoun ? "repair / fixing" : isPast ? "fixed / repaired / is repairing" : "fix / repair",
+        tl: isNoun ? "pag-aayos" : isPast ? "nag-ayos / inayos" : "mag-ayos / ayusin",
+        pills: ["root: áyu"],
+      };
+    }
+    // Context-aware trap: colloquial Cebuano "sud" (= sulod, "enter / inside")
+    if (foldTok === "sud" && /\b(inside|enter|go in|come in|into|within|contain)\b/i.test(enLower)) {
+      return {
+        word: rawTok,
+        pos: prevFold === "sa" ? POS_INFO.preposition : POS_INFO.verb,
+        en: prevFold === "sa" ? "inside / within (short for sulud)" : "enter / go inside (short for sulud)",
+        tl: prevFold === "sa" ? "loob" : "pumasok",
+        pills: ["colloquial for sulud"],
+      };
+    }
+    // Context-aware trap: "kompanya" ("company" vs Wolff "kampanya" campaign)
+    if ((rawCleanLow === "kompanya" || rawCleanLow === "kompaniya") && /\bcompan/i.test(enLower)) {
+      return { word: rawTok, pos: POS_INFO.noun, en: "company / business firm", tl: "kompanya", pills: ["Spanish loanword"] };
+    }
+    // Context-aware: "maayong" ("good" modifier in greetings & noun phrases vs verb "get better")
+    if (foldTok === "maayung") {
+      if (GREETING_TIME_NOUNS.has(nextFold) || !/\b(get better|improve|recover|heal)\b/i.test(enLower)) {
+        return {
+          word: rawTok,
+          pos: POS_INFO.adjective,
+          en: "good / fine / pleasant",
+          tl: "magandang",
+          pills: ["maáyu + -ng"],
+        };
+      }
+    }
+
+    // Context-aware: "bay" / "ba'y" (colloquial "balay" house vs question particle ba + -y vs vocative "buddy / pal")
+    if (foldTok === "bay" || rawCleanLow === "ba'y" || rawCleanLow === "ba’y") {
+      if (!rawCleanLow.includes("'") && !rawCleanLow.includes("’") && /\b(house|home)\b/i.test(enLower)) {
+        return {
+          word: rawTok,
+          pos: POS_INFO.noun,
+          en: "house / home (short for balay)",
+          tl: "bahay",
+          pills: ["colloquial for balay"],
+        };
+      }
+      const prevIsBaHost = [
+        "aduna", "duna", "naa", "wala", "wa", "may", "pa", "na", "ra", "man", "dili", "di", "usa", "kinsa", "unsa", "asa",
+      ].includes(prevFold);
+      if (rawCleanLow.includes("'") || rawCleanLow.includes("’") || prevIsBaHost || /\?/.test(ctx.en || "")) {
+        const isVocativeDriver = /\b(pal|buddy|friend|driver|mate|bro|fellow)\b/i.test(enLower) && !prevIsBaHost;
+        if (!isVocativeDriver) {
+          return {
+            word: rawTok,
+            pos: POS_INFO.contraction,
+            en: "question marker (+ focus marker)",
+            tl: "ba ang",
+            pills: ["ba + -y", "yes/no question"],
+          };
+        }
+      }
+      return {
+        word: rawTok,
+        pos: POS_INFO.noun,
+        en: "buddy / pal / friend (casual male address)",
+        tl: "pare / kaibigan",
+        pills: ["vocative"],
+      };
+    }
+
+    // Context-aware standalone "pag" (pa + ug contraction vs action-noun marker)
+    if (foldTok === "pag") {
+      const isPaUg =
+        ["basin", "wala", "wa", "dili", "di", "may", "naa", "duna", "aduna"].includes(prevFold) ||
+        /^(nag|mag|ni|mi|mu|gi|na|ma|naka|maka)/.test(prevFold) ||
+        /\b(still|yet|even|more)\b/i.test(enLower);
+      if (isPaUg && nextFold && !/^(ka|sa|ug|ang|si|ni)$/.test(nextFold)) {
+        return {
+          word: rawTok,
+          pos: POS_INFO.contraction,
+          en: "still / even (+ object marker)",
+          tl: "pa ng",
+          pills: ["pa + ug"],
+        };
+      }
+      return {
+        word: rawTok,
+        pos: POS_INFO.particle,
+        en: "action-noun / command prefix (pag-)",
+        tl: "pag-",
+        pills: ["verbal noun / imperative"],
+      };
+    }
+
+    // Context-aware standalone "nag" (na + ug contraction vs verb prefix)
+    if (foldTok === "nag") {
+      if (wordIdx > 0) {
+        return {
+          word: rawTok,
+          pos: POS_INFO.contraction,
+          en: "already / now (+ object marker)",
+          tl: "na ng",
+          pills: ["na + ug"],
+        };
+      }
+      return {
+        word: rawTok,
+        pos: POS_INFO.particle,
+        en: "ongoing / past doer-focus verb prefix (nag-)",
+        tl: "nag-",
+        pills: ["verb prefix"],
+      };
+    }
+
+    // Standalone "mag" (verb prefix or ma + ug)
+    if (foldTok === "mag") {
+      return {
+        word: rawTok,
+        pos: POS_INFO.particle,
+        en: "future / habitual doer-focus verb prefix (mag-)",
+        tl: "mag-",
+        pills: ["verb prefix"],
+      };
+    }
+
     if (foldTok === "ka") {
       if (NUMERALS_FOLD.has(prevFold) || /^\d+$/.test(prevRaw)) {
         return {
@@ -486,8 +1348,9 @@
     }
 
     if (foldTok === "ug") {
-      const prevIsVerbLike = /^(mu|mi|ni|mag|nag|maka|naka|ma|na|gi|i|pag|hi|pa|mang|nang|man|nan|mam|nam|makig|nakig)/i.test(prevFold) ||
-        ["wala", "wa", "may", "duna", "naa", "ganahan", "gustu", "kinahanglan", "hatag", "palit", "kaun", "inum", "lutu", "basa", "sulat", "lakat", "adto", "adtu"].includes(prevFold);
+      const prevIsVerbLike =
+        /^(mu|mi|ni|mag|nag|maka|naka|ma|na|gi|i|pag|hi|pa|mang|nang|man|nan|mam|nam|makig|nakig)/i.test(prevFold) ||
+        ["wala", "wa", "may", "duna", "naa", "ganahan", "gustu", "kinahanglan", "hatag", "palit", "kaun", "inum", "lutu", "basa", "sulat", "lakat", "lakaw", "adtu"].includes(prevFold);
       const enHasAnd = /\band\b/.test(enLower);
       if (enHasAnd && !prevIsVerbLike && wordIdx > 0 && wordIdx < wordTokens.length - 1) {
         return {
@@ -499,7 +1362,7 @@
         };
       }
       return {
-        word: "ug",
+        word: rawCleanLow === "og" ? "og" : "ug",
         pos: POS_INFO.marker,
         en: "a / some",
         tl: "ng",
@@ -508,7 +1371,7 @@
     }
 
     if (foldTok === "ni") {
-      const nextIsCap = nextRaw && /^[A-ZÁÍÚÀÌÙ]/.test(nextRaw);
+      const nextIsCap = nextRaw && isCapitalized(nextRaw);
       if (nextIsCap) {
         return {
           word: "ni",
@@ -568,7 +1431,6 @@
     }
 
     if (foldTok === "sa") {
-      // Tailor the preposition cue to what appears in the English sentence
       const preps = [];
       if (/\bin\b/.test(enLower)) preps.push("in");
       if (/\bat\b/.test(enLower)) preps.push("at");
@@ -589,7 +1451,7 @@
 
     if (foldTok === "ku") {
       return {
-        word: "ku",
+        word: rawTok,
         pos: POS_INFO.pronoun,
         en: "I",
         tl: "ako",
@@ -598,11 +1460,10 @@
     }
 
     if (foldTok === "mu") {
-      // Check if non-focus singular "you/your" (after passive verb/noun) vs plural "you"
       const prevIsPassive = /^(gi|gika|ma|na)|(?:un|on|an|a|i)$/.test(prevFold);
       if (prevIsPassive && /\byour?\b/.test(enLower)) {
         return {
-          word: "mu",
+          word: rawTok,
           pos: POS_INFO.pronoun,
           en: "you / your",
           tl: "mo",
@@ -610,7 +1471,7 @@
         };
       }
       return {
-        word: "mu",
+        word: rawTok,
         pos: POS_INFO.pronoun,
         en: "you (plural)",
         tl: "kayo",
@@ -647,23 +1508,10 @@
       };
     }
 
-    if (foldTok === "ana") {
-      const hasGrave = String(rawTok || "").normalize("NFD").includes("\u0300");
-      const isCapName = /^[A-Z]/.test(String(rawTok || "")) && !hasGrave;
-      if (isCapName && (prevFold === "si" || prevFold === "ni" || prevFold === "kang" || /\bana\b/i.test(enLower))) {
-        return {
-          word: "Ana",
-          pos: POS_INFO.noun,
-          en: "Ana (personal name)",
-          tl: "Ana",
-          pills: ["proper noun"],
-        };
-      }
-    }
-
     if (foldTok === "wala") {
       const nfd = String(rawTok || "").normalize("NFD");
-      const isLeft = (nfd.includes("\u0301") && !nfd.includes("\u0300")) ||
+      const isLeft =
+        (nfd.includes("\u0301") && !nfd.includes("\u0300")) ||
         (/\bleft\b/.test(enLower) && /^(sa|ang|liku|lisu|kamut|kilid|bahin|dapit|banda|iyang|akung|imung|atung|amung|ilang)$/.test(prevFold));
       if (isLeft) {
         return {
@@ -679,7 +1527,7 @@
     const hit = STATIC_FUNCTION_WORDS[foldTok];
     if (hit) {
       return {
-        word: hit.word,
+        word: rawTok,
         pos: POS_INFO[hit.pos] || POS_INFO.other,
         en: hit.en,
         tl: hit.tl || "",
@@ -691,9 +1539,139 @@
   }
 
   // ---------------------------------------------------------------------------
-  // 5. 5,000 Word Cards Index (lazy-built once from window.WORDS_DATA)
+  // 6. Modern Loanwords & Cultural Terms Fallback Lexicon
+  //    (Used only when cards & Wolff have no direct hit)
+  // ---------------------------------------------------------------------------
+  const MODERN_LOANWORDS = {
+    mall: { pos: "noun", en: "shopping mall", tl: "mall", pills: ["English loanword"] },
+    iksam: { pos: "noun", en: "exam / examination", tl: "pagsusulit", pills: ["English loanword"] },
+    ixam: { pos: "noun", en: "exam / examination", tl: "pagsusulit", pills: ["English loanword"] },
+    iksaminasyun: { pos: "noun", en: "examination / test", tl: "pagsusulit", pills: ["Spanish loanword"] },
+    silphuni: { pos: "noun", en: "cellphone / mobile phone", tl: "selpon", pills: ["English loanword"] },
+    cillphuni: { pos: "noun", en: "cellphone / mobile phone", tl: "selpon", pills: ["English loanword"] },
+    silpun: { pos: "noun", en: "cellphone / mobile phone", tl: "selpon", pills: ["English loanword"] },
+    caki: { pos: "noun", en: "cake", tl: "keyk", pills: ["English loanword"] },
+    buss: { pos: "noun", en: "boss / supervisor", tl: "boss / amo", pills: ["English loanword"] },
+    baskitball: { pos: "noun", en: "basketball", tl: "basketbol", pills: ["English loanword"] },
+    baskitbul: { pos: "noun", en: "basketball", tl: "basketbol", pills: ["English loanword"] },
+    matimatika: { pos: "noun", en: "mathematics", tl: "matematika", pills: ["Spanish loanword"] },
+    tradisyunal: { pos: "adjective", en: "traditional", tl: "tradisyonal", pills: ["Spanish loanword"] },
+    kumpitisyun: { pos: "noun", en: "competition / contest", tl: "kompetisyon", pills: ["Spanish loanword"] },
+    upisyal: { pos: "noun", en: "official", tl: "opisyal", pills: ["Spanish loanword"] },
+    plaza: { pos: "noun", en: "public square / plaza", tl: "plasa", pills: ["Spanish loanword"] },
+    plasa: { pos: "noun", en: "public square / plaza", tl: "plasa", pills: ["Spanish loanword"] },
+    prubinsya: { pos: "noun", en: "province", tl: "probinsya", pills: ["Spanish loanword"] },
+    istudyanti: { pos: "noun", en: "student", tl: "estudyante", pills: ["Spanish loanword"] },
+    siyudad: { pos: "noun", en: "city", tl: "lungsod", pills: ["Spanish loanword"] },
+    syudad: { pos: "noun", en: "city", tl: "lungsod", pills: ["Spanish loanword"] },
+    liksyun: { pos: "noun", en: "lesson", tl: "leksyon", pills: ["Spanish loanword"] },
+    radyu: { pos: "noun", en: "radio", tl: "radyo", pills: ["Spanish loanword"] },
+    kulur: { pos: "noun", en: "color", tl: "kulay", pills: ["Spanish loanword"] },
+    bakasyun: { pos: "noun", en: "vacation / holiday", tl: "bakasyon", pills: ["Spanish loanword"] },
+    limpyu: { pos: "adjective", en: "clean / tidy", tl: "malinis", pills: ["Spanish loanword"] },
+    vinta: { pos: "noun", en: "traditional colorful Mindanawon outrigger sailboat", tl: "vinta", pills: ["cultural term"] },
+    binta: { pos: "noun", en: "traditional colorful Mindanawon outrigger sailboat", tl: "vinta", pills: ["cultural term"] },
+    liimpu: { pos: "noun", en: "grilled pork belly", tl: "liempo", pills: ["Filipino dish"] },
+    lanzunis: { pos: "noun", en: "lanzones (sweet tropical fruit)", tl: "lansones", pills: ["fruit"] },
+    lansunis: { pos: "noun", en: "lanzones (sweet tropical fruit)", tl: "lansones", pills: ["fruit"] },
+    inaul: { pos: "noun", en: "traditional handwoven Maguindanaon textile", tl: "inaul", pills: ["cultural weave"] },
+    pit: { pos: "interjection", en: "short for Sangpit! (Call out! — in Pit Senyor!)", pills: ["Sinulog chant"] },
+    magkukulun: { pos: "noun", en: "potter / clay-pot maker", tl: "magpapalayok", pills: ["root: kúlun"] },
+    "maabi-abihun": { pos: "adjective", en: "hospitable / warm / welcoming", tl: "magiliw", pills: ["root: abí-abi"] },
+    maabiabihun: { pos: "adjective", en: "hospitable / warm / welcoming", tl: "magiliw", pills: ["root: abí-abi"] },
+    pagkamaabiabihun: { pos: "noun", en: "hospitality / warm welcome", tl: "pagiging magiliw", pills: ["pagka- + maabiabíhon"] },
+    palalitun: { pos: "noun", en: "groceries / items to buy", tl: "bibilhin", pills: ["root: palít"] },
+    sawug: { pos: "noun", en: "floor (of a house)", tl: "sahig", pills: ["noun"] },
+    jiip: { pos: "noun", en: "jeepney / jeep", tl: "dyip", pills: ["English loanword"] },
+    jeep: { pos: "noun", en: "jeepney / jeep", tl: "dyip", pills: ["English loanword"] },
+    manidyir: { pos: "noun", en: "manager", tl: "tagapamahala", pills: ["English loanword"] },
+    managir: { pos: "noun", en: "manager", tl: "tagapamahala", pills: ["English loanword"] },
+    miiting: { pos: "noun", en: "meeting", tl: "pulong / miting", pills: ["English loanword"] },
+    meeting: { pos: "noun", en: "meeting", tl: "pulong / miting", pills: ["English loanword"] },
+    busy: { pos: "adjective", en: "busy / occupied", tl: "abala", pills: ["English loanword"] },
+    pagdrayb: { pos: "noun", en: "driving (a vehicle)", tl: "pagmamaneho", pills: ["pag- + drive"] },
+    "pag-absint": { pos: "noun", en: "absence / being absent", tl: "pagliban", pills: ["pag- + absent"] },
+    siyinsya: { pos: "noun", en: "science", tl: "agham / siyensya", pills: ["Spanish loanword"] },
+    supurta: { pos: "noun", en: "support / backing", tl: "suporta", pills: ["Spanish loanword"] },
+    nagsupurta: { pos: "verb", en: "supported / is supporting", tl: "sumuporta / sumusuporta", pills: ["nag- + suporta"] },
+    risidinti: { pos: "noun", en: "resident / inhabitant", tl: "residente", pills: ["Spanish loanword"] },
+    suspitsadu: { pos: "noun", en: "suspect", tl: "suspek", pills: ["Spanish loanword"] },
+    kunsyirtu: { pos: "noun", en: "concert", tl: "konsiyerto", pills: ["Spanish loanword"] },
+    traysikil: { pos: "noun", en: "tricycle (motorized pedicab)", tl: "traysikel", pills: ["English loanword"] },
+    kakanin: { pos: "noun", en: "traditional Filipino rice cake / snack", tl: "kakanin", pills: ["Filipino delicacy"] },
+    nigatibu: { pos: "adjective", en: "negative", tl: "negatibo", pills: ["Spanish loanword"] },
+    insidinti: { pos: "noun", en: "incident / event", tl: "insidente", pills: ["Spanish loanword"] },
+    "t-shirt": { pos: "noun", en: "T-shirt", tl: "t-shirt / kamiseta", pills: ["English loanword"] },
+    gupit: { pos: "noun", en: "haircut / trim", tl: "gupit", pills: ["noun"] },
+    sariwa: { pos: "adjective", en: "fresh", tl: "sariwa", pills: ["adjective"] },
+    sariwang: { pos: "adjective", en: "fresh (+ linker)", tl: "sariwang", pills: ["sariwa + -ng"] },
+    bililhun: { pos: "adjective", en: "precious / valuable", tl: "mahalaga", pills: ["root: bilí"] },
+    bililhung: { pos: "adjective", en: "precious / valuable (+ linker)", tl: "mahalagang", pills: ["bililhun + -ng"] },
+    pasigarbu: { pos: "noun", en: "pride / boast / taking pride in", tl: "pagmamalaki", pills: ["root: garbu"] },
+    gipasigarbu: { pos: "verb", en: "was proud of / showcased with pride", tl: "ipinagmamalaki", pills: ["gipa- + garbu"] },
+    "nag-inusara": { pos: "verb", en: "is alone / living or being alone", tl: "nag-iisa", pills: ["nag-in- + usa ra"] },
+    salabat: { pos: "noun", en: "ginger tea (traditional warm ginger brew)", tl: "salabat", pills: ["Filipino drink"] },
+    pagpalung: { pos: "noun", en: "turning off / extinguishing (a light, faucet, or fire)", tl: "pagpatay / pagsara", pills: ["pag- + pálung"] },
+    kuigsuun: { pos: "noun", en: "sibling / brother or sister", tl: "kapatid", pills: ["variant of igsúun"] },
+    pumapalít: { pos: "noun", en: "buyer / shopper / customer", tl: "mamimili", pills: ["root: palít"] },
+    pumapalit: { pos: "noun", en: "buyer / shopper / customer", tl: "mamimili", pills: ["root: palít"] },
+    panaghiusa: { pos: "noun", en: "unity / solidarity / coming together", tl: "pagkakaisa", pills: ["panag- + hiúsa"] },
+    makaiikag: { pos: "adjective", en: "interesting / intriguing / fascinating", tl: "nakakaakit / kawili-wili", pills: ["root: íkag"] },
+    giprisirbar: { pos: "verb", en: "preserved / was preserved", tl: "pinreserba", pills: ["gi- + preserve"] },
+    naapiktuhan: { pos: "verb", en: "was affected / impacted", tl: "naapektuhan", pills: ["na-...-an + apekto"] },
+    manamit: { pos: "adjective", en: "delicious / tasty", tl: "masarap", pills: ["Hiligaynon / Visayan"] },
+    "pag-apud-apud": { pos: "noun", en: "distribution / handing out", tl: "pamamahagi", pills: ["pag- + ápud-ápud"] },
+    dibutadu: { pos: "adjective", en: "devoted / dedicated", tl: "deboto", pills: ["Spanish loanword"] },
+    dibutadung: { pos: "adjective", en: "devoted / dedicated (+ linker)", tl: "debotong", pills: ["debotádo + -ng"] },
+    prusisu: { pos: "noun", en: "process / procedure", tl: "proseso", pills: ["Spanish loanword"] },
+    pagprusisu: { pos: "noun", en: "processing", tl: "pagpoproseso", pills: ["pag- + proseso"] },
+    kapasilungan: { pos: "noun", en: "shelter / refuge from sun or rain", tl: "masisilungan", pills: ["ka-pa-...-an + sílung"] },
+    miriinda: { pos: "noun", en: "afternoon snack", tl: "meryenda", pills: ["Spanish loanword"] },
+    mirinda: { pos: "noun", en: "afternoon snack", tl: "meryenda", pills: ["Spanish loanword"] },
+    sustansyadu: { pos: "adjective", en: "nutritious / nourishing", tl: "masustansiya", pills: ["Spanish loanword"] },
+    sundu: { pos: "verb", en: "fetch / pick up (someone)", tl: "sundo", pills: ["verb / noun"] },
+    uturidad: { pos: "noun", en: "authority / officials", tl: "awtoridad", pills: ["Spanish loanword"] },
+    pruwiba: { pos: "noun", en: "proof / evidence", tl: "pruweba / patunay", pills: ["Spanish loanword"] },
+    luttu: { pos: "noun", en: "lotto / lottery", tl: "lotto", pills: ["loanword"] },
+    braunawt: { pos: "noun", en: "power outage / blackout", tl: "brownout", pills: ["English loanword"] },
+    brownout: { pos: "noun", en: "power outage / blackout", tl: "brownout", pills: ["English loanword"] },
+    pugita: { pos: "noun", en: "octopus", tl: "pugita", pills: ["marine animal"] },
+    kiyk: { pos: "noun", en: "cake", tl: "keyk", pills: ["English loanword"] },
+    mainpiksyun: { pos: "verb", en: "get infected", tl: "maimpeksiyon", pills: ["ma- + infection"] },
+    aplikanti: { pos: "noun", en: "applicant", tl: "aplikante", pills: ["Spanish loanword"] },
+    piyisa: { pos: "noun", en: "piece / part / musical piece", tl: "piyesa", pills: ["Spanish loanword"] },
+    prutiktadu: { pos: "adjective", en: "protected / safe", tl: "protektado", pills: ["Spanish loanword"] },
+    siyinsiya: { pos: "noun", en: "science", tl: "agham / siyensya", pills: ["Spanish loanword"] },
+    rihiyun: { pos: "noun", en: "region", tl: "rehiyon", pills: ["Spanish loanword"] },
+    tiyatru: { pos: "noun", en: "theater", tl: "teatro", pills: ["Spanish loanword"] },
+    tiatru: { pos: "noun", en: "theater", tl: "teatro", pills: ["Spanish loanword"] },
+    kahinguhaan: { pos: "noun", en: "resources / livelihood / means", tl: "pinagkukunan", pills: ["noun"] },
+    "lawak-klasehan": { pos: "noun", en: "classroom", tl: "silid-aralan", pills: ["lawak + klase"] },
+    "lawak-klasihan": { pos: "noun", en: "classroom", tl: "silid-aralan", pills: ["lawak + klase"] },
+    "likud-balay": { pos: "noun", en: "backyard", tl: "likod-bahay", pills: ["likúd + balay"] },
+    girikuminda: { pos: "verb", en: "recommended / was recommended", tl: "inirekomenda", pills: ["gi- + rekomenda"] },
+    makaskwila: { pos: "verb", en: "can attend school / go to school", tl: "makapag-aral", pills: ["maka- + eskwela"] },
+    pristihiyusung: { pos: "adjective", en: "prestigious (+ linker)", tl: "prestihiyosong", pills: ["prestihiyoso + -ng"] },
+    "di-batirya": { pos: "adjective", en: "battery-powered / battery-operated", tl: "de-baterya", pills: ["de- + baterya"] },
+    indiksiyun: { pos: "noun", en: "injection / shot", tl: "ineksiyon", pills: ["Spanish loanword"] },
+    misitira: { pos: "noun", en: "potted plant / flowerpot", tl: "masetera", pills: ["Spanish loanword"] },
+    dusintus: { pos: "numeral", en: "two hundred", tl: "dosiyentos", pills: ["Spanish numeral"] },
+    tuyum: { pos: "noun", en: "sea urchin", tl: "salungo", pills: ["marine animal"] },
+    kilus: { pos: "noun", en: "movement / action / gesture", tl: "kilos", pills: ["noun / verb"] },
+    imbitaha: { pos: "verb", en: "invite (command)", tl: "imbitahin", pills: ["imbita + -ha"] },
+    pipar: { pos: "noun", en: "paper / document / newspaper", tl: "papel", pills: ["English loanword"] },
+    humwurk: { pos: "noun", en: "homework", tl: "takdang-aralin", pills: ["English loanword"] },
+    kuk: { pos: "noun", en: "Coke / Coca-Cola", tl: "Coke", pills: ["beverage"] },
+    kustums: { pos: "noun", en: "customs (border / tariff office)", tl: "adwana", pills: ["English loanword"] },
+    tagdiyis: { pos: "adverb", en: "ten each / ten centavos or pesos each", tl: "tig-diyes", pills: ["tag- + diyis"] },
+    "bat-ana": { pos: "noun", en: "that child", tl: "iyang bata", pills: ["bátà + -ana"] },
+  };
+
+  // ---------------------------------------------------------------------------
+  // 7. 5,000 Word Cards Index (lazy-built once from window.WORDS_DATA)
   // ---------------------------------------------------------------------------
   let cardFoldMap = null; // foldedWord -> Array<parsedEntry>
+  let cardByRank = null;  // rank -> parsedEntry
 
   function ensureCardIndex() {
     if (cardFoldMap && cardFoldMap.size > 0) return cardFoldMap;
@@ -702,9 +1680,11 @@
       return new Map();
     }
     cardFoldMap = new Map();
+    cardByRank = new Map();
     for (let i = 0; i < vocabList.length; i++) {
       const parsed = window.parseWordEntry(vocabList[i]);
       if (!parsed || !parsed.word) continue;
+      if (parsed.rank) cardByRank.set(parsed.rank, parsed);
       const key = foldWolff(parsed.word);
       if (!key) continue;
       if (!cardFoldMap.has(key)) cardFoldMap.set(key, []);
@@ -714,11 +1694,43 @@
   }
 
   // ---------------------------------------------------------------------------
-  // 6. Affix / Morphological Analyzer for Cebuano Words
+  // 8. Affix, Syncope & Reduplication Morphological Analyzer
   // ---------------------------------------------------------------------------
   const PREFIX_RULES = [
+    { p: "gipapang", pos: "verb", nasal: "ng", pills: ["causative", "plural", "past"] },
+    { p: "pagpakig", pos: "noun", pills: ["mutual action noun (pagpakig-)"] },
+    { p: "gipakig", pos: "verb", pills: ["mutual / joint", "past"] },
+    { p: "nagpanag", pos: "verb", pills: ["collective / mutual", "ongoing / past"] },
+    { p: "magpanag", pos: "verb", pills: ["collective / mutual", "future"] },
+    { p: "nakapahi", pos: "verb", pills: ["causative / accidental", "past"] },
+    { p: "makapahi", pos: "verb", pills: ["causative / accidental", "future"] },
+    { p: "pagpang", pos: "noun", nasal: "ng", pills: ["action noun (pagpang-)"] },
+    { p: "pagpan", pos: "noun", nasal: "n", pills: ["action noun (pagpan-)"] },
+    { p: "pagpam", pos: "noun", nasal: "m", pills: ["action noun (pagpam-)"] },
+    { p: "pagpala", pos: "noun", pills: ["habitual noun (pagpala-)"] },
+    { p: "pagkama", pos: "noun", pills: ["quality noun (pagkama-)"] },
+    { p: "magpapa", pos: "verb", pills: ["causative", "future / ongoing"] },
+    { p: "nagpapa", pos: "verb", pills: ["causative", "ongoing / past"] },
+    { p: "gipang", pos: "verb", nasal: "ng", pills: ["object focus", "plural / repeated", "past"] },
+    { p: "gipan", pos: "verb", nasal: "n", pills: ["object focus", "plural / repeated", "past"] },
+    { p: "gipam", pos: "verb", nasal: "m", pills: ["object focus", "plural / repeated", "past"] },
+    { p: "mapang", pos: "verb", nasal: "ng", pills: ["potential / plural", "future"] },
+    { p: "napang", pos: "verb", nasal: "ng", pills: ["potential / plural", "past"] },
+    { p: "mapahi", pos: "verb", pills: ["causative / accidental", "future"] },
+    { p: "napahi", pos: "verb", pills: ["causative / accidental", "past"] },
+    { p: "mapaha", pos: "verb", pills: ["causative", "future"] },
+    { p: "napaha", pos: "verb", pills: ["causative", "past"] },
+    { p: "isigka", pos: "noun", pills: ["fellow (isigka-)"] },
+    { p: "pinaka", pos: "adjective", pills: ["superlative (pinaka-)"] },
+    { p: "nanag", pos: "verb", pills: ["doer focus", "plural", "past"] },
+    { p: "manag", pos: "verb", pills: ["doer focus", "plural", "future"] },
     { p: "makig", pos: "verb", pills: ["doer focus", "future / join in"] },
     { p: "nakig", pos: "verb", pills: ["doer focus", "past / joined in"] },
+    { p: "pakig", pos: "noun", pills: ["mutual / joint (pakig-)"] },
+    { p: "panag", pos: "noun", pills: ["collective / mutual (panag-)"] },
+    { p: "nagpaka", pos: "verb", pills: ["pretending / acting as", "ongoing / past"] },
+    { p: "magpaka", pos: "verb", pills: ["pretending / acting as", "future"] },
+    { p: "gipaka", pos: "verb", pills: ["treated as / considered", "past"] },
     { p: "magka", pos: "verb", pills: ["developing / mutual", "future"] },
     { p: "nagka", pos: "verb", pills: ["developing / mutual", "ongoing / past"] },
     { p: "makapa", pos: "verb", pills: ["causative", "can cause"] },
@@ -729,15 +1741,38 @@
     { p: "mipa", pos: "verb", pills: ["causative", "past"] },
     { p: "nipa", pos: "verb", pills: ["causative", "past"] },
     { p: "gipa", pos: "verb", pills: ["causative", "object focus", "past"] },
+    { p: "mapa", pos: "verb", pills: ["causative potential", "future"] },
+    { p: "napa", pos: "verb", pills: ["causative potential", "past"] },
+    { p: "pina", pos: "adjective", pills: ["caused / manner (pina-)"] },
     { p: "ipa", pos: "verb", pills: ["causative", "conveyance", "future"] },
     { p: "pagpa", pos: "noun", pills: ["causative noun form"] },
+    { p: "paghi", pos: "noun", pills: ["action noun (paghi-)"] },
+    { p: "inigka", pos: "adverb", pills: ["upon becoming (inigka-)"] },
+    { p: "inig", pos: "adverb", pills: ["upon / when (inig-)"] },
+    { p: "manga", pos: "verb", pills: ["plural state / event", "future"] },
+    { p: "nanga", pos: "verb", pills: ["plural state / event", "past"] },
+    { p: "makai", pos: "verb", pills: ["causing / evoking (makai-)"] },
+    { p: "nakai", pos: "verb", pills: ["caused / evoked (nakai-)"] },
     { p: "maka", pos: "verb", pills: ["doer focus", "ability / accidental"] },
     { p: "naka", pos: "verb", pills: ["doer focus", "managed / happened to"] },
+    { p: "mahi", pos: "verb", pills: ["accidental / potential", "future"] },
+    { p: "nahi", pos: "verb", pills: ["accidental / happened to", "past"] },
+    { p: "gihi", pos: "verb", pills: ["object focus", "past"] },
+    { p: "pahi", pos: "verb", pills: ["causative (pahi-)"] },
+    { p: "maha", pos: "verb", pills: ["accidental / potential", "future"] },
+    { p: "naha", pos: "verb", pills: ["accidental / ended up", "past"] },
+    { p: "naga", pos: "verb", pills: ["doer focus", "progressive / habitual"] },
+    { p: "maga", pos: "verb", pills: ["doer focus", "future / progressive"] },
+    { p: "paga", pos: "verb", pills: ["formal future passive (paga-)"] },
     { p: "paka", pos: "verb", pills: ["treating as / causative"] },
     { p: "paha", pos: "verb", pills: ["causative"] },
+    { p: "pala", pos: "adjective", pills: ["fond of / prone to (pala-)"] },
     { p: "gika", pos: "verb", pills: ["cause / potential", "past"] },
     { p: "ika", pos: "verb", pills: ["cause / potential", "future"] },
     { p: "pagka", pos: "noun", pills: ["state / quality noun"] },
+    { p: "kaka", pos: "verb", pills: ["just / recently (kaka-)"] },
+    { p: "ting", pos: "noun", pills: ["season / time of (ting-)"] },
+    { p: "uma", pos: "adjective", pills: ["upcoming / coming (uma-)"] },
     { p: "mang", pos: "verb", nasal: "ng", pills: ["doer focus", "repeated / plural"] },
     { p: "nang", pos: "verb", nasal: "ng", pills: ["doer focus", "past / plural"] },
     { p: "pang", pos: "noun", nasal: "ng", pills: ["noun / instrument form"] },
@@ -754,6 +1789,7 @@
     { p: "mi", pos: "verb", pills: ["doer focus", "past"] },
     { p: "ni", pos: "verb", pills: ["doer focus", "past"] },
     { p: "gi", pos: "verb", pills: ["object focus", "ongoing / past"] },
+    { p: "ga", pos: "verb", pills: ["doer focus", "progressive (short for nag-)"] },
     { p: "ma", pos: "verb", pills: ["state / possible", "future"] },
     { p: "na", pos: "verb", pills: ["state / accidental", "past"] },
     { p: "ka", pos: "noun", pills: ["quality / collective"] },
@@ -773,6 +1809,7 @@
     { s: "hunun", pos: "adjective", pills: ["to be done (-unun)"] },
     { s: "unun", pos: "adjective", pills: ["to be done (-unun)"] },
     { s: "anay", pos: "verb", pills: ["mutual (-anay)"] },
+    { s: "hay", pos: "verb", pills: ["mutual (-hay)"] },
     { s: "hun", pos: "verb", pills: ["object focus", "future"] },
     { s: "un", pos: "verb", pills: ["object focus", "future"] },
     { s: "han", pos: "verb", pills: ["place / recipient focus", "future"] },
@@ -784,6 +1821,104 @@
     { s: "ay", pos: "verb", pills: ["mutual (-ay)"] },
   ];
 
+  // Known Cebuano syncopated stems (unstressed root vowel drops before -un/-an/-i/-a)
+  const SYNCOPE_ROOTS = {
+    sabt: ["sabut"],
+    kalimt: ["kalimut"],
+    limt: ["kalimut", "limut"],
+    sund: ["sunud"],
+    sudl: ["sulud"],
+    saky: ["sakay"],
+    tawh: ["tawu"],
+    taw: ["tawu"],
+    abt: ["abut"],
+    sirh: ["sira"],
+    sirad: ["siradu", "sira"],
+    dad: ["dala"],
+    dalh: ["dala"],
+    kan: ["kaun"],
+    imn: ["inum"],
+    hibal: ["hibalu"],
+    hibaw: ["hibalu"],
+    hulm: ["hulam", "huwam"],
+    huwm: ["hulam", "huwam"],
+    huwam: ["hulam"],
+    biln: ["bilin"],
+    butng: ["butang"],
+    hatg: ["hatag"],
+    tagd: ["tagad"],
+    tugt: ["tugut"],
+    putl: ["putul"],
+    tuln: ["tulun"],
+    tun: ["tuun"],
+    ilh: ["ila"],
+    bayr: ["bayad"],
+    wad: ["wala"],
+    gabhi: ["gabii"],
+    hiladm: ["ilawum", "lalum"],
+    usb: ["usab"],
+    uwan: ["ulan"],
+    did: ["dili"],
+    pugng: ["pugung"],
+    tumb: ["tunub"],
+    lakw: ["lakaw"],
+    ibt: ["ibut"],
+    sak: ["saka"],
+    binya: ["biya"],
+    ubh: ["ubu"],
+    angk: ["anak"],
+    dangp: ["dangup"],
+    ulitaw: ["ulitawu"],
+    sigarbu: ["garbu"],
+    panalipd: ["panalipud", "salipud"],
+    salipd: ["salipud"],
+    pasidan: ["pasidaan"],
+    sidan: ["pasidaan"],
+    puy: ["puyu"],
+    gam: ["galam", "gamit"],
+    tas: ["taas"],
+    matd: ["matud"],
+    tawg: ["tawag"],
+    kup: ["kupuk"],
+    daug: ["daug"],
+    kuha: ["kuha"],
+    paty: ["patay"],
+    buh: ["buhi"],
+    pili: ["pili"],
+    luth: ["lutu"],
+    subl: ["subli"],
+    sakp: ["sakup"],
+    dakp: ["dakup"],
+    takp: ["takup"],
+    baly: ["balay"],
+    pund: ["punud"],
+    pun: ["punu"],
+    pil: ["pilu"],
+    higd: ["higda"],
+    ingn: ["ingun"],
+    sultih: ["sulti"],
+    sabw: ["sabaw"],
+    bulg: ["bulag"],
+    bant: ["bantay"],
+  };
+
+  function expandSyncopeStems(stem) {
+    const clean = String(stem || "").replace(/-+$/g, "");
+    const out = [];
+    if (SYNCOPE_ROOTS[clean]) {
+      out.push(...SYNCOPE_ROOTS[clean]);
+    }
+    // Colloquial Cebuano intervocalic L-deletion recovery (uwan -> ulan, huwam -> hulam, aw -> al)
+    if (clean.includes("uw")) out.push(clean.replace(/uw/g, "ul"));
+    if (clean.includes("aw") && clean.length >= 4) out.push(clean.replace(/aw(?=[aiu]|$)/g, "al"));
+    // Generic C1C2 ending recovery (e.g. sabt -> sabut, hatg -> hatag, dakp -> dakup)
+    const m = clean.match(/^([a-z]+[aiu])([bcdfghklmnprstwy])([bcdfghklmnprstwy])$/);
+    if (m && clean.length >= 4 && clean.length <= 7) {
+      out.push(m[1] + m[2] + "u" + m[3], m[1] + m[2] + "a" + m[3], m[1] + m[2] + "i" + m[3]);
+    }
+    return out;
+  }
+
   function expandNasalRoots(stem, nasalType) {
     const out = [stem];
     if (nasalType === "m") {
@@ -791,12 +1926,18 @@
     } else if (nasalType === "n") {
       out.push("t" + stem, "d" + stem, "s" + stem);
     } else if (nasalType === "ng") {
-      out.push("k" + stem, "ng" + stem);
+      out.push("k" + stem, "g" + stem);
     }
     return out;
   }
 
-  function generateStemHypotheses(foldWord) {
+  const DEMONSTRATIVE_LEAD = new Set([
+    "karung", "karun", "kining", "kini", "kanang", "kana", "kadtung", "kadtu",
+    "ning", "nang", "tung", "niining", "nianang", "niadtung", "aning", "anang",
+    "usa", "matag", "iyang", "akung", "imung", "atung", "amung", "ilang", "sa", "ang",
+  ]);
+
+  function generateStemHypotheses(foldWord, prevFold = "") {
     const hyps = [];
     const seen = new Set();
     const add = (stem, posHint, pills, scorePenalty = 0) => {
@@ -811,11 +1952,10 @@
     // 1. Exact
     add(foldWord, null, [], 0);
 
-    // 2. Strip enclitics (-ng after vowel, -g after n like daghang -> daghan, -y, -g)
+    // 2. Enclitics (-ng, -y, -g)
     const bases = [{ w: foldWord, extraPills: [] }];
     if (foldWord.length >= 4 && foldWord.endsWith("ng")) {
       bases.push({ w: foldWord.slice(0, -2), extraPills: ["+ linker -ng"] });
-      // Cebuano linker after final -n: daghan + -g = daghang, tanan + -g = tanang
       bases.push({ w: foldWord.slice(0, -1), extraPills: ["+ linker -ng"] });
     }
     if (foldWord.length >= 4 && foldWord.endsWith("y") && !foldWord.endsWith("ay") && !foldWord.endsWith("uy")) {
@@ -829,74 +1969,195 @@
       const w = b.w;
       if (b.extraPills.length) add(w, null, b.extraPills, 0.2);
 
-      // Circumfix ka-...-an (plural/collective noun or abstract noun: katuigan -> tuig, kalipayan -> lipay)
-      if (w.startsWith("ka") && (w.endsWith("an") || w.endsWith("han")) && w.length >= 6) {
-        const inner = w.slice(2, w.endsWith("han") ? -3 : -2).replace(/^-/, "");
-        add(inner, "noun", ["collective / abstract ka-...-an", ...b.extraPills], 0.3);
-        if (inner.endsWith("r")) add(inner.slice(0, -1) + "d", "noun", ["collective / abstract ka-...-an", ...b.extraPills], 0.4);
+      // Bare syncope / colloquial Cebuano intervocalic L-deletion (dawunggan -> dalunggan, sundawu -> sundalu, dawu -> dalu)
+      for (const syn of expandSyncopeStems(w)) {
+        if (syn !== w) add(syn, null, ["colloquial form", ...b.extraPills], 0.35);
       }
 
-      // Circumfix gi-...-an / ma-...-an / na-...-an / hi-...-an / pag-...-an
+      // Demonstrative noun suffix -a / -ha (e.g. karong panahóna -> panahón, kining libroha -> libro)
+      if (DEMONSTRATIVE_LEAD.has(prevFold)) {
+        if (w.endsWith("ha") && w.length >= 5) {
+          add(w.slice(0, -2), "noun", ["+ demonstrative -ha", ...b.extraPills], 0.25);
+        }
+        if (w.endsWith("a") && w.length >= 5) {
+          add(w.slice(0, -1), "noun", ["+ demonstrative -a", ...b.extraPills], 0.3);
+        }
+      }
+
+      // Hyphenated reduplication (e.g. layo-layo, naglukso-lukso, naglangoy-langoy, pag-apil-apil)
+      if (w.includes("-")) {
+        const segs = w.split("-").filter(Boolean);
+        if (segs.length === 2) {
+          const [s1, s2] = segs;
+          if (s1 === s2 && s1.length >= 2) {
+            add(s1, null, ["casual / moderate repetition", ...b.extraPills], 0.25);
+          } else {
+            for (const pr of PREFIX_RULES) {
+              if (s1.startsWith(pr.p) && s1.length >= pr.p.length + 2) {
+                const rem1 = s1.slice(pr.p.length);
+                if (rem1 === s2 || s2.startsWith(rem1)) {
+                  add(rem1, pr.pos, [...pr.pills, "repeated action", ...b.extraPills], 0.3);
+                }
+              }
+            }
+          }
+        } else if (segs.length === 3 && segs[1] === segs[2]) {
+          // Prefix + hyphen + reduplicated root: pag-apil-apil -> pag- + apil
+          for (const pr of PREFIX_RULES) {
+            if (segs[0] === pr.p) {
+              add(segs[1], pr.pos, [...pr.pills, "repeated action", ...b.extraPills], 0.3);
+              break;
+            }
+          }
+        }
+      }
+
+      // Superlative circumfix kina-...-an / kina-...-han (e.g. kinatás-ang -> taas, kinahiladman -> ilawum)
+      if (w.startsWith("kina") && (w.endsWith("an") || w.endsWith("han")) && w.length >= 8) {
+        const inner = w.slice(4, w.endsWith("han") ? -3 : -2).replace(/^-+|-+$/g, "");
+        add(inner, "adjective", ["superlative (kina-...-an)", ...b.extraPills], 0.25);
+        for (const syn of expandSyncopeStems(inner)) {
+          add(syn, "adjective", ["superlative (kina-...-an)", ...b.extraPills], 0.3);
+        }
+      }
+
+      // Circumfix ka-...-an
+      if (w.startsWith("ka") && (w.endsWith("an") || w.endsWith("han")) && w.length >= 6) {
+        const inner = w.slice(2, w.endsWith("han") ? -3 : -2).replace(/^-+|-+$/g, "");
+        add(inner, "noun", ["collective / abstract ka-...-an", ...b.extraPills], 0.3);
+        if (inner.endsWith("r")) add(inner.slice(0, -1) + "d", "noun", ["collective / abstract ka-...-an", ...b.extraPills], 0.4);
+        for (const syn of expandSyncopeStems(inner)) {
+          add(syn, "noun", ["collective / abstract ka-...-an", ...b.extraPills], 0.35);
+        }
+      }
+
+      // Agent-noun CV-reduplication: mag-aawit -> awit, magdudulà -> dulà, magsusulat -> sulat, magtutudlò -> tudlò
+      const agentMatch = w.match(/^(?:mag|nag)-?([bcdfghklmnprstwy]?[aiu])\1([a-z]{2,})$/);
+      if (agentMatch) {
+        const agentRoot = agentMatch[1] + agentMatch[2];
+        add(agentRoot, "noun", ["occupation / doer noun", ...b.extraPills], 0.25);
+      }
+
+      // Diminutive Cu- reduplication: pupananghid -> pananghid, bubaratu -> baratu
+      const dimMatch = w.match(/^([bcdfghklmnprstwy])u(\1[a-z]{3,})$/);
+      if (dimMatch) {
+        add(dimMatch[2], null, ["casual / mild diminutive", ...b.extraPills], 0.35);
+      }
+
+      // Mutual / manner -in-...-ay / -in-...-anay / mag-/nag- + -in-: magsinabtanay, magkasinabtanay, magtinarong
+      const mutInMatch = w.match(/^(magka|nagka|mag|nag|pag)([bcdfghklmnprstwy])in([a-z]+?)(anay|hay|ay)?$/);
+      if (mutInMatch) {
+        const pPos = mutInMatch[1] === "pag" ? "noun" : "verb";
+        const pPills = mutInMatch[4]
+          ? [mutInMatch[1] === "pag" ? "mutual action noun" : "mutual action (-in-...-ay)", ...b.extraPills]
+          : ["deliberate / manner (-in-)", ...b.extraPills];
+        const mutStem = mutInMatch[2] + mutInMatch[3];
+        add(mutStem, pPos, pPills, 0.3);
+        for (const syn of expandSyncopeStems(mutStem)) {
+          add(syn, pPos, pPills, 0.32);
+        }
+      }
+
+      // Verbal circumfixes gi-...-an / ma-...-an / na-...-an / maka-...-an / naka-...-an / hi-...-an / pag-...-an
       for (const [pref, pPills, pPos] of [
-        ["gi", ["place / recipient focus", "ongoing / past"], "verb"],
+        ["maka", ["potential / accidental", "future"], "verb"],
+        ["naka", ["potential / accidental", "past"], "verb"],
+        ["gipang", ["place / recipient", "plural", "past"], "verb"],
+        ["mapang", ["potential", "plural", "future"], "verb"],
+        ["napang", ["potential", "plural", "past"], "verb"],
         ["gipa", ["causative", "place / recipient", "past"], "verb"],
+        ["mapa", ["causative potential", "future"], "verb"],
+        ["napa", ["causative potential", "past"], "verb"],
+        ["mahi", ["potential / accidental", "future"], "verb"],
+        ["nahi", ["accidental / happened to", "past"], "verb"],
+        ["gi", ["place / recipient focus", "ongoing / past"], "verb"],
         ["ma", ["possible place / recipient", "future"], "verb"],
         ["na", ["possible place / recipient", "past"], "verb"],
         ["hi", ["accidental / unexpected"], "verb"],
         ["pag", ["action noun"], "noun"],
       ]) {
         if (w.startsWith(pref) && (w.endsWith("an") || w.endsWith("han")) && w.length >= pref.length + 4) {
-          const inner = w.slice(pref.length, w.endsWith("han") ? -3 : -2).replace(/^-/, "");
+          const inner = w.slice(pref.length, w.endsWith("han") ? -3 : -2).replace(/^-+|-+$/g, "");
           add(inner, pPos, [...pPills, ...b.extraPills], 0.35);
           if (inner.endsWith("r")) add(inner.slice(0, -1) + "d", pPos, [...pPills, ...b.extraPills], 0.45);
+          for (const syn of expandSyncopeStems(inner)) {
+            add(syn, pPos, [...pPills, ...b.extraPills], 0.4);
+          }
         }
       }
 
-      // Prefixes
+      // Prefixes (plus prefix + suffix + syncope + unhyphenated reduplication)
       for (const pr of PREFIX_RULES) {
         if (w.startsWith(pr.p) && w.length >= pr.p.length + 2) {
           const rem = w.slice(pr.p.length).replace(/^-/, "");
           if (rem.length < 2) continue;
           const stems = pr.nasal ? expandNasalRoots(rem, pr.nasal) : [rem];
           for (const st of stems) {
-            add(st, pr.pos, [...pr.pills, ...b.extraPills], pr.p.length === 1 ? 0.9 : 0.4);
-            // Also try stripping -un/-an after prefix (e.g. pakaunun -> kaun, gipalitan -> palit)
+            add(st, pr.pos, [...pr.pills, ...b.extraPills], pr.p.length === 1 ? 1.15 : 0.4);
+            for (const syn of expandSyncopeStems(st)) {
+              add(syn, pr.pos, [...pr.pills, ...b.extraPills], 0.45);
+            }
+            // Prefixed unhyphenated reduplication: nagsakaysakay -> nag- + sakay
+            if (!st.includes("-") && st.length >= 6 && st.length % 2 === 0) {
+              const half = st.slice(0, st.length / 2);
+              if (half === st.slice(st.length / 2)) {
+                add(half, pr.pos, [...pr.pills, "repeated / casual action", ...b.extraPills], 0.4);
+              }
+            }
             for (const sr of SUFFIX_RULES) {
-              if (sr.s.length >= 2 && st.endsWith(sr.s) && st.length >= sr.s.length + 3) {
-                const sRem = st.slice(0, -sr.s.length);
-                add(sRem, pr.pos, [...pr.pills, ...b.extraPills], 0.55);
+              if (st.endsWith(sr.s) && st.length >= sr.s.length + 3) {
+                const sRem = st.slice(0, -sr.s.length).replace(/-+$/g, "");
+                add(sRem, pr.pos, [...pr.pills, ...b.extraPills], sr.s.length === 1 ? 0.95 : 0.55);
                 if (sRem.endsWith("r")) add(sRem.slice(0, -1) + "d", pr.pos, [...pr.pills, ...b.extraPills], 0.65);
+                for (const syn of expandSyncopeStems(sRem)) {
+                  add(syn, pr.pos, [...pr.pills, ...b.extraPills], 0.5);
+                }
               }
             }
           }
         }
       }
 
-      // Infix -in- / -um- (e.g. binuhat -> buhat, sinulat -> sulat, lumalakat -> lakat)
+      // Infix -in- / vowel-initial in- / infix -um- (with syncope recovery for linakwan, pinusilay, etc.)
       const inMatch = w.match(/^([bcdfghklmnprstwyz])in([aiu].+)$/);
       if (inMatch) {
         const root = inMatch[1] + inMatch[2];
         add(root, "adjective", ["passive / style (-in-)", ...b.extraPills], 0.45);
-        if (root.endsWith("an") && root.length >= 5) {
-          add(root.slice(0, -2), "noun", ["manner / result (-in-...-an)", ...b.extraPills], 0.55);
+        for (const syn of expandSyncopeStems(root)) {
+          add(syn, "adjective", ["passive / style (-in-)", ...b.extraPills], 0.5);
         }
+        if ((root.endsWith("an") || root.endsWith("ay")) && root.length >= 5) {
+          const baseR = root.slice(0, -2);
+          const inLabel = root.endsWith("ay") ? "mutual (-in-...-ay)" : "manner / result (-in-...-an)";
+          add(baseR, "noun", [inLabel, ...b.extraPills], 0.5);
+          for (const syn of expandSyncopeStems(baseR)) {
+            add(syn, "noun", [inLabel, ...b.extraPills], 0.52);
+          }
+        }
+      }
+      const inVowelMatch = w.match(/^in([aiu][a-z]{2,})$/);
+      if (inVowelMatch) {
+        add(inVowelMatch[1], "adjective", ["passive / result (in-)", ...b.extraPills], 0.5);
       }
       const umMatch = w.match(/^([bcdfghklmnprstwyz])um([aiu].+)$/);
       if (umMatch) {
         add(umMatch[1] + umMatch[2], "verb", ["active (-um-)", ...b.extraPills], 0.5);
       }
 
-      // Suffixes alone
+      // Suffixes alone (with syncope stem recovery!)
       for (const sr of SUFFIX_RULES) {
         if (w.endsWith(sr.s) && w.length >= sr.s.length + 3) {
-          const rem = w.slice(0, -sr.s.length);
-          add(rem, sr.pos, [...sr.pills, ...b.extraPills], sr.s.length === 1 ? 0.85 : 0.45);
+          const rem = w.slice(0, -sr.s.length).replace(/-+$/g, "");
+          add(rem, sr.pos, [...sr.pills, ...b.extraPills], sr.s.length === 1 ? 1.05 : 0.45);
           if (rem.endsWith("r")) add(rem.slice(0, -1) + "d", sr.pos, [...sr.pills, ...b.extraPills], 0.55);
+          for (const syn of expandSyncopeStems(rem)) {
+            add(syn, sr.pos, [...sr.pills, ...b.extraPills], 0.45);
+          }
         }
       }
 
-      // Full reduplication (e.g. balaybalay -> balay, dugaydugay -> dugay)
-      if (w.length >= 6 && w.length % 2 === 0) {
+      // Unhyphenated full reduplication (e.g. balaybalay -> balay, dugaydugay -> dugay)
+      if (!w.includes("-") && w.length >= 6 && w.length % 2 === 0) {
         const half = w.slice(0, w.length / 2);
         if (half === w.slice(w.length / 2)) {
           add(half, null, ["diminutive / casual repetition", ...b.extraPills], 0.35);
@@ -908,7 +2169,7 @@
   }
 
   // ---------------------------------------------------------------------------
-  // 7. Sense Simplifier & Contextual Scorer
+  // 9. Sense Sanitizer, Cross-Reference Dereferencer & Bilingual Scorer
   // ---------------------------------------------------------------------------
   function extractParentheticalNotes(raw) {
     const notes = [];
@@ -937,34 +2198,117 @@
     return { main, notes };
   }
 
+  function looksLikeExampleLeak(text) {
+    const s = String(text || "").trim();
+    if (!s) return true;
+    // Reject broken leading-period Wolff example leaks like ". Ása man ning dyípa, bay? Where..."
+    if (/^\.\s*[A-ZÁÉÍÓÚÀÈÌÒÙ]/.test(s)) return true;
+    // Reject unparsed question + English translation pairs leaked into glosses
+    if (/[áéíóúàèìòùÁÉÍÓÚÀÈÌÒÙ].*\?\s+[A-Z]/.test(s)) return true;
+    return false;
+  }
+
   function cleanBriefGloss(rawText) {
     let s = String(rawText || "").trim();
-    // Expand Wolff shorthand if any slipped through
+    if (looksLikeExampleLeak(s)) return { main: "", notes: [] };
+
+    // Strip dagger symbols, subscripts, and expand Wolff shorthand
     s = s
+      .replace(/[†‡]/g, "")
+      .replace(/[₀₁₂₃₄₅₆₇₈₉]/g, "")
       .replace(/(^|[^\w])s\.o\.(?=$|[\s,.;:!?)])/g, "$1someone")
       .replace(/(^|[^\w])s\.t\.(?=$|[\s,.;:!?)])/g, "$1something")
       .replace(/(^|[^\w])k\.o\.(?=$|[\s,.;:!?)])/g, "$1kind of")
       .replace(/(^|[^\w])s\.w\.(?=$|[\s,.;:!?)])/g, "$1somewhere")
-      .replace(/(^|[^\w])esp\.(?=$|[\s,.;:!?)])/g, "$1especially");
+      .replace(/(^|[^\w])esp\.(?=$|[\s,.;:!?)])/g, "$1especially")
+      .replace(/(^|[^\w])usu\.(?=$|[\s,.;:!?)])/g, "$1usually")
+      .replace(/(^|[^\w])lit\.(?=$|[\s,.;:!?)])/g, "$1literally")
+      .replace(/(^|[^\w])coll\.(?=$|[\s,.;:!?)])/g, "$1colloquial");
 
-    // Extract parenthetical notes into pills
     const extracted = extractParentheticalNotes(s);
-    let main = extracted.main.replace(/\.$/, "").trim();
+    let main = extracted.main.replace(/\.\s*$/, "").trim();
 
-    // Trim long secondary clauses after semicolon or colon if very verbose
     if (main.length > 68 && main.includes(";")) {
       main = main.split(";")[0].trim();
     }
     if (main.length > 74) {
-      // Keep first two comma-separated gloss phrases
       const parts = main.split(/,\s*/);
       let acc = parts[0];
-      if (parts[1] && (acc.length + parts[1].length) < 62) {
+      if (parts[1] && acc.length + parts[1].length < 62) {
         acc += ", " + parts[1];
       }
       main = acc;
     }
-    return { main: main.replace(/\.$/, "").trim(), notes: extracted.notes };
+    main = main.replace(/\.\s*$/, "").trim();
+    if (looksLikeExampleLeak(main)) return { main: "", notes: [] };
+    return { main, notes: extracted.notes };
+  }
+
+  // Dereference Wolff cross-reference glosses like "= gubirnu", "= *abubhu", "see *búlung"
+  function extractCrossRefTarget(text) {
+    const s = String(text || "").replace(/[†‡]/g, "").trim();
+    const mEq = s.match(/^=\s*\*?([A-Za-zÁÉÍÓÚáéíóúÀÈÌÒÙàèìòùÑñ'’-]+)/);
+    if (mEq) return mEq[1].replace(/[₀₁₂₃₄₅₆₇₈₉.,;:]+$/g, "");
+    const mSee = s.match(/^see\s+\*?([A-Za-zÁÉÍÓÚáéíóúÀÈÌÒÙàèìòùÑñ'’-]+)/i);
+    if (mSee) return mSee[1].replace(/[₀₁₂₃₄₅₆₇₈₉.,;:]+$/g, "");
+    return null;
+  }
+
+  function resolveCrossRefGloss(rawSenseText, wolffLookup, cards, depth = 0, visited = new Set()) {
+    if (depth > 3) return null;
+    const target = extractCrossRefTarget(rawSenseText);
+    if (!target) return null;
+    const fTarget = foldWolff(target);
+    if (!fTarget || visited.has(fTarget)) return null;
+    visited.add(fTarget);
+
+    // Check 5,000 word cards first for a crisp modern definition of the target
+    if (cards && cards.has(fTarget)) {
+      const cList = cards.get(fTarget);
+      for (const c of cList) {
+        const cleaned = cleanBriefGloss(c.enClean);
+        if (cleaned.main && !extractCrossRefTarget(cleaned.main)) {
+          return {
+            en: cleaned.main,
+            tl: String(c.tlClean || "").split(/\s*[;/]\s*/)[0].trim(),
+            pos: (c.posTags && c.posTags[0]) ? mapPosCode(c.posTags[0].key || c.posTags[0].label) : null,
+            notes: cleaned.notes,
+          };
+        }
+      }
+    }
+
+    // Then check Wolff dictionary target entry
+    if (wolffLookup) {
+      const hit = wolffLookup(target);
+      if (hit && hit.heads && hit.heads.length) {
+        for (const hEntry of hit.heads) {
+          for (const sec of (hEntry.sec || []).slice(0, 2)) {
+            for (const grp of sec.g || []) {
+              for (const s of (grp.s || []).slice(0, 3)) {
+                if (!s.t) continue;
+                const nestedTarget = extractCrossRefTarget(s.t);
+                if (nestedTarget) {
+                  const nested = resolveCrossRefGloss(s.t, wolffLookup, cards, depth + 1, visited);
+                  if (nested) return nested;
+                  continue;
+                }
+                const cleaned = cleanBriefGloss(s.t);
+                if (cleaned.main) {
+                  return {
+                    en: cleaned.main,
+                    tl: "",
+                    pos: mapPosCode(grp.p || hEntry.pos),
+                    notes: cleaned.notes,
+                  };
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+    return null;
   }
 
   function simplifyConjRoleToPills(roleText, rawTok = "") {
@@ -976,7 +2320,6 @@
     const head = m[1].trim().toLowerCase();
     let paren = m[2] ? m[2].trim().toLowerCase() : "";
     const fk = foldWolff(rawTok);
-    // Narrow tense/aspect pill to the exact tapped verb form!
     if (fk) {
       if (fk.startsWith("mu") && paren === "will / did") paren = "future";
       else if ((fk.startsWith("mi") || fk.startsWith("ni")) && paren === "will / did") paren = "past";
@@ -1019,7 +2362,7 @@
       prevFold === "ang" || prevFold === "mga" || prevFold === "sa" || prevFold === "ug" ||
       prevFold === "si" || prevFold === "ni" || prevFold === "nga" || prevFold === "ka" ||
       prevFold === "kuy" || prevFold === "way" || prevFold === "walay" ||
-      prevFold === "naay" || prevFold === "dunay" || prevFold === "may" ||
+      prevFold === "naay" || prevFold === "dunay" || prevFold === "adunay" || prevFold === "may" ||
       (prevFold.length >= 4 && prevFold.endsWith("ng"))
     ) {
       return "noun";
@@ -1028,21 +2371,32 @@
     return null;
   }
 
-  function scoreCandidate(cand, enStems, desiredPos, sentencePosHint, rawTok) {
+  function scoreCandidate(cand, enStems, tlStems, desiredPos, sentencePosHint, rawTok) {
     let score = cand.baseScore || 0;
     score += computeDiacriticBonus(rawTok, cand.matchForm || cand.word);
-    const candStems = extractContentStems(cand.en);
+    const candEnStems = extractContentStems(cand.en);
 
-    // Lexical overlap with the sentence's English translation
-    let overlap = 0;
-    for (const st of candStems) {
-      if (enStems.has(st)) overlap++;
+    // Lexical overlap with sentence English translation
+    let enOverlap = 0;
+    for (const st of candEnStems) {
+      if (enStems.has(st)) enOverlap++;
     }
-    if (overlap > 0) {
-      const precision = candStems.size > 0 ? overlap / candStems.size : 0;
-      score += 32 + overlap * 14 + Math.round(precision * 22);
-      // Bonus for compact, focused sense when it matches!
+    if (enOverlap > 0) {
+      const precision = candEnStems.size > 0 ? enOverlap / candEnStems.size : 0;
+      score += 34 + enOverlap * 14 + Math.round(precision * 22);
       if (cand.en.length <= 28) score += 6;
+    }
+
+    // Lexical overlap with sentence Tagalog translation (when available!)
+    if (tlStems && tlStems.size > 0 && cand.tl) {
+      const candTlStems = extractTlStems(cand.tl);
+      let tlOverlap = 0;
+      for (const st of candTlStems) {
+        if (tlStems.has(st)) tlOverlap++;
+      }
+      if (tlOverlap > 0) {
+        score += 18 + tlOverlap * 10;
+      }
     }
 
     // POS alignment
@@ -1050,13 +2404,11 @@
     if (desiredPos && cPos === desiredPos) score += 16;
     if (sentencePosHint && cPos === sentencePosHint) score += 12;
 
-    // Penalize bare cross-reference glosses like "= kumári"
-    if (/^=\s*/.test(cand.en)) score -= 18;
     // Penalize nominalized definitions when scoring a verb candidate
     if (cPos === "verb" && /^(manner of|something or someone|someone who|person who|place where|act of|one who|thing that)\b/i.test(cand.en)) {
       score -= 20;
     }
-    // Slight preference for concise definitions over sprawling ones
+    // Slight preference for concise definitions
     if (cand.en.length > 65) score -= 4;
     return score;
   }
@@ -1067,7 +2419,6 @@
       ? mapPosCode(card.posTags[0].key || card.posTags[0].label)
       : POS_INFO.other;
 
-    // Split multi-sense English definition (e.g. "walk / go away / depart") so we can pick ONLY the in-sentence sense!
     const rawSenses = String(card.enClean || "")
       .split(/\s*[;/]\s*/)
       .map((s) => s.trim())
@@ -1083,7 +2434,7 @@
     if (rawSenses.length > 1) {
       rawSenses.forEach((sText, idx) => {
         const cleaned = cleanBriefGloss(sText);
-        if (!cleaned.main) return;
+        if (!cleaned.main || extractCrossRefTarget(cleaned.main)) return;
         const pills = [...extraPills, ...cleaned.notes];
         if (idx === 0 && cardNotes.length) pills.push(...cardNotes);
         if (isDerivedRoot && card.word) pills.push(`root: ${card.word}`);
@@ -1092,15 +2443,16 @@
           pos: primaryPos,
           en: cleaned.main,
           tl: tlParts[idx] || tlParts[0] || "",
+          tlVerified: true,
           pills,
           baseScore: baseScore + (idx === 0 ? 3 : 0),
-          dictWord: card.rootWord || card.word,
+          rootWord: card.rootWord || card.word,
           cardRank: card.rank,
         });
       });
     } else if (rawSenses.length === 1) {
       const cleaned = cleanBriefGloss(rawSenses[0]);
-      if (cleaned.main) {
+      if (cleaned.main && !extractCrossRefTarget(cleaned.main)) {
         const pills = [...extraPills, ...cleaned.notes, ...cardNotes];
         if (isDerivedRoot && card.word) pills.push(`root: ${card.word}`);
         cands.push({
@@ -1108,9 +2460,10 @@
           pos: primaryPos,
           en: cleaned.main,
           tl: tlParts[0] || "",
+          tlVerified: true,
           pills,
           baseScore: baseScore + 3,
-          dictWord: card.rootWord || card.word,
+          rootWord: card.rootWord || card.word,
           cardRank: card.rank,
         });
       }
@@ -1118,14 +2471,13 @@
     return cands;
   }
 
-  function collectCandidatesFromWolffEntry(entry, extraPills, baseScore, matchedSec, isDerivedRoot, rolePills) {
+  function collectCandidatesFromWolffEntry(entry, extraPills, baseScore, matchedSec, isDerivedRoot, rolePills, wolffLookup, cards, expectedPosKey = null) {
     const cands = [];
     if (!entry) return cands;
     const rootHw = cleanHeadword(entry.hw);
-    const isVerbConj = Array.isArray(rolePills) && rolePills.length > 0;
+    const isVerbConj = (Array.isArray(rolePills) && rolePills.length > 0) || expectedPosKey === "verb";
 
     const sections = matchedSec ? [matchedSec] : (entry.sec || []).slice(0, 2);
-    // When matching a verb conjugation, prefer verb POS groups if the entry has any!
     const hasAnyVerbGroup = isVerbConj && sections.some((sec) => (sec.g || []).some((g) => mapPosCode(g.p || entry.pos).key === "verb"));
 
     for (let si = 0; si < sections.length; si++) {
@@ -1141,42 +2493,85 @@
         for (let idx = 0; idx < senses.length; idx++) {
           const s = senses[idx];
           if (!s.t) continue;
+
+          // Dereference Wolff cross-references (= target / see target) instead of displaying raw "= ..."!
+          const xref = extractCrossRefTarget(s.t);
+          if (xref) {
+            const resolved = resolveCrossRefGloss(s.t, wolffLookup, cards, 0, new Set([foldWolff(rootHw)]));
+            if (resolved && resolved.en) {
+              const pills = [...(rolePills || []), ...extraPills, ...(resolved.notes || [])];
+              if (isDerivedRoot && rootHw) pills.push(`root: ${rootHw}`);
+              cands.push({
+                word: matchedSec && matchedSec.h ? cleanHeadword(matchedSec.h) : rootHw,
+                pos: resolved.pos || posObj,
+                en: resolved.en,
+                tl: resolved.tl || "",
+                tlVerified: Boolean(resolved.tl),
+                pills,
+                baseScore: baseScore - 2 + (si === 0 && idx === 0 ? 2 : 0),
+                rootWord: rootHw,
+              });
+            }
+            continue;
+          }
+
           const cleaned = cleanBriefGloss(s.t);
-          if (!cleaned.main || /^see\s+/i.test(cleaned.main)) continue;
+          if (!cleaned.main) continue;
           const pills = [...(rolePills || []), ...extraPills, ...cleaned.notes];
           if (isDerivedRoot && rootHw) pills.push(`root: ${rootHw}`);
-          // Bare unaffixed root with both noun/adj and verb senses leans toward noun/adj unless affixed
           const barePosAdj = hasNonVerbGroup && posObj.key === "verb" ? -6 : 0;
           cands.push({
             word: matchedSec && matchedSec.h ? cleanHeadword(matchedSec.h) : rootHw,
             pos: posObj,
             en: cleaned.main,
             tl: "",
+            tlVerified: false,
             pills,
             baseScore: baseScore + barePosAdj + (si === 0 && idx === 0 ? 4 : si === 0 ? 1 : -2),
-            dictEntryId: entry.id,
-            dictWord: rootHw,
+            rootWord: rootHw,
           });
         }
       }
     }
 
-    // Fallback to entry.gl if no sense text yielded candidates
     if (!cands.length && entry.gl && entry.gl.length) {
-      const cleaned = cleanBriefGloss(entry.gl[0]);
-      if (cleaned.main) {
-        const pills = [...(rolePills || []), ...extraPills, ...cleaned.notes];
-        if (isDerivedRoot && rootHw) pills.push(`root: ${rootHw}`);
-        cands.push({
-          word: rootHw,
-          pos: mapPosCode(entry.pos),
-          en: cleaned.main,
-          tl: "",
-          pills,
-          baseScore,
-          dictEntryId: entry.id,
-          dictWord: rootHw,
-        });
+      for (const gText of entry.gl) {
+        const xref = extractCrossRefTarget(gText);
+        if (xref) {
+          const resolved = resolveCrossRefGloss(gText, wolffLookup, cards, 0, new Set([foldWolff(rootHw)]));
+          if (resolved && resolved.en) {
+            const pills = [...(rolePills || []), ...extraPills, ...(resolved.notes || [])];
+            if (isDerivedRoot && rootHw) pills.push(`root: ${rootHw}`);
+            cands.push({
+              word: rootHw,
+              pos: resolved.pos || mapPosCode(entry.pos),
+              en: resolved.en,
+              tl: resolved.tl || "",
+              tlVerified: Boolean(resolved.tl),
+              pills,
+              baseScore: baseScore - 2,
+              rootWord: rootHw,
+            });
+            break;
+          }
+          continue;
+        }
+        const cleaned = cleanBriefGloss(gText);
+        if (cleaned.main) {
+          const pills = [...(rolePills || []), ...extraPills, ...cleaned.notes];
+          if (isDerivedRoot && rootHw) pills.push(`root: ${rootHw}`);
+          cands.push({
+            word: rootHw,
+            pos: mapPosCode(entry.pos),
+            en: cleaned.main,
+            tl: "",
+            tlVerified: false,
+            pills,
+            baseScore,
+            rootWord: rootHw,
+          });
+          break;
+        }
       }
     }
     return cands;
@@ -1197,7 +2592,50 @@
     return out;
   }
 
-  function resolveWordInSentence(rawTok, wordIdx, wordTokens, ctx) {
+  // Only enrich a Wolff candidate with a card's Tagalog gloss when the English senses genuinely match
+  function findAlignedTagalog(best, cards) {
+    if (best.tl && best.tlVerified) return best.tl;
+    if (!best.rootWord || !cards) return best.tl || "";
+    const cardMatches = cards.get(foldWolff(best.rootWord)) || [];
+    if (!cardMatches.length) return "";
+    const bestEnStems = extractContentStems(best.en);
+    const bestPosKey = best.pos ? best.pos.key : "other";
+    for (const cm of cardMatches) {
+      if (!cm.tlClean) continue;
+      const cmPosKey = (cm.posTags && cm.posTags[0]) ? mapPosCode(cm.posTags[0].key || cm.posTags[0].label).key : "other";
+      const cmEnStems = extractContentStems(cm.enClean);
+      let shared = 0;
+      for (const st of bestEnStems) {
+        if (cmEnStems.has(st)) {
+          shared++;
+          break;
+        }
+      }
+      if (shared > 0 && (cmPosKey === bestPosKey || bestPosKey === "other" || cmPosKey === "other")) {
+        return String(cm.tlClean).split(/\s*[;/]\s*/)[0].trim();
+      }
+    }
+    return "";
+  }
+
+  // Pick the exact tense half from a Wolff g.vc "future · past" translation pair based on the token's prefix
+  function pickTenseHalf(text, rawTok) {
+    const s = String(text || "").trim();
+    if (!s || !s.includes(" · ")) return s;
+    const parts = s.split(/\s+·\s+/);
+    if (parts.length !== 2) return s;
+    const fk = foldWolff(rawTok);
+    const isPastOrOngoing =
+      /^(?:mi|ni|nag|naka|nang|nan|nam|nakig|napa|nahi|naha|na|gi)/.test(fk);
+    const isFutureOrContemplated =
+      /^(?:mu|mag|maka|mang|man|mam|makig|mapa|mahi|maha|ma|i)/.test(fk) ||
+      (!isPastOrOngoing && /(?:un|an|a|i)$/.test(fk));
+    if (isPastOrOngoing) return parts[1].trim();
+    if (isFutureOrContemplated) return parts[0].trim();
+    return s;
+  }
+
+  function resolveWordInSentence(rawTok, wordIdx, wordTokens, ctx = {}) {
     const foldTok = foldWolff(rawTok);
     if (!foldTok) return null;
 
@@ -1212,84 +2650,11 @@
       };
     }
 
-    // 0b. Capitalized person's name immediately after personal marker (si / ni / kang / sina)
-    const prevFoldEarly = wordIdx > 0 ? foldWolff(wordTokens[wordIdx - 1]) : "";
-    if (/^[A-ZÁÍÚÀÌÙ]/.test(rawTok) && (prevFoldEarly === "si" || prevFoldEarly === "ni" || prevFoldEarly === "kang" || prevFoldEarly === "sina")) {
-      return {
-        word: rawTok,
-        pos: POS_INFO.noun,
-        en: "person’s name",
-        tl: "",
-        pills: ["proper noun"],
-      };
-    }
-
+    const prevFold = wordIdx > 0 ? foldWolff(wordTokens[wordIdx - 1]) : "";
     const enStems = extractContentStems(ctx.en || "");
+    const tlStems = extractTlStems(ctx.tl || "");
     const sentencePosHint = inferSentencePosHint(rawTok, foldTok, wordIdx, wordTokens);
 
-    // 1. Exact Wolff Dictionary Example Sense Match (highest accuracy inside Dictionary examples!)
-    if (ctx.wolffEntryId && ctx.wolffSenseText && window.SugboWolffDict && typeof window.SugboWolffDict.getEntryById === "function") {
-      const wEntry = window.SugboWolffDict.getEntryById(ctx.wolffEntryId);
-      if (wEntry) {
-        const rootFold = foldWolff(cleanHeadword(wEntry.hw));
-        const conjHit = window.SugboWolffDict.lookupWord ? window.SugboWolffDict.lookupWord(rawTok) : null;
-        const isSameEntry =
-          foldTok === rootFold ||
-          (conjHit && conjHit.conj && conjHit.conj.entry && conjHit.conj.entry.id === wEntry.id) ||
-          (conjHit && conjHit.derived && conjHit.derived.entry && conjHit.derived.entry.id === wEntry.id) ||
-          (rootFold.length >= 3 && foldTok.includes(rootFold));
-
-        if (isSameEntry) {
-          const cleaned = cleanBriefGloss(ctx.wolffSenseText);
-          if (cleaned.main) {
-            const pills = [...cleaned.notes];
-            let posObj = mapPosCode(ctx.wolffPos || wEntry.pos);
-            if (conjHit && conjHit.conj && conjHit.conj.entry.id === wEntry.id) {
-              posObj = POS_INFO.verb;
-              const roleTxt = window.SugboWolffDict.getConjRole(conjHit.conj.roleId);
-              pills.push(...simplifyConjRoleToPills(roleTxt, rawTok));
-            } else {
-              // Check morphological pills if affixed
-              const hyps = generateStemHypotheses(foldTok);
-              const matchH = hyps.find((h) => h.stem === rootFold && h.pills.length);
-              if (matchH) {
-                if (matchH.posHint) posObj = POS_INFO[matchH.posHint] || posObj;
-                pills.push(...matchH.pills);
-              }
-            }
-            const rootClean = cleanHeadword(wEntry.hw);
-            if (foldWolff(rawTok) !== foldWolff(rootClean)) {
-              pills.push(`root: ${rootClean}`);
-            }
-            return {
-              word: rawTok,
-              pos: posObj,
-              en: cleaned.main,
-              tl: "",
-              pills: dedupePills(pills),
-              dictEntryId: wEntry.id,
-              dictWord: rootClean,
-            };
-          }
-        }
-      }
-    }
-
-    // 2. High-precision Context-Aware Function Words (markers, particles, pronouns, etc.)
-    const fnHit = resolveFunctionWord(rawTok, foldTok, wordIdx, wordTokens, ctx);
-    if (fnHit) {
-      // Attach dict link if available
-      if (window.SugboWolffDict && typeof window.SugboWolffDict.lookupWord === "function") {
-        const wLook = window.SugboWolffDict.lookupWord(fnHit.word);
-        if (wLook && wLook.heads && wLook.heads[0]) {
-          fnHit.dictEntryId = wLook.heads[0].id;
-          fnHit.dictWord = cleanHeadword(wLook.heads[0].hw);
-        }
-      }
-      return fnHit;
-    }
-
-    // 3. Gather candidates from 5,000 Word Cards + Wolff Dictionary (exact, derived, conjugated, and morphologically analyzed!)
     const cards = ensureCardIndex();
     const wolffLookup = window.SugboWolffDict && typeof window.SugboWolffDict.lookupWord === "function"
       ? window.SugboWolffDict.lookupWord
@@ -1298,44 +2663,159 @@
       ? window.SugboWolffDict.getConjRole
       : () => "";
 
+    // 1. Proper Noun Recognition (BEFORE affix stripping so Maria / Manila / Talibon / Kawasan never become verbs!)
+    const properHit = resolveProperNoun(rawTok, foldTok, wordIdx, wordTokens, ctx);
+    if (properHit) {
+      return {
+        ...properHit,
+        pills: dedupePills(properHit.pills),
+      };
+    }
+
+    // 2. High-precision Context-Aware Function Words, Particles, Markers & Contractions
+    const fnHit = resolveFunctionWord(rawTok, foldTok, wordIdx, wordTokens, ctx);
+    if (fnHit) {
+      return {
+        ...fnHit,
+        pills: dedupePills(fnHit.pills),
+      };
+    }
+
+    // 3. Exact Wolff Dictionary Example Sense Anchor (highest accuracy inside Dictionary examples!)
+    if (ctx.wolffEntryId && ctx.wolffSenseText && window.SugboWolffDict && typeof window.SugboWolffDict.getEntryById === "function") {
+      const wEntry = window.SugboWolffDict.getEntryById(ctx.wolffEntryId);
+      if (wEntry) {
+        const rootFold = foldWolff(cleanHeadword(wEntry.hw));
+        const conjHit = wolffLookup ? wolffLookup(rawTok) : null;
+        const isSameEntry =
+          foldTok === rootFold ||
+          (conjHit && conjHit.conjs && conjHit.conjs.some((c) => c.entry && c.entry.id === wEntry.id)) ||
+          (conjHit && conjHit.derived && conjHit.derived.entry && conjHit.derived.entry.id === wEntry.id) ||
+          (rootFold.length >= 3 && foldTok.includes(rootFold));
+
+        if (isSameEntry) {
+          let senseEn = "";
+          let senseNotes = [];
+          let senseTl = "";
+          const xref = extractCrossRefTarget(ctx.wolffSenseText);
+          if (xref) {
+            const resolved = resolveCrossRefGloss(ctx.wolffSenseText, wolffLookup, cards, 0, new Set([rootFold]));
+            if (resolved) {
+              senseEn = resolved.en;
+              senseNotes = resolved.notes || [];
+              senseTl = resolved.tl || "";
+            }
+          } else {
+            const cleaned = cleanBriefGloss(ctx.wolffSenseText);
+            senseEn = cleaned.main;
+            senseNotes = cleaned.notes;
+          }
+
+          if (senseEn) {
+            const pills = [...senseNotes];
+            let posObj = mapPosCode(ctx.wolffPos || wEntry.pos);
+            const matchingConj = conjHit && conjHit.conjs ? conjHit.conjs.find((c) => c.entry && c.entry.id === wEntry.id) : null;
+            if (matchingConj) {
+              posObj = POS_INFO.verb;
+              const roleTxt = getConjRole(matchingConj.roleId);
+              pills.push(...simplifyConjRoleToPills(roleTxt, rawTok));
+              if (!senseTl && matchingConj.tl) senseTl = pickTenseHalf(matchingConj.tl, rawTok);
+            } else {
+              const hyps = generateStemHypotheses(foldTok, prevFold);
+              const matchH = hyps.find((h) => h.stem === rootFold && h.pills.length);
+              if (matchH) {
+                if (matchH.posHint) posObj = POS_INFO[matchH.posHint] || posObj;
+                pills.push(...matchH.pills);
+              }
+            }
+            const rootClean = cleanHeadword(wEntry.hw);
+            if (foldTok !== foldWolff(rootClean)) {
+              pills.push(`root: ${rootClean}`);
+            }
+            return {
+              word: rawTok,
+              pos: posObj,
+              en: senseEn,
+              tl: senseTl,
+              pills: dedupePills(pills),
+            };
+          }
+        }
+      }
+    }
+
+    // 4. Gather candidates from Host Word Card + 5,000 Word Cards + Wolff Dictionary + Morphological Analysis
     const allCandidates = [];
 
-    // 3a. Direct hit in 5,000 Word Cards
+    // 4a. Host word card anchor (when viewing a word card's own sample sentence!)
+    if (ctx.cardRank && cardByRank && cardByRank.has(Number(ctx.cardRank))) {
+      const hostCard = cardByRank.get(Number(ctx.cardRank));
+      const hostFold = foldWolff(hostCard.word);
+      const hostRootFold = hostCard.rootWord ? foldWolff(hostCard.rootWord) : "";
+      const isHostMatch =
+        foldTok === hostFold ||
+        (hostFold.length >= 4 && foldTok.includes(hostFold)) ||
+        (hostRootFold.length >= 4 && foldTok.includes(hostRootFold));
+      if (isHostMatch) {
+        const extraPills = [];
+        if (foldTok !== hostFold) {
+          const hyps = generateStemHypotheses(foldTok, prevFold);
+          const mHyp = hyps.find((h) => h.stem === hostFold || (hostRootFold && h.stem === hostRootFold));
+          if (mHyp && mHyp.pills.length) extraPills.push(...mHyp.pills);
+        }
+        const hostCands = collectCandidatesFromCard(hostCard, extraPills, 28, foldTok !== hostFold);
+        for (const hc of hostCands) {
+          hc.matchForm = hostCard.word;
+          hc.word = rawTok;
+        }
+        allCandidates.push(...hostCands);
+      }
+    }
+
+    // 4b. Direct hit in 5,000 Word Cards
     const exactCards = cards.get(foldTok) || [];
     for (const c of exactCards) {
       allCandidates.push(...collectCandidatesFromCard(c, [], 22, false));
     }
 
-    // 3b. Direct hit in Wolff Dictionary (heads, derived forms, AND precomputed verb conjugations!)
+    // 4c. Direct hit in Wolff Dictionary (heads, derived forms, AND curated g.vc verb conjugations!)
     if (wolffLookup) {
       const wHit = wolffLookup(rawTok);
       if (wHit) {
         for (const hEntry of wHit.heads || []) {
-          allCandidates.push(...collectCandidatesFromWolffEntry(hEntry, [], 20, null, false, []));
+          allCandidates.push(...collectCandidatesFromWolffEntry(hEntry, [], 20, null, false, [], wolffLookup, cards));
         }
         if (wHit.derived) {
           allCandidates.push(
-            ...collectCandidatesFromWolffEntry(
-              wHit.derived.entry,
-              [],
-              21,
-              wHit.derived.sec,
-              true,
-              []
-            )
+            ...collectCandidatesFromWolffEntry(wHit.derived.entry, [], 21, wHit.derived.sec, true, [], wolffLookup, cards)
           );
         }
         const conjHits = Array.isArray(wHit.conjs) && wHit.conjs.length ? wHit.conjs : (wHit.conj ? [wHit.conj] : []);
         for (const ch of conjHits) {
           const rolePills = simplifyConjRoleToPills(getConjRole(ch.roleId), rawTok);
-          const conjCands = collectCandidatesFromWolffEntry(
-            ch.entry,
-            [],
-            24,
-            ch.sec || null,
-            true,
-            rolePills
-          );
+          const rootHw = cleanHeadword(ch.entry.hw);
+          // Curated g.vc English & Tagalog conjugation translation (tense-matched!)
+          if (ch.en) {
+            const tenseEn = pickTenseHalf(ch.en, rawTok);
+            const tenseTl = pickTenseHalf(ch.tl || "", rawTok);
+            const cleanedConj = cleanBriefGloss(tenseEn);
+            if (cleanedConj.main) {
+              const pills = [...rolePills, ...cleanedConj.notes];
+              if (rootHw && foldTok !== foldWolff(rootHw)) pills.push(`root: ${rootHw}`);
+              allCandidates.push({
+                word: rawTok,
+                matchForm: ch.form || rawTok,
+                pos: POS_INFO.verb,
+                en: cleanedConj.main,
+                tl: tenseTl,
+                tlVerified: Boolean(tenseTl),
+                pills,
+                baseScore: 26,
+                rootWord: rootHw,
+              });
+            }
+          }
+          const conjCands = collectCandidatesFromWolffEntry(ch.entry, [], 23, ch.sec || null, true, rolePills, wolffLookup, cards);
           for (const cc of conjCands) {
             cc.pos = POS_INFO.verb;
             cc.matchForm = ch.form || rawTok;
@@ -1346,12 +2826,11 @@
       }
     }
 
-    // 3c. Morphological affix hypotheses (strips -ng/-y/-g, prefixes, circumfixes, infixes, suffixes, reduplication)
-    const hyps = generateStemHypotheses(foldTok);
+    // 4d. Morphological affix, syncope & reduplication hypotheses
+    const hyps = generateStemHypotheses(foldTok, prevFold);
     for (const h of hyps) {
       if (h.stem === foldTok && !h.pills.length) continue;
 
-      // Check 5,000 Word Cards for the stripped root
       const rootCards = cards.get(h.stem) || [];
       for (const rc of rootCards) {
         const subCands = collectCandidatesFromCard(rc, h.pills, 16 - h.scorePenalty * 4, true);
@@ -1363,12 +2842,11 @@
         allCandidates.push(...subCands);
       }
 
-      // Check Wolff Dictionary for the stripped root (including conjugated forms after stripping -ng/-y/-g!)
       if (wolffLookup) {
         const wRoot = wolffLookup(h.stem);
         if (wRoot) {
           for (const he of (wRoot.heads || []).slice(0, 3)) {
-            const wCands = collectCandidatesFromWolffEntry(he, h.pills, 15 - h.scorePenalty * 4, null, true, []);
+            const wCands = collectCandidatesFromWolffEntry(he, h.pills, 15 - h.scorePenalty * 4, null, true, [], wolffLookup, cards, h.posHint || null);
             for (const wc of wCands) {
               if (h.posHint && POS_INFO[h.posHint]) wc.pos = POS_INFO[h.posHint];
               wc.matchForm = cleanHeadword(he.hw);
@@ -1380,14 +2858,28 @@
           if (rootConjs.length && h.pills.some((p) => p.startsWith("+ "))) {
             for (const ch of rootConjs) {
               const rolePills = simplifyConjRoleToPills(getConjRole(ch.roleId), rawTok);
-              const cCands = collectCandidatesFromWolffEntry(
-                ch.entry,
-                h.pills,
-                19 - h.scorePenalty * 4,
-                ch.sec || null,
-                true,
-                rolePills
-              );
+              const rootHw = cleanHeadword(ch.entry.hw);
+              if (ch.en) {
+                const tenseEn = pickTenseHalf(ch.en, rawTok);
+                const tenseTl = pickTenseHalf(ch.tl || "", rawTok);
+                const cleanedConj = cleanBriefGloss(tenseEn);
+                if (cleanedConj.main) {
+                  const pills = [...rolePills, ...h.pills, ...cleanedConj.notes];
+                  if (rootHw && foldTok !== foldWolff(rootHw)) pills.push(`root: ${rootHw}`);
+                  allCandidates.push({
+                    word: rawTok,
+                    matchForm: ch.form || rawTok,
+                    pos: POS_INFO.verb,
+                    en: cleanedConj.main,
+                    tl: tenseTl,
+                    tlVerified: Boolean(tenseTl),
+                    pills,
+                    baseScore: 21 - h.scorePenalty * 4,
+                    rootWord: rootHw,
+                  });
+                }
+              }
+              const cCands = collectCandidatesFromWolffEntry(ch.entry, h.pills, 19 - h.scorePenalty * 4, ch.sec || null, true, rolePills, wolffLookup, cards, "verb");
               for (const cc of cCands) {
                 cc.pos = POS_INFO.verb;
                 cc.matchForm = ch.form || rawTok;
@@ -1400,73 +2892,132 @@
       }
     }
 
-    // 4. Pick the SINGLE best context-matching candidate!
+    // 4e. Modern loanwords & cultural terms candidate (scored alongside cards/Wolff)
+    const loanHit = MODERN_LOANWORDS[foldTok] || MODERN_LOANWORDS[foldPlain(rawTok)];
+    if (loanHit) {
+      allCandidates.push({
+        word: rawTok,
+        matchForm: rawTok,
+        pos: POS_INFO[loanHit.pos] || POS_INFO.noun,
+        en: loanHit.en,
+        tl: loanHit.tl || "",
+        tlVerified: Boolean(loanHit.tl),
+        pills: [...(loanHit.pills || [])],
+        baseScore: 25,
+        rootWord: rawTok,
+      });
+    }
+
+    // 4f. English Loanword Guard (bare OR Cebuano-affixed English word appearing in the English translation)
+    //     e.g. "meeting", "busy", "manager", "pag-check", "na-shock", "mag-apply", "i-publish"
+    const rawNoDiac = stripDiacritics(rawTok);
+    const plainGuard = foldPlain(rawTok);
+    if (rawNoDiac === rawTok && !loanHit) {
+      if (plainGuard.length >= 3 && !plainGuard.includes("-") && enStems.has(stemEn(plainGuard))) {
+        allCandidates.push({
+          word: rawTok,
+          matchForm: rawTok,
+          pos: POS_INFO[sentencePosHint] || POS_INFO.noun,
+          en: plainGuard,
+          tl: "",
+          tlVerified: false,
+          pills: ["English loanword"],
+          baseScore: 24,
+          rootWord: rawTok,
+        });
+      } else if (plainGuard.includes("-")) {
+        const dashIdx = plainGuard.indexOf("-");
+        const pPart = plainGuard.slice(0, dashIdx);
+        const rPart = plainGuard.slice(dashIdx + 1);
+        const matchedPr = PREFIX_RULES.find((pr) => pr.p === foldWolff(pPart));
+        if (matchedPr && rPart.length >= 3 && enStems.has(stemEn(rPart))) {
+          allCandidates.push({
+            word: rawTok,
+            matchForm: rawTok,
+            pos: POS_INFO[matchedPr.pos] || POS_INFO.verb,
+            en: rPart,
+            tl: "",
+            tlVerified: false,
+            pills: [...matchedPr.pills, `${pPart}- + ${rPart}`],
+            baseScore: 24,
+            rootWord: rPart,
+          });
+        }
+      }
+    }
+
+    // 5. Pick the SINGLE best context-matching candidate!
     if (allCandidates.length) {
       let best = null;
       let bestScore = -Infinity;
       for (const c of allCandidates) {
-        const sc = scoreCandidate(c, enStems, null, sentencePosHint, rawTok);
+        const sc = scoreCandidate(c, enStems, tlStems, null, sentencePosHint, rawTok);
         if (sc > bestScore) {
           bestScore = sc;
           best = c;
         }
       }
       if (best) {
-        // If best came from Wolff and we have a 5,000-card entry with a Tagalog translation for the same root, enrich tl!
-        if (!best.tl && best.dictWord) {
-          const cardMatches = cards.get(foldWolff(best.dictWord)) || [];
-          if (cardMatches[0] && cardMatches[0].tlClean) {
-            best.tl = String(cardMatches[0].tlClean).split(/\s*[;/]\s*/)[0].trim();
-          }
+        // Guard: if a capitalized non-initial word ONLY matched via a weak low-score affix guess (no EN/TL overlap),
+        // treat it as a proper noun instead of a spurious verb/root match!
+        if (isCapitalized(rawTok) && wordIdx > 0 && bestScore < 20 && best.pos && best.pos.key === "verb") {
+          const prevIsPlace = prevFold === "sa" || PLACE_LEAD_WORDS.has(prevFold);
+          return {
+            word: rawTok,
+            pos: POS_INFO.proper,
+            en: prevIsPlace ? `${rawTok} (place name)` : `${rawTok} (proper name)`,
+            tl: "",
+            pills: [prevIsPlace ? "place name" : "proper name"],
+          };
         }
-        // Attach Wolff entry ID if missing
-        if (!best.dictEntryId && wolffLookup && best.dictWord) {
-          const wl = wolffLookup(best.dictWord);
-          if (wl && wl.heads && wl.heads[0]) {
-            best.dictEntryId = wl.heads[0].id;
-            best.dictWord = cleanHeadword(wl.heads[0].hw);
-          }
-        }
+
+        const alignedTl = findAlignedTagalog(best, cards);
         return {
           word: rawTok,
           pos: best.pos || POS_INFO.other,
           en: best.en,
-          tl: best.tl || "",
+          tl: alignedTl,
           pills: dedupePills(best.pills),
-          dictEntryId: best.dictEntryId || "",
-          dictWord: best.dictWord || "",
         };
       }
     }
 
-    // 5. Proper noun fallback (capitalized names/places)
-    const prevFold = wordIdx > 0 ? foldWolff(wordTokens[wordIdx - 1]) : "";
-    if (/^[A-ZÁÍÚÀÌÙ]/.test(rawTok) && (wordIdx > 0 || prevFold === "si" || prevFold === "ni" || prevFold === "kang")) {
-      const isPerson = prevFold === "si" || prevFold === "ni" || prevFold === "kang" || prevFold === "sina";
+    // 6. Capitalized proper-noun fallback
+    if (isCapitalized(rawTok) && (wordIdx > 0 || PERSON_MARKERS.has(prevFold))) {
+      const isPerson = PERSON_MARKERS.has(prevFold);
       return {
         word: rawTok,
-        pos: POS_INFO.noun,
-        en: isPerson ? "person’s name" : "proper name / place",
+        pos: POS_INFO.proper,
+        en: isPerson ? `${rawTok} (person’s name)` : `${rawTok} (proper name / place)`,
         tl: "",
-        pills: ["proper noun"],
+        pills: [isPerson ? "person’s name" : "proper name"],
+      };
+    }
+
+    // 7. English loanword present verbatim in the English translation (e.g. "exhibit", "accent", "zoo")
+    const plainTok = foldPlain(rawTok);
+    if (plainTok.length >= 2 && enStems.has(stemEn(plainTok))) {
+      return {
+        word: rawTok,
+        pos: POS_INFO[sentencePosHint] || POS_INFO.noun,
+        en: plainTok,
+        tl: "",
+        pills: ["English loanword"],
       };
     }
 
     return {
       word: rawTok,
       pos: POS_INFO.other,
-      en: "Tap Dictionary to explore related roots",
+      en: "Cebuano regional or idiomatic form (see sentence translation)",
       tl: "",
       pills: [],
-      dictWord: rawTok,
     };
   }
 
   // ---------------------------------------------------------------------------
-  // 8. Clickable HTML Renderer for Cebuano Sample Sentences
+  // 10. Clickable HTML Renderer for Cebuano Sample Sentences
   // ---------------------------------------------------------------------------
-  // Renders a Cebuano sentence with every word wrapped in a tappable span,
-  // preserving optional target-word highlighting or search-query highlighting.
   function renderClickableSentence(sentence, opts = {}) {
     const raw = String(sentence || "");
     if (!raw) return "";
@@ -1474,6 +3025,7 @@
       en = "",
       tl = "",
       targetWord = "",
+      cardRank = "",
       searchQuery = "",
       wolffEntryId = "",
       wolffSenseText = "",
@@ -1481,9 +3033,9 @@
       preserveBlank = false,
       blankHtml = "",
       inline = true,
+      skipGrammarAnnotations = false,
     } = opts;
 
-    // Handle fill-in-the-blank sentences containing "______"
     if (preserveBlank && raw.includes("______")) {
       const segments = raw.split("______");
       const renderedSegs = segments.map((seg) =>
@@ -1496,7 +3048,7 @@
       return renderedSegs.join(blankHtml);
     }
 
-    const parts = tokenizeSentence(raw);
+    const parts = tokenizeSentence(raw, skipGrammarAnnotations);
     const wordTokens = parts.filter((p) => p.isWord).map((p) => p.text);
     const targetFold = targetWord ? foldWolff(targetWord) : "";
     const queryFold = searchQuery ? foldWolff(searchQuery) : "";
@@ -1525,6 +3077,7 @@
     ];
     if (en) attrs.push(`data-gs-en="${escapeHtml(en)}"`);
     if (tl) attrs.push(`data-gs-tl="${escapeHtml(tl)}"`);
+    if (cardRank) attrs.push(`data-gs-card-rank="${escapeHtml(String(cardRank))}"`);
     if (wolffEntryId) attrs.push(`data-gs-entry="${escapeHtml(wolffEntryId)}"`);
     if (wolffSenseText) attrs.push(`data-gs-sense="${escapeHtml(wolffSenseText)}"`);
     if (wolffPos) attrs.push(`data-gs-pos="${escapeHtml(wolffPos)}"`);
@@ -1534,7 +3087,7 @@
   }
 
   // ---------------------------------------------------------------------------
-  // 9. Floating Popover UI & Global Event Delegation
+  // 11. Floating Popover UI & Global Event Delegation (NO Dictionary Redirect)
   // ---------------------------------------------------------------------------
   let popoverEl = null;
   let activeWordEl = null;
@@ -1555,38 +3108,9 @@
       const closeBtn = e.target.closest("[data-gloss-close]");
       if (closeBtn) {
         closePopover();
-        return;
-      }
-      const dictBtn = e.target.closest("[data-gloss-open-dict]");
-      if (dictBtn) {
-        const entryId = dictBtn.dataset.glossEntryId || "";
-        const word = dictBtn.dataset.glossOpenDict || "";
-        closePopover();
-        openInWolffDictionary(entryId, word);
       }
     });
     return popoverEl;
-  }
-
-  function openInWolffDictionary(entryId, word) {
-    // Capture the user's exact return context BEFORE closing modals or switching tabs
-    const navCtx = typeof window.__sugboCaptureNavContext === "function"
-      ? window.__sugboCaptureNavContext()
-      : null;
-    // Close any open modals cleanly first
-    ["cardModal", "grammarGuideModal", "culturalModal", "wolffGuideModal"].forEach((mid) => {
-      const m = document.getElementById(mid);
-      if (m && !m.classList.contains("hidden")) m.classList.add("hidden");
-    });
-    if (typeof window.__sugboSwitchTab === "function" && (!navCtx || navCtx.tab !== "lexicon")) {
-      window.__sugboSwitchTab("lexicon", {
-        fromDictRedirect: true,
-        preserveSession: Boolean(navCtx && (navCtx.tab === "session" || navCtx.preservedGame)),
-      });
-    }
-    if (window.SugboWolffDict && typeof window.SugboWolffDict.openEntryOrSearch === "function") {
-      window.SugboWolffDict.openEntryOrSearch(entryId, word, navCtx);
-    }
   }
 
   function closePopover() {
@@ -1606,14 +3130,12 @@
     const vh = window.innerHeight;
     const pad = 12;
 
-    // Reveal invisibly first to measure natural size
     popoverEl.style.visibility = "hidden";
     popoverEl.classList.remove("hidden");
     const popRect = popoverEl.getBoundingClientRect();
     const popW = Math.min(popRect.width || 276, vw - pad * 2);
-    const popH = popRect.height || 130;
+    const popH = popRect.height || 110;
 
-    // Prefer above the tapped word if there's room; otherwise below
     const spaceAbove = rect.top - pad;
     const spaceBelow = vh - rect.bottom - pad;
     const placeAbove = spaceAbove >= popH + 10 || spaceAbove > spaceBelow;
@@ -1652,14 +3174,8 @@
          </div>`
       : "";
 
-    const dictBtnHtml = (info.dictEntryId || info.dictWord)
-      ? `<div class="mt-2.5 pt-2 border-t wolff-divider flex items-center justify-between gap-2">
-           ${loadingWolff ? `<span class="text-[10px] word-sub">Checking Wolff…</span>` : `<span></span>`}
-           <button type="button" data-gloss-open-dict="${escapeHtml(info.dictWord || info.word)}" data-gloss-entry-id="${escapeHtml(info.dictEntryId || "")}"
-             class="wolff-inline-link text-[11px] font-extrabold hover:underline underline-offset-2 inline-flex items-center gap-1">
-             <span>Dictionary</span><span aria-hidden="true">&rarr;</span>
-           </button>
-         </div>`
+    const loadingHtml = loadingWolff
+      ? `<div class="mt-1.5 text-[10px] word-sub opacity-80">Refining from lexicon…</div>`
       : "";
 
     return `
@@ -1679,7 +3195,7 @@
       <div class="mt-1.5 word-body text-[13.5px] font-semibold leading-snug break-words">${escapeHtml(info.en)}</div>
       ${tlHtml}
       ${pillsHtml}
-      ${dictBtnHtml}
+      ${loadingHtml}
     `;
   }
 
@@ -1687,7 +3203,6 @@
     const sentEl = tokEl.closest(".ceb-gloss-sent");
     if (!sentEl) return;
 
-    // Toggle off if tapping the same already-open word
     if (activeWordEl === tokEl && popoverEl && !popoverEl.classList.contains("hidden")) {
       closePopover();
       return;
@@ -1713,6 +3228,7 @@
     const ctx = {
       en: sentEl.dataset.gsEn || "",
       tl: sentEl.dataset.gsTl || "",
+      cardRank: sentEl.dataset.gsCardRank ? Number(sentEl.dataset.gsCardRank) : 0,
       wolffEntryId: sentEl.dataset.gsEntry || "",
       wolffSenseText: sentEl.dataset.gsSense || "",
       wolffPos: sentEl.dataset.gsPos || "",
@@ -1728,7 +3244,6 @@
     el.innerHTML = renderPopoverContent(initialInfo, !wolffReady);
     positionPopover(tokEl);
 
-    // If Wolff archive hasn't finished preloading yet, load it silently and refine immediately!
     if (!wolffReady && window.SugboWolffDict && typeof window.SugboWolffDict.ensureLoaded === "function") {
       window.SugboWolffDict.ensureLoaded()
         .then(() => {
@@ -1773,7 +3288,6 @@
       }
     });
 
-    // Close popover on scroll of main window or modal scroll containers
     window.addEventListener(
       "scroll",
       (e) => {
@@ -1785,7 +3299,6 @@
       { passive: true, capture: true }
     );
 
-    // Quietly preload Wolff dictionary on idle so word popovers have full 22,160-entry coverage immediately!
     const schedulePreload = () => {
       if (window.SugboWolffDict && typeof window.SugboWolffDict.ensureLoaded === "function") {
         window.SugboWolffDict.ensureLoaded().catch(() => {});
@@ -1807,6 +3320,7 @@
   window.SugboSentenceGloss = {
     renderClickableSentence,
     resolveWordInSentence,
+    tokenizeSentence,
     closePopover,
   };
 })();
