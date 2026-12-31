@@ -1115,7 +1115,7 @@
     pagpaminaw: { word: "pagpamínaw", pos: "noun", en: "listening / paying attention", tl: "pakikinig", pills: ["action noun", "root: pamínaw"] },
     panghitabu: { word: "panghitabò", pos: "noun", en: "event / happening / incident", tl: "pangyayari", pills: ["root: hitabò"] },
     panghitabug: { word: "panghitabò’g", pos: "noun", en: "event / incident (+ marker)", tl: "pangyayaring", pills: ["panghitabò + ug"] },
-    panghitabung: { word: "panghitabòng", pos: "noun", en: "event / incident (+ linker)", tl: "pangyayaring", pills: ["panghitabò + -ng"] },
+    panghitabung: { word: "panghitabong", pos: "noun", en: "event / incident (+ linker)", tl: "pangyayaring", pills: ["panghitabò + -ng"] },
     // English/Spanish loanword traps where Wolff homographs would otherwise mislead
     lati: null, // handled contextually below (late vs calf)
   };

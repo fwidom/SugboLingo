@@ -749,6 +749,120 @@ function resolveHomograph(folded, origLower, ctx) {
     case 'katung': return 'katung';
     case 'gisang': return 'gisang';
     case 'makapangus': return 'makapángus';
+    // --- Semantic homograph & linker-collision guards (Wolff 1972) ---
+    case 'labing': {
+      // labi ('more/most') + -ng = labing (unmarked); lábing = 'sweetheart/darling'
+      if (/\b(sweetheart|darling|beloved|loving)\b/.test(en)) return 'lábing';
+      return 'labing';
+    }
+    case 'pulang': {
+      // pula ('red') + -ng = pulang (unmarked); púlang = baby bouncing / die of cold
+      if (/\b(bounce|jump|cold)\b/.test(en) && !/\bred\b/.test(en)) return 'púlang';
+      return 'pulang';
+    }
+    case 'niadtu': return 'niadtu';     // closed penult -dt- (unmarked in Wolff)
+    case 'niana': return 'niánà';       // final glottal stop in Wolff
+    case 'lagi': return 'lagi';         // unmarked in Wolff (no final glottal)
+    case 'ninyu': return 'ninyu';       // closed penult -ny- (unmarked in Wolff)
+    case 'inyu': return 'inyu';         // closed penult -ny- (unmarked in Wolff)
+    case 'inyung': return 'inyung';     // closed penult -ny- (unmarked in Wolff)
+    case 'kaninyu': return 'kaninyu';   // closed penult -ny- (unmarked in Wolff)
+    case 'habul': {
+      // hábul (blanket/sheet, dull) vs habul (weave)
+      if (/\b(weave|loom|woven|abaca|sinamay|cloth)\b/.test(en) && !/\b(blanket|sheet)\b/.test(en)) return 'habul';
+      return 'hábul';
+    }
+    case 'halin': {
+      // hálin (sales/sell) vs halin (move away permanently / pass away)
+      if (/\b(sales|revenue|sell|sold|store|business|vendor|quota)\b/.test(en)) return 'hálin';
+      return 'halin';
+    }
+    case 'amu': {
+      // ámù (ours excl.) vs ámu (boss/master/owner) vs amù (monkey)
+      if (/\b(boss|master|employer|owner|management)\b/.test(en)) return 'ámu';
+      if (/\b(monkey|ape)\b/.test(en)) return 'amù';
+      return 'ámù';
+    }
+    case 'bangku': {
+      // bangkù (bench/stool) vs bangku (bank)
+      if (/\b(bench|stool)\b/.test(en) && !/\bbank\b/.test(en)) return 'bangkù';
+      return 'bangku';
+    }
+    case 'baga': {
+      // bágà (lungs) vs bága (embers) vs bagà (thick/dense)
+      if (/\blungs?\b/.test(en)) return 'bágà';
+      if (/\b(ember|embers|charcoal)\b/.test(en)) return 'bága';
+      return 'bagà';
+    }
+    case 'laya': {
+      // láyà (dried/withered) vs láya (cast net)
+      if (/\b(dry|dried|wither|withered|leaf|leaves)\b/.test(en)) return 'láyà';
+      return 'láya';
+    }
+    case 'bati': {
+      // batì (ugly/bad/inferior) vs bátì (feel/sense)
+      if (/\b(ugly|bad|inferior|unwell|unpleasant)\b/.test(en) && !/\b(feel|sense|hear)\b/.test(en)) return 'batì';
+      return 'bátì';
+    }
+    case 'hapit': {
+      // hapit (drop by / stop by) vs hápit (almost / nearly)
+      if (/\b(drop by|stop by|stop in|visit briefly)\b/.test(en) && !/\b(almost|nearly|about to)\b/.test(en)) return 'hapit';
+      return 'hápit';
+    }
+    case 'tabi': {
+      // tábì (excuse me) vs tabì (gossip/chat)
+      if (/\b(excuse me|passing by)\b/.test(en)) return 'tábì';
+      return 'tabì';
+    }
+    case 'gasang': {
+      // gásang (coral) vs gasang (salt film on skin)
+      if (/\b(coral|reef)\b/.test(en)) return 'gásang';
+      return 'gasang';
+    }
+    case 'batung': {
+      // bátung (string beans) vs batung (stone + -ng / net trap)
+      if (/\b(string bean|yardlong|sitaw|saut[eé])\b/.test(en)) return 'bátung';
+      return 'batung';
+    }
+    case 'tuku': {
+      // tukù (tokay gecko) vs tuku (prop stick/post)
+      if (/\b(gecko|lizard)\b/.test(en)) return 'tukù';
+      return 'tuku';
+    }
+    case 'gangis': {
+      // gangis (cicada) vs gángis (political boss/toughest)
+      if (/\b(boss|toughest)\b/.test(en)) return 'gángis';
+      return 'gangis';
+    }
+    case 'kuput': {
+      // kuput (hold on/grip) vs kúput (intense activity)
+      if (/\b(hold|grip|grasp|handrail)\b/.test(en)) return 'kuput';
+      return 'kupot';
+    }
+    case 'pila': {
+      // píla (queue/line) vs pila (how many/much)
+      if (/\b(queue|in line|line up)\b/.test(en) && !/\bhow (?:many|much)\b/.test(en)) return 'píla';
+      return 'pila';
+    }
+    case 'balun': {
+      // balun (balloon) vs bálun (allowance/packed lunch)
+      if (/\bballoon\b/.test(en)) return 'balun';
+      return 'bálun';
+    }
+    case 'lisu': {
+      // lísù (turn/rotate) vs lísu (seed/bean)
+      if (/\b(turn|rotate|corner)\b/.test(en) && !/\b(seed|bean|plant)\b/.test(en)) return 'lísù';
+      return 'lísu';
+    }
+    case 'kuta': {
+      // kúta (quota) vs kútà (fortress/fort)
+      if (/\bquota\b/.test(en)) return 'kúta';
+      return 'kútà';
+    }
+    case 'padung': return 'padung';
+    case 'iskur': return 'iskur';
+    case 'dulyar': return 'dulyar';
+    case 'minay': return 'minay';
     default:
       return null;
   }
@@ -1271,14 +1385,17 @@ function main() {
     kaon: 'káon', inom: 'ínom', himo: 'hímò', kuha: 'kúhà', tubig: 'túbig',
     yuta: 'yútà', dagat: 'dágat', bukid: 'búkid', kahoy: 'káhoy', puyo: 'puyò',
     lami: 'lamì', dako: 'dakò', dagko: 'dagkò',
-    nako: 'nákò', nimo: 'nímo', niya: 'níya', namo: 'námò', ninyo: 'nínyo', nila: 'níla',
+    nako: 'nákò', nimo: 'nímo', niya: 'níya', namo: 'námò', nila: 'níla',
     kanako: 'kanákò', kanimo: 'kanímo', kaniya: 'kaníya', kanamo: 'kanámò',
-    kanato: 'kanátò', kaninyo: 'kanínyo', kanila: 'kaníla',
-    akong: 'ákong', imong: 'ímong', iyang: 'íyang', atong: 'átong', inyong: 'ínyong', ilang: 'ílang',
-    niini: 'niíni', niana: 'niána', niadto: 'niádto',
+    kanato: 'kanátò', kanila: 'kaníla',
+    akong: 'ákong', imong: 'ímong', iyang: 'íyang', atong: 'átong', ilang: 'ílang',
+    niini: 'niíni', niana: 'niánà',
     aduna: 'adúna', adunay: 'adúnay', duna: 'dúna', dunay: 'dúnay',
-    ngano: 'ngáno', nganong: 'ngánong', bitaw: 'bítaw', lagi: 'lagì', baya: 'bayà',
+    ngano: 'ngáno', nganong: 'ngánong', bitaw: 'bítaw', baya: 'bayà',
     oras: 'óras', gikan: 'gíkan',
+    isda: 'isdà', lapis: 'lápis', lamesa: 'lamésa', saging: 'ságing', bulan: 'búlan',
+    baso: 'báso', tuig: 'túig', sapatos: 'sapátos', sinina: 'sinínà', bintana: 'bintánà',
+    higala: 'higála', kutsara: 'kutsára', silingan: 'silíngan', ganina: 'ganína',
     baligya: 'baligyà', istorya: 'istorya', merkado: 'merkádo', tindahan: 'tindáhan',
     gihimo: 'gihímò', nahimo: 'nahímò', mahimo: 'mahímò', naghimo: 'naghímò', maghimo: 'maghímò',
     gikuha: 'gikúhà', nakuha: 'nakúhà', makuha: 'makúhà', nagkuha: 'nagkúhà', mokuha: 'mokúhà',

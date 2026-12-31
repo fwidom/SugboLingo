@@ -486,12 +486,12 @@ if (!Array.isArray(wb.cardMap) || wb.cardMap.length !== 5000) {
     'pásò': 'w-p-746',
     'páre': 'w-paxri',
     'lambò': 'w-lambuq',
-    'ólì': 'w-uxliq',
+    'úlì': 'w-uxliq',
     'karong': 'w-karun',
     'ánà': 'w-a-826',
     'tag': 'w-t-109',
     'ming': 'w-kami',
-    'mura': 'w-m-774',
+    'mora': 'w-m-774',
     'bukubuko': 'w-b-1771',
     'sákong': 'w-aku',
     // Deep Audit v4 verified Wolff targets
@@ -599,11 +599,12 @@ if (!gUnitsLine) {
 } else {
   const gUnits = JSON.parse(gUnitsLine.slice(gUnitsLine.indexOf('['), gUnitsLine.lastIndexOf(']') + 1));
   const HAS_WOLFF_ACC = /[áéíóúàèìòùÁÉÍÓÚÀÈÌÒÙ]/;
+  // Note: ninyo / inyo / inyong / kaninyo are legitimately UNMARKED in Wolff (1972) (closed penult -ny-)
   const GRAMMAR_CORE26 = new Set([
     'dili', 'wala', 'maayo', 'kaayo', 'naa', 'kana', 'bata', 'tawo',
-    'nako', 'nimo', 'niya', 'namo', 'ninyo', 'nila', 'akong', 'imong',
-    'iyang', 'atong', 'inyong', 'ilang', 'aduna', 'adunay', 'oras', 'gikan',
-    'salamat', 'palihog',
+    'nako', 'nimo', 'niya', 'namo', 'nila', 'akong', 'imong',
+    'iyang', 'atong', 'ilang', 'aduna', 'adunay', 'oras', 'gikan',
+    'salamat', 'palihog', 'isda', 'lapis',
   ]);
   let gDlgAcc = 0, gPatAcc = 0, gQAcc = 0, gQTotal = 0;
   let coreTot = 0, coreAcc = 0;
@@ -654,7 +655,7 @@ const archSandbox = {};
 new Function('window', archSrc)(archSandbox);
 const archIslands = (archSandbox.SUGBO_ARCHIPELAGO_DATA && archSandbox.SUGBO_ARCHIPELAGO_DATA.ISLANDS) || [];
 const ARCH_MIN_PER_SUBREGION = { bohol: 4, leyte: 3, negros: 3, cebu: 2, mindanao: 2 };
-const BAD_ARCH_PHRASE_RE = /\b(Sógod|Bantáyan|Bógò|Baríli|Tingkò|Máti|Dapítan|dè|Óro|T'nalák|Kadayáwan|túnà|tukì|mohábol|dakòng|simbáhan|mangíngisdà|mga gamay)\b/;
+const BAD_ARCH_PHRASE_RE = /(?<![\p{L}\p{M}])(Sógod|Bantáyan|Bógò|Baríli|Tingkò|Máti|Dapítan|dè|Óro|T'nalák|Kadayáwan|túnà|tukì|mohábol|dakòng|simbáhan|mangíngisdà|mga gamay|lábing|gasang)(?![\p{L}\p{M}])/u;
 const seenLandmarkIds = new Set();
 let totalArchLandmarks = 0;
 for (const isl of archIslands) {
@@ -682,6 +683,146 @@ for (const isl of archIslands) {
       }
     }
   }
+}
+
+// ---------------------------------------------------------------------------
+// Gate 11: Deep Semantic Homograph, Linker-Collision & English-Leak Audit
+// ---------------------------------------------------------------------------
+const SEMANTIC_BAN_RE = /(?<![\p{L}\p{M}])(lábing|púlang|niádto|lagì|nínyo|kanínyo|ínyo|ínyong|niána|padúng|padóng|eskór|dolyár|minày|panghitabòng|tagdyés|tagtrés|ikák|pag-kák)(?![\p{L}\p{M}])/iu;
+const GRAMMAR_EN_LEAK_RE = /(?<![\p{L}\p{M}])(fíne|lésson|fár|hópe|ópen|fúss|léss|itéms|makés|román|agó|móve)(?![\p{L}\p{M}])/iu;
+
+for (const row of vocab) {
+  const rank = row[0];
+  const hw = row[1];
+  if (SEMANTIC_BAN_RE.test(hw)) {
+    fail('SEMANTIC_DIACRITIC', `Card #${rank} headword "${hw}" matches banned Wolff diacritic regression`);
+  }
+  for (let i = 6; i < row.length; i++) {
+    if (typeof row[i] !== 'string' || !row[i].includes('||')) continue;
+    const ceb = row[i].split('||')[0];
+    const m = ceb.match(SEMANTIC_BAN_RE);
+    if (m) fail('SEMANTIC_DIACRITIC', `Card #${rank} S${i - 5} contains banned Wolff diacritic token "${m[1]}": ${ceb.slice(0, 80)}`);
+  }
+}
+const expectedSemanticHws = [
+  [220, 'labing'], [827, 'ísa'], [969, 'minay'], [1128, 'gangis'], [1164, 'pulang'],
+  [1672, 'habol'], [1841, 'padung'], [2328, 'bátong'], [2558, 'hálin'], [2670, 'batì'],
+  [4501, 'kupot'], [4629, 'tukò'], [4827, 'eskor'],
+];
+for (const [rank, exp] of expectedSemanticHws) {
+  const got = vocab[rank - 1]?.[1];
+  if (got !== exp) fail('SEMANTIC_HW', `Card #${rank} headword is "${got}", expected Wolff-verified "${exp}"`);
+}
+if (SEMANTIC_BAN_RE.test(grammarSrc)) {
+  const m = grammarSrc.match(SEMANTIC_BAN_RE);
+  fail('GRAMMAR_SEMANTIC', `public/grammar-data.js contains banned Wolff diacritic token "${m[1]}"`);
+}
+if (GRAMMAR_EN_LEAK_RE.test(grammarSrc)) {
+  const m = grammarSrc.match(GRAMMAR_EN_LEAK_RE);
+  fail('GRAMMAR_EN_LEAK', `public/grammar-data.js contains accented English leak "${m[1]}"`);
+}
+if (SEMANTIC_BAN_RE.test(glossSrc)) {
+  const m = glossSrc.match(SEMANTIC_BAN_RE);
+  fail('GLOSS_SEMANTIC', `public/sentence-gloss.js contains banned Wolff diacritic token "${m[1]}"`);
+}
+
+// ---------------------------------------------------------------------------
+// 12. Bunye & Yap (1971) Spoken Grammar + Wolff Diacritic Regression Guard
+// ---------------------------------------------------------------------------
+const BY_CLITICS = '(?:(?:ko|ka|siya|mi|ta|mo|sila|nákò|nímo|níya|námò|nátò|níla|ninyo|pa|na|gyud|jud|man|pod|pud|sad|lang|ra|gihápon|bítaw|diay|ba)\\s+){0,4}';
+const RE_WALA_NIADTO = new RegExp(`(?<![\\p{L}\\p{M}])walà\\s+${BY_CLITICS}(?:niadto|niabot|nikáon|niinom|nilakaw|nisulti|nipalit|miadto|miabot|mikáon|miinom|milakaw|misulti|mipalit)(?![\\p{L}\\p{M}])`, 'iu');
+const RE_PASSIVE_KO = /(?<![\p{L}\p{M}])(?:nakítà|gipalit|gibúhat|gihátag|nadungog|nadunggan|nahuman|nakalimtan|gibása|gidala|gisulat|gihímò|gilútò)\s+ko\s+(?:ang|si|kini|kining|kanà|siya|ka|sila)(?![\p{L}\p{M}])/iu;
+const RE_GUSTO_GEN_AF = /(?<![\p{L}\p{M}])gusto\s+(?:(?:sad|pod|pud|gyud|jud|kaáyo|pa|na|ra|lang|man|ba|untà|bítaw|diay)\s+){0,2}(?:nákò|nímo|níya|námò|nátò|níla)\s+(?:mo|mag|mang|maka|mabúhì|matúlog|malígò)[\p{L}\p{M}-]{0,}(?![\p{L}\p{M}])/iu;
+const RE_NIULI_NO_GRAVE = /(?<![\p{L}\p{M}])(?:ni|mi|mo|naka|maka)úli(?![\p{L}\p{M}])/iu;
+const RE_TAGALOG_MAGUTOM = /(?<![\p{L}\p{M}])(?:magútom|magutom|nagútom|nagutom|maúhaw|mauhaw|sariwang)(?![\p{L}\p{M}])/iu;
+const RE_GI_NOM_OG = /(?<![\p{L}\p{M}])(?:gipalit|gihátag|gidala|gikáon|gihímò|gibúhat|gilútò)\s+(?:silang\s+\p{L}+|sila|kami|kamo|kita|siya|ko|ka)\s+og(?![\p{L}\p{M}])/iu;
+const RE_AYO_GRAVE = /(?<![\p{L}\p{M}])(?:nag-|gi-|gipang-|pag-|mag-)[aá]yò(?![\p{L}\p{M}])/iu;
+const RE_PREPOSED_GEN = /\b(?:ang|sa)\s+(?:nátong|námong|nákong|nímong|níyang|nílang)\b/iu;
+const RE_UNIT3_CORRUPT = /(?<![\p{L}\p{M}])(?:koigsuon|giurog|lumupyò)(?![\p{L}\p{M}])|\bayaw\s+patay\s+sa\b/iu;
+const RE_CEB_ACCENT_LEAK = /(?<![\p{L}\p{M}])(?:bág|kíng|márang|sálad|Bantáyan|kidlatán|lápis|sakyán|Nínong|maíz)(?![\p{L}\p{M}])/u;
+const RE_UNIT4_GRAMMAR = /^Kaáyong\s|\bíya\s+sa\s+íla\b|\bmanágan\s+(?:ko|ka|siya)\b|\bgipistihan\b/iu;
+const RE_UNIT5_GRAMMAR = /\bunsa\s+(?:man\s+ang|may)\s+moingon\b|\bbayà\s+pa\b|^Ming\s|\bsa\s+kanang\b/iu;
+const RE_UNIT5_TL_TYPOS = /\b(?:nukuha|hiningiram|maolsan|dalang kong)\b/iu;
+const RE_RAW_WOLFF_GLOSS = /\/\s*-in-\s+/i;
+
+for (const row of vocab) {
+  const rank = row[0];
+  const hw = row[1];
+  if (RE_NIULI_NO_GRAVE.test(hw)) {
+    fail('WOLFF_ULI_GRAVE', `Card #${rank} headword "${hw}" missing Wolff final glottal stop (úlì)`);
+  }
+  if (hw === 'tagà' && /from|resident|native/i.test(row[4] || '')) {
+    fail('WOLFF_TAGA_FISHHOOK', `Card #${rank} uses "tagà" (fishhook) instead of Wolff "taga" (from/native of)`);
+  }
+  if (RE_RAW_WOLFF_GLOSS.test(row[4] || '')) {
+    fail('RAW_WOLFF_GLOSS', `Card #${rank}(${hw}) EN gloss contains unparsed Wolff affix notation: ${row[4]}`);
+  }
+  for (let i = 6; i <= 8; i++) {
+    if (typeof row[i] !== 'string' || !row[i].includes('||')) continue;
+    const parts = row[i].split('||');
+    const ceb = parts[0];
+    const enTl = `${parts[1] || ''} ${parts[2] || ''}`;
+    const tl = (parts[2] || '').trim();
+    if (RE_WALA_NIADTO.test(ceb)) fail('BY_WALA_FACTUAL', `Card #${rank}(${hw}) S${i - 5} uses factual ni-/mi- after walà: ${ceb}`);
+    if (RE_PASSIVE_KO.test(ceb)) fail('BY_PASSIVE_KO', `Card #${rank}(${hw}) S${i - 5} uses Tagalog nominative ko with passive verb: ${ceb}`);
+    if (RE_GUSTO_GEN_AF.test(ceb)) fail('BY_GUSTO_GEN_AF', `Card #${rank}(${hw}) S${i - 5} uses genitive pronoun with gusto + actor-focus verb: ${ceb}`);
+    if (RE_NIULI_NO_GRAVE.test(ceb)) fail('WOLFF_ULI_GRAVE', `Card #${rank}(${hw}) S${i - 5} missing Wolff final glottal stop on úlì: ${ceb}`);
+    if (RE_TAGALOG_MAGUTOM.test(ceb)) fail('BY_TAGALOG_LEAK', `Card #${rank}(${hw}) S${i - 5} uses Tagalog lexical calque (magútom/sariwang): ${ceb}`);
+    if (RE_GI_NOM_OG.test(ceb)) fail('BY_VOICE_MISMATCH', `Card #${rank}(${hw}) S${i - 5} uses passive gi- with nominative actor + og: ${ceb}`);
+    if (RE_AYO_GRAVE.test(ceb)) fail('WOLFF_AYO_GRAVE', `Card #${rank}(${hw}) S${i - 5} uses spurious grave on áyo (ayò = asking for trouble): ${ceb}`);
+    if (RE_PREPOSED_GEN.test(ceb)) fail('BY_PREPOSED_GEN', `Card #${rank}(${hw}) S${i - 5} uses postposed genitive in preposed position: ${ceb}`);
+    if (RE_UNIT3_CORRUPT.test(ceb)) fail('UNIT3_CORRUPT', `Card #${rank}(${hw}) S${i - 5} contains corrupted Cebuano token/syntax: ${ceb}`);
+    if (RE_CEB_ACCENT_LEAK.test(enTl)) fail('EN_TL_ACCENT_LEAK', `Card #${rank}(${hw}) S${i - 5} leaks accented Cebuano token into EN/TL: ${enTl.trim()}`);
+    if (RE_UNIT4_GRAMMAR.test(ceb)) fail('UNIT4_GRAMMAR', `Card #${rank}(${hw}) S${i - 5} violates Bunye & Yap grammar: ${ceb}`);
+    if (RE_UNIT5_GRAMMAR.test(ceb)) fail('UNIT5_GRAMMAR', `Card #${rank}(${hw}) S${i - 5} violates Bunye & Yap Unit 5 grammar guard: ${ceb}`);
+    if (/^Pala,\s|\bnakaagi\b/iu.test(tl) || RE_UNIT5_TL_TYPOS.test(tl)) fail('TL_LEAK_TYPO', `Card #${rank}(${hw}) S${i - 5} Tagalog leak/typo: ${tl}`);
+  }
+}
+for (const [hw, expectedId] of [
+  ['taga', 'w-t-113'], ['kanang', 'w-kanaq'], ['niánang', 'w-niaxnaq'], ['bayà', 'w-b-1081'],
+  ['morag', 'w-m-774'], ['labing', 'w-labi'], ['kalampósan', 'w-l-387'], ['húlaw', 'w-h-1027'],
+  ['gangis', 'w-g-152'], ['hálin', 'w-h-197'], ['batì', 'w-b-968'], ['atóa', 'w-a-1388'],
+  ['áning', 'w-kini'], ['habol', 'w-habul'], ['lúngag', 'w-l-1400'], ['dáot', 'w-d-371'],
+]) {
+  const idx = vocab.findIndex((v) => v[1] === hw);
+  const gotId = idx >= 0 ? wb.entries[wb.cardMap[idx]]?.id : null;
+  if (gotId !== expectedId) {
+    fail('WOLFF_CARDMAP_REGRESSION', `Card "${hw}" (#${idx + 1}) maps to ${gotId}, expected ${expectedId}`);
+  }
+}
+if (/tagà/iu.test(grammarSrc)) {
+  fail('GRAMMAR_TAGA_FISHHOOK', 'public/grammar-data.js uses "tagà" (fishhook) instead of Wolff origin prefix "taga"');
+}
+
+// ---------------------------------------------------------------------------
+// 13. Zero-Orthographic-Duplication Guard across all 5,000 VOCAB cards
+// ---------------------------------------------------------------------------
+const ALLOW_MINIMAL_PAIR_KEYS = new Set([
+  'ug', 'basa', 'wala', 'pari', 'basi', 'kana', 'kunu', 'tabang', 'punu', 'punuan',
+  'tuu', 'pisu', 'tuyu', 'ahinsya', 'luya', 'pusu', 'pananaw', 'atua', 'gilayun',
+  'dyus', 'usu', 'panid', 'tunu', 'maguna', 'ligung', 'dagum', 'nigu', 'patu',
+]);
+const foldDupeKey = (s) =>
+  String(s || '')
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+    .replace(/['\u2019\- ]/g, '')
+    .replace(/o/g, 'u')
+    .replace(/e/g, 'i')
+    .replace(/uw/g, 'w')
+    .replace(/iy/g, 'y');
+
+const dupeBuckets = new Map();
+for (const row of vocab) {
+  const fk = foldDupeKey(row[1]);
+  if (!dupeBuckets.has(fk)) dupeBuckets.set(fk, []);
+  dupeBuckets.get(fk).push([row[0], row[1]]);
+}
+for (const [fk, arr] of dupeBuckets.entries()) {
+  if (arr.length <= 1) continue;
+  if (ALLOW_MINIMAL_PAIR_KEYS.has(fk) && arr.length === 2) continue;
+  fail('VOCAB_DUPLICATE', `Orthographic duplicate group "${fk}": ${arr.map(([r, w]) => `#${r} ${w}`).join(', ')}`);
 }
 
 // ---------------------------------------------------------------------------

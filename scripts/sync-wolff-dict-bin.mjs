@@ -11,6 +11,8 @@
 import fs from "fs";
 import zlib from "zlib";
 import { execSync } from "child_process";
+import { REPLACEMENTS_PART_1 } from "./data/dedupe-replacements-part1.mjs";
+import { REPLACEMENTS_PART_2 } from "./data/dedupe-replacements-part2.mjs";
 
 const INDEX_HTML_PATH = "public/index.html";
 const DICT_BIN_PATH = "public/wolff-dict.bin";
@@ -117,6 +119,12 @@ const EXPLICIT_BY_HEADWORD = {
   "kumusta": "w-kumusta",
   "kon": "w-kun",
   "usa'g": "w-usa",
+  "taga": "w-t-113",
+  "kanang": "w-kanaq",
+  "niánang": "w-niaxnaq",
+  "bayà": "w-b-1081",
+  "morag": "w-m-774",
+  "murag": "w-m-774",
 
   // Lessons 1-10 promoted / demoted / newly added cards
   "maáyo": "w-m-7",
@@ -228,7 +236,47 @@ const EXPLICIT_BY_HEADWORD = {
   "kamálig": "w-k-440",
   "mangingisdà": "w-i-697",
   "mananagat": "w-d-33",
+
+  // All-5,000 Wolff counter-check cardMap fixes & standardized headwords
+  "labing": "w-labi",
+  "kalampósan": "w-l-387",
+  "húlaw": "w-h-1027",
+  "gangis": "w-g-152",
+  "hálin": "w-h-197",
+  "batì": "w-b-968",
+  "atóa": "w-a-1388",
+  "áning": "w-kini",
+  "ing": "w-ingun2",
+  "habol": "w-habul",
+  "lúngag": "w-l-1400",
+  "dáot": "w-d-371",
+  "eskwelahan": "w-i-783",
+  "tuwalya": "w-t-1647",
+  "gyud": "w-g-294",
+  "gisulat": "w-sulat",
+  "násod": "w-n-70",
+  "buok": "w-b-2234",
+  "banyo": "w-b-780",
+  "laki": "w-laki",
+  "pulis": "w-pulis",
+  "matahom": "w-t-238",
+  "negosyo": "w-nigusyu",
+  "takos": "w-takus",
+  "tígom": "w-t-997",
+  "gwápa": "w-g-655",
+  "pagláom": "w-l-683",
+  "sikwáte": "w-sikwaxti",
+  "nakahunàhúnà": "w-hunaqhuxnaq",
+  "lángob": "w-l-487",
+  "moinom": "w-i-603",
+  "hilomon": "w-h-695",
+  "lamían": "w-l-355",
 };
+
+// Pin all 240 deduplication replacement entries directly to their verified Wolff IDs
+for (const [, hw, wid] of [...REPLACEMENTS_PART_1, ...REPLACEMENTS_PART_2]) {
+  EXPLICIT_BY_HEADWORD[hw] = wid;
+}
 
 // Headwords where Wolff has NO authentic matching entry (only unrelated homographs like siklat/sulíut/púnung/tuna/múmu)
 const FORCE_SUP_HEADWORDS = new Set([
