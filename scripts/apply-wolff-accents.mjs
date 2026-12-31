@@ -863,6 +863,38 @@ function resolveHomograph(folded, origLower, ctx) {
     case 'iskur': return 'iskur';
     case 'dulyar': return 'dulyar';
     case 'minay': return 'minay';
+    // Deep Audit v5 Wolff homograph disambiguations (19 roots + punuan)
+    case 'biya': return 'bíyà';
+    case 'tagak': return /\b(abaca|strand|fiber)\b/.test(en) ? 'tagak' : 'tágak';
+    case 'hagu': return /\b(disgust|ugh|yuck)\b/.test(en) ? 'hagu' : 'hágù';
+    case 'tapul': return /\b(purple|violet|ube|rice|root crop|sticky)\b/.test(en) ? 'tapul' : 'tápul';
+    case 'ulus': return 'ulus';
+    case 'lubag': return /\b(change the topic|change topic)\b/.test(en) ? 'lubag' : 'lúbag';
+    case 'palid': return /\b(sheet|page|leaf|paper|metal sheet)\b/.test(en) && !/\b(blow|wind|breeze|gust|scatter)\b/.test(en) ? 'palid' : 'pálid';
+    case 'layaw': return 'láyaw';
+    case 'bunut': return /\b(husk|coconut husk|shell|scrub)\b/.test(en) && !/\b(pull|uproot|pluck|draw|weed|tooth)\b/.test(en) ? 'bunut' : 'búnut';
+    case 'lukun': return /\b(shrimp|prawn)\b/.test(en) && !/\b(coil|curl|roll|rope|snake)\b/.test(en) ? 'lukun' : 'lúkun';
+    case 'agum': return 'águm';
+    case 'apud': return /\b(astringent|tart|unripe)\b/.test(en) ? 'apud' : 'ápud';
+    case 'bubu': return /\b(stupid|idiotic|dumb|foolish)\b/.test(en) && !/\b(pour|water|plant|spill|empty|bucket)\b/.test(en) ? 'búbu' : 'bùbù';
+    case 'halu': {
+      if (/\b(monitor lizard|lizard|reptile)\b/.test(en)) return 'halu';
+      if (/\b(loose|loosely|wobbly)\b/.test(en)) return 'halù';
+      return 'hálù';
+    }
+    case 'pasa': return /\b(binder|infant|iron|press clothes)\b/.test(en) ? 'pasa' : 'pása';
+    case 'puga': return /\b(escape|flee|prison|jail|fugitive)\b/.test(en) && !/\b(squeeze|wring|juice|calamansi|lemon|coconut)\b/.test(en) ? 'púga' : 'pugà';
+    case 'tala': {
+      if (/\b(let's go|come on)\b/.test(en)) return 'tala';
+      if (/\b(depression|dimple|dent)\b/.test(en)) return 'talà';
+      return 'tálà';
+    }
+    case 'kuraw': return /\b(starv|famine|fence|corral)\b/.test(en) && !/\b(stir|mix|agitate|spoon|ladle|soup|porridge)\b/.test(en) ? 'kuraw' : 'kúraw';
+    case 'sipit': return /\b(earwig|insect|bug)\b/.test(en) && !/\b(carry|arm|pinch|clip|clamp|tongs|clothespin)\b/.test(en) ? 'sipit' : 'sípit';
+    case 'punuan': {
+      if (/\b(fill|filled|add|bottle|pot|container|water|flower)\b/.test(en) && !/\b(trunk|tree|base|chief|shade|mango)\b/.test(en)) return 'punuán';
+      return 'punúan';
+    }
     default:
       return null;
   }

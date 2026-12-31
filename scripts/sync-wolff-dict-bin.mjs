@@ -13,6 +13,7 @@ import zlib from "zlib";
 import { execSync } from "child_process";
 import { REPLACEMENTS_PART_1 } from "./data/dedupe-replacements-part1.mjs";
 import { REPLACEMENTS_PART_2 } from "./data/dedupe-replacements-part2.mjs";
+import { WOLFF_REPLACEMENTS } from "./audit-v5-replacements.mjs";
 
 const INDEX_HTML_PATH = "public/index.html";
 const DICT_BIN_PATH = "public/wolff-dict.bin";
@@ -271,11 +272,123 @@ const EXPLICIT_BY_HEADWORD = {
   "moinom": "w-i-603",
   "hilomon": "w-h-695",
   "lamían": "w-l-355",
+
+  // Deep Audit v5: Contracted & linked word Wolff dictionary links (all verified native Wolff 1972 entries)
+  "murag": "w-mau",
+  "mura": "w-mau",
+  "kanang": "w-kanaq",
+  "niánang": "w-niaxnaq",
+  "ánang": "w-a-826",
+  "áning": "w-kini",
+  "áni": "w-kini",
+  "kitang": "w-kita",
+  "kato": "w-k-968",
+  "tong": "w-t-1638",
+  "bang": "w-b-0",
+  "dà": "w-daq",
+  "bátang": "w-b-942",
+  "sámang": "w-saxma",
+  "susamang": "w-saxma",
+  "tungang": "w-t-1959",
+  "layong": "w-layuq",
+  "atóa": "w-a-1388",
+  "atóang": "w-a-1388",
+  "dirà": "w-dihaq",
+  "tána": "w-tala",
+  "gud": "w-ugud",
+  "táwon": "w-intaxwun",
+  "sad": "w-usab",
+  "nasad": "w-usab",
+  "pud": "w-upud",
+  "napod": "w-upud",
+  "gyud": "w-g-294",
+  "najud": "w-g-294",
+  "dara": "w-adixa",
+  "paman": "w-pa",
+  "palang": "w-laxmang",
+  "gihápoy": "w-g-313",
+  "dáyoy": "w-daxyun",
+  "mána": "w-h-1073",
+  "maypa": "w-axyu",
+  "kaáyong": "w-axyu",
+  "nímog": "w-n-212",
+  "mog": "w-kamu",
+  "silas": "w-sila",
+  "ingana": "w-ingun",
+  "ingánì": "w-ingun",
+  "padung": "w-duxlung",
+  "sakto": "w-iksaktu",
+  "saktong": "w-iksaktu",
+  "batì'g": "w-b-968",
+  "karáang": "w-k-705",
+  "tanang": "w-t-589",
+  "ubang": "w-uban",
+  "kan-a": "w-kaxun",
+  "lig-ong": "w-l-857",
+  "miáging": "w-a-228",
+  "nangáging": "w-a-228",
+  "pamaaging": "w-a-228",
+  "mamahímong": "w-h-729",
+  "magkúyog": "w-k-2250",
+  "mokúyog": "w-k-2250",
+  "mikúyog": "w-k-2250",
+  "makigtinabangay": "w-t-24",
+  "minugbò": "w-mubuq",
+  "buluhaton": "w-buxhat",
+  "managsúon": "w-i-104",
+  "kamandúan": "w-m-186",
+  "mapahiyúmon": "w-pahiyum",
+  "kabalo": "w-balu",
+  "marika": "w-m-319",
+  "kas-a": "w-k-851",
+  "tan": "w-t-586",
+  "dong": "w-d-989",
+  "day": "w-d-387",
+  "ma": "w-m-0",
+  "sus": "w-s-1924",
+  // Deep Audit v5: Non-contracted wrong-homograph Wolff cardMap fixes
+  "áling": "w-a-484",
+  "punóan": "w-puxnuq",
+  "punuán": "w-p-1929",
+  "úlì": "w-uxliq",
+  "okay": "w-u-151",
+  "paháyag": "w-h-548",
+  "gipaháyag": "w-h-548",
+  "paníngog": "w-tixngug",
+  "ipaníngog": "w-tixngug",
+  "kangitngit": "w-n-154",
+  "báse": "w-b-887",
+  "basehánan": "w-b-887",
+  "nakabáse": "w-b-887",
+  "gibaséhan": "w-b-887",
+  "ibutang": "w-butang",
+  "makakità": "w-kixtaq",
+  "pagkakità": "w-kixtaq",
+  "kakità": "w-kixtaq",
+  "línaw": "w-lixnaw",
+  "pinta": "w-p-1137",
+  "palamboon": "w-lambuq",
 };
 
-// Pin all 240 deduplication replacement entries directly to their verified Wolff IDs
+// Pin all 240 d9aaa82 deduplication replacement entries directly to their verified Wolff IDs
 for (const [, hw, wid] of [...REPLACEMENTS_PART_1, ...REPLACEMENTS_PART_2]) {
   EXPLICIT_BY_HEADWORD[hw] = wid;
+}
+// Pin all Audit v5 replacement entries directly to their verified Wolff IDs
+for (const rep of WOLFF_REPLACEMENTS) {
+  if (!Object.prototype.hasOwnProperty.call(EXPLICIT_BY_HEADWORD, rep.hw)) {
+    EXPLICIT_BY_HEADWORD[rep.hw] = rep.wolffId;
+  }
+}
+
+// Safe plain-key fallback for non-minimal-pair explicit overrides so accent refinements never break links
+const MINIMAL_PAIR_PLAIN = new Set(["basa", "wala", "tuo", "puno", "punuan", "piso", "ani", "bati", "sama", "tunga", "layo", "linaw"]);
+const EXPLICIT_BY_PLAIN = new Map();
+for (const [k, v] of Object.entries(EXPLICIT_BY_HEADWORD)) {
+  const pl = stripD(k).toLowerCase();
+  if (!MINIMAL_PAIR_PLAIN.has(pl) && !EXPLICIT_BY_PLAIN.has(pl)) {
+    EXPLICIT_BY_PLAIN.set(pl, v);
+  }
 }
 
 // Headwords where Wolff has NO authentic matching entry (only unrelated homographs like siklat/sulíut/púnung/tuna/múmu)
@@ -293,7 +406,7 @@ const FORCE_SUP_HEADWORDS = new Set([
   "kaponóngan",
   "túna",
   "momò",
-  "mána",
+  "amboy",
   "Iligan",
 ]);
 
@@ -361,12 +474,14 @@ for (let i = 0; i < vocab.length; i++) {
     continue;
   }
 
-  if (Object.prototype.hasOwnProperty.call(EXPLICIT_BY_HEADWORD, hw)) {
-    const targetId = EXPLICIT_BY_HEADWORD[hw];
-    if (!entryById.has(targetId)) {
-      throw new Error(`Explicit Wolff entry ${targetId} for "${hw}" (#${rank}) not found in wolff-dict.bin!`);
+  const explicitTarget =
+    (Object.prototype.hasOwnProperty.call(EXPLICIT_BY_HEADWORD, hw) && EXPLICIT_BY_HEADWORD[hw]) ||
+    EXPLICIT_BY_PLAIN.get(stripD(hw).toLowerCase());
+  if (explicitTarget) {
+    if (!entryById.has(explicitTarget)) {
+      throw new Error(`Explicit Wolff entry ${explicitTarget} for "${hw}" (#${rank}) not found in wolff-dict.bin!`);
     }
-    cardMapIds[i] = targetId;
+    cardMapIds[i] = explicitTarget;
     explicitNativeCount++;
     continue;
   }

@@ -491,7 +491,8 @@ if (!Array.isArray(wb.cardMap) || wb.cardMap.length !== 5000) {
     'ánà': 'w-a-826',
     'tag': 'w-t-109',
     'ming': 'w-kami',
-    'mora': 'w-m-774',
+    'mura': 'w-mau',
+    'murag': 'w-mau',
     'bukubuko': 'w-b-1771',
     'sákong': 'w-aku',
     // Deep Audit v4 verified Wolff targets
@@ -705,7 +706,7 @@ for (const row of vocab) {
   }
 }
 const expectedSemanticHws = [
-  [220, 'labing'], [827, 'ísa'], [969, 'minay'], [1128, 'gangis'], [1164, 'pulang'],
+  [220, 'labing'], [827, 'ísa'], [1128, 'gangis'], [1164, 'pulang'],
   [1672, 'habol'], [1841, 'padung'], [2328, 'bátong'], [2558, 'hálin'], [2670, 'batì'],
   [4501, 'kupot'], [4629, 'tukò'], [4827, 'eskor'],
 ];
@@ -780,14 +781,47 @@ for (const row of vocab) {
 }
 for (const [hw, expectedId] of [
   ['taga', 'w-t-113'], ['kanang', 'w-kanaq'], ['niánang', 'w-niaxnaq'], ['bayà', 'w-b-1081'],
-  ['morag', 'w-m-774'], ['labing', 'w-labi'], ['kalampósan', 'w-l-387'], ['húlaw', 'w-h-1027'],
-  ['gangis', 'w-g-152'], ['hálin', 'w-h-197'], ['batì', 'w-b-968'], ['atóa', 'w-a-1388'],
-  ['áning', 'w-kini'], ['habol', 'w-habul'], ['lúngag', 'w-l-1400'], ['dáot', 'w-d-371'],
+  ['murag', 'w-mau'], ['mura', 'w-mau'], ['labing', 'w-labi'], ['kalampósan', 'w-l-387'], ['húlaw', 'w-h-1027'],
+  ['gangis', 'w-g-152'], ['hálin', 'w-h-197'], ['batì', 'w-b-968'], ['atóa', 'w-a-1388'], ['atóang', 'w-a-1388'],
+  ['áning', 'w-kini'], ['áni', 'w-kini'], ['ánang', 'w-a-826'], ['habol', 'w-habul'], ['lúngag', 'w-l-1400'], ['dáot', 'w-d-371'],
+  ['kitang', 'w-kita'], ['kato', 'w-k-968'], ['tong', 'w-t-1638'], ['bang', 'w-b-0'], ['dà', 'w-daq'],
+  ['bátang', 'w-b-942'], ['sámang', 'w-saxma'], ['tungang', 'w-t-1959'], ['layong', 'w-layuq'], ['dirà', 'w-dihaq'],
+  ['tána', 'w-tala'], ['gud', 'w-ugud'], ['táwon', 'w-intaxwun'], ['sad', 'w-usab'], ['pud', 'w-upud'], ['gyud', 'w-g-294'],
+  ['dara', 'w-adixa'], ['maypa', 'w-axyu'], ['mána', 'w-h-1073'], ['palang', 'w-laxmang'], ['paman', 'w-pa'],
+  ['sakto', 'w-iksaktu'], ['marika', 'w-m-319'], ['kas-a', 'w-k-851'], ['tan', 'w-t-586'], ['áling', 'w-a-484'],
+  ['punóan', 'w-puxnuq'], ['punuán', 'w-p-1929'], ['okay', 'w-u-151'], ['paháyag', 'w-h-548'], ['gipaháyag', 'w-h-548'],
+  ['paníngog', 'w-tixngug'], ['ipaníngog', 'w-tixngug'], ['kangitngit', 'w-n-154'],
+  ['báse', 'w-b-887'], ['basehánan', 'w-b-887'], ['nakabáse', 'w-b-887'], ['gibaséhan', 'w-b-887'],
+  ['ibutang', 'w-butang'], ['makakità', 'w-kixtaq'], ['línaw', 'w-lixnaw'], ['pinta', 'w-p-1137'], ['palamboon', 'w-lambuq'],
 ]) {
   const idx = vocab.findIndex((v) => v[1] === hw);
   const gotId = idx >= 0 ? wb.entries[wb.cardMap[idx]]?.id : null;
   if (gotId !== expectedId) {
     fail('WOLFF_CARDMAP_REGRESSION', `Card "${hw}" (#${idx + 1}) maps to ${gotId}, expected ${expectedId}`);
+  }
+}
+for (const [hw, expectedPill] of Object.entries({
+  murag: 'mau ra ug',
+  mura: 'mau ra',
+  tána: 'tala na',
+  gud: 'ugud',
+  táwon: 'intáwun',
+  sad: 'usab',
+  pud: 'upud',
+  gyud: 'gayud',
+  dì: 'dílì',
+  sakto: 'iksaktu',
+  marika: 'umari ka',
+  'kas-a': 'kanus-a',
+  maypa: 'maáyu + pa',
+  mána: 'human + na',
+  palang: 'pa + lámang',
+})) {
+  const card = vocab.find((v) => v[1] === hw);
+  if (!card) {
+    fail('WOLFF_PILL', `Contracted card "${hw}" not found in VOCAB`);
+  } else if (!String(card[4] || '').includes(expectedPill)) {
+    fail('WOLFF_PILL', `Card "${hw}" (#${card[0]}) EN pill missing Wolff uncontracted form "${expectedPill}": ${card[4]}`);
   }
 }
 if (/tagà/iu.test(grammarSrc)) {
@@ -799,7 +833,7 @@ if (/tagà/iu.test(grammarSrc)) {
 // ---------------------------------------------------------------------------
 const ALLOW_MINIMAL_PAIR_KEYS = new Set([
   'ug', 'basa', 'wala', 'pari', 'basi', 'kana', 'kunu', 'tabang', 'punu', 'punuan',
-  'tuu', 'pisu', 'tuyu', 'ahinsya', 'luya', 'pusu', 'pananaw', 'atua', 'gilayun',
+  'tuu', 'pisu', 'tuyu', 'ahinsya', 'luya', 'pusu', 'atua', 'gilayun',
   'dyus', 'usu', 'panid', 'tunu', 'maguna', 'ligung', 'dagum', 'nigu', 'patu',
 ]);
 const foldDupeKey = (s) =>
@@ -823,6 +857,15 @@ for (const [fk, arr] of dupeBuckets.entries()) {
   if (arr.length <= 1) continue;
   if (ALLOW_MINIMAL_PAIR_KEYS.has(fk) && arr.length === 2) continue;
   fail('VOCAB_DUPLICATE', `Orthographic duplicate group "${fk}": ${arr.map(([r, w]) => `#${r} ${w}`).join(', ')}`);
+}
+const BANNED_CONTRACTED_DUPS = new Set([
+  'morag', 'mora', 'gyod', 'gayud', 'jud', 'pod', 'okey', 'intawn', 'intan',
+  'guwapa', 'guwapo', 'tiguwang', 'suwat', 'huwat', 'kabawo', 'minay', 'din-a', 'katong', 'ining', 'pananaw',
+]);
+for (const row of vocab) {
+  if (BANNED_CONTRACTED_DUPS.has(strip(row[1]))) {
+    fail('CONTRACTED_DUPLICATE', `#${row[0]} "${row[1]}" is a removed contracted/spelling duplicate`);
+  }
 }
 
 // ---------------------------------------------------------------------------
