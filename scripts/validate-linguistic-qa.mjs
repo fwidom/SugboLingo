@@ -456,7 +456,7 @@ if (!Array.isArray(wb.cardMap) || wb.cardMap.length !== 5000) {
     'ákong': 'w-aku',
     'way': 'w-walaq',
     'huwébes': 'w-h-1259',
-    'nímong': 'w-ixmu',
+    'nímong': 'w-ikaw',
     'lakaw': 'w-l-257',
     'gipangáyò': 'w-k-1067',
     'manáog': 'w-xxnaxug',
@@ -473,7 +473,7 @@ if (!Array.isArray(wb.cardMap) || wb.cardMap.length !== 5000) {
     // Deep Audit v3 & v3.1 homograph targets
     'tálì': 'w-taxliq2',
     'sáko': 'w-s-227',
-    'tika': 'w-t-1014',
+    'tika': 'w-ikaw',
     'abága': 'w-abaxga',
     'púli': 'w-puxli',
     'puyò': 'w-p-2145',
@@ -488,7 +488,7 @@ if (!Array.isArray(wb.cardMap) || wb.cardMap.length !== 5000) {
     'lambò': 'w-lambuq',
     'úlì': 'w-uxliq',
     'karong': 'w-karun',
-    'ánà': 'w-a-826',
+    'ánà': 'w-kanaq',
     'tag': 'w-t-109',
     'ming': 'w-kami',
     'mura': 'w-mau',
@@ -780,19 +780,23 @@ for (const row of vocab) {
   }
 }
 for (const [hw, expectedId] of [
-  ['taga', 'w-t-113'], ['kanang', 'w-kanaq'], ['niánang', 'w-niaxnaq'], ['bayà', 'w-b-1081'],
+  ['taga', 'w-t-113'], ['kanang', 'w-kanaq'], ['niánang', 'w-kanaq'], ['bayà', 'w-b-1081'],
   ['murag', 'w-mau'], ['mura', 'w-mau'], ['labing', 'w-labi'], ['kalampósan', 'w-l-387'], ['húlaw', 'w-h-1027'],
-  ['gangis', 'w-g-152'], ['hálin', 'w-h-197'], ['batì', 'w-b-968'], ['atóa', 'w-a-1388'], ['atóang', 'w-a-1388'],
-  ['áning', 'w-kini'], ['áni', 'w-kini'], ['ánang', 'w-a-826'], ['habol', 'w-habul'], ['lúngag', 'w-l-1400'], ['dáot', 'w-d-371'],
-  ['kitang', 'w-kita'], ['kato', 'w-k-968'], ['tong', 'w-t-1638'], ['bang', 'w-b-0'], ['dà', 'w-daq'],
+  ['gangis', 'w-g-152'], ['hálin', 'w-h-197'], ['batì', 'w-b-968'], ['atóa', 'w-kita'], ['atóang', 'w-kita'],
+  ['áning', 'w-kini'], ['áni', 'w-kini'], ['ánang', 'w-kanaq'], ['habol', 'w-habul'], ['lúngag', 'w-l-1400'], ['dáot', 'w-d-371'],
+  ['kitang', 'w-kita'], ['kato', 'w-kadtu'], ['tong', 'w-kadtu'], ['bang', 'w-b-0'], ['dà', 'w-daq'],
   ['bátang', 'w-b-942'], ['sámang', 'w-saxma'], ['tungang', 'w-t-1959'], ['layong', 'w-layuq'], ['dirà', 'w-dihaq'],
   ['tána', 'w-tala'], ['gud', 'w-ugud'], ['táwon', 'w-intaxwun'], ['sad', 'w-usab'], ['pud', 'w-upud'], ['gyud', 'w-g-294'],
   ['dara', 'w-adixa'], ['maypa', 'w-axyu'], ['mána', 'w-h-1073'], ['palang', 'w-laxmang'], ['paman', 'w-pa'],
-  ['sakto', 'w-iksaktu'], ['marika', 'w-m-319'], ['kas-a', 'w-k-851'], ['tan', 'w-t-586'], ['áling', 'w-a-484'],
+  ['sakto', 'w-iksaktu'], ['marika', 'w-ari'], ['kas-a', 'w-kanus-a'], ['tan', 'w-t-586'], ['áling', 'w-a-484'],
   ['punóan', 'w-puxnuq'], ['punuán', 'w-p-1929'], ['okay', 'w-u-151'], ['paháyag', 'w-h-548'], ['gipaháyag', 'w-h-548'],
   ['paníngog', 'w-tixngug'], ['ipaníngog', 'w-tixngug'], ['kangitngit', 'w-n-154'],
   ['báse', 'w-b-887'], ['basehánan', 'w-b-887'], ['nakabáse', 'w-b-887'], ['gibaséhan', 'w-b-887'],
   ['ibutang', 'w-butang'], ['makakità', 'w-kixtaq'], ['línaw', 'w-lixnaw'], ['pinta', 'w-p-1137'], ['palamboon', 'w-lambuq'],
+  // Direct dereferenced non-stub targets
+  ['mga', 'w-manga'], ['ka', 'w-ikaw'], ['maáyo', 'w-axyu'], ['ko', 'w-aku'], ['ílang', 'w-sila'],
+  ['níya', 'w-siya'], ['kaníya', 'w-siya'], ['igsóon', 'w-xxsuxun'], ['sud-an', 'w-sulaq'], ['tag-as', 'w-taas'],
+  ['abri', 'w-abli'], ['kawhaan', 'w-duha'], ['paságad', 'w-s-84'], ['umágad', 'w-a-190'],
 ]) {
   const idx = vocab.findIndex((v) => v[1] === hw);
   const gotId = idx >= 0 ? wb.entries[wb.cardMap[idx]]?.id : null;
@@ -865,6 +869,32 @@ const BANNED_CONTRACTED_DUPS = new Set([
 for (const row of vocab) {
   if (BANNED_CONTRACTED_DUPS.has(strip(row[1]))) {
     fail('CONTRACTED_DUPLICATE', `#${row[0]} "${row[1]}" is a removed contracted/spelling duplicate`);
+  }
+}
+
+// ---------------------------------------------------------------------------
+// 14. Zero Cross-Reference Stub Card Links across all 5,000 VOCAB cards
+// ---------------------------------------------------------------------------
+const isWolffXrefStubSense = (t) => {
+  const s = String(t || '').trim();
+  if (!s) return true;
+  if (/^see\s+[a-z*\-\u00c0-\u024f₀-₉]+(?:\s*\([^)]*\))?(?:,\s*[a-z0-9\-.]+)?\.?$/i.test(s)) return true;
+  if (/^=\s*[a-z*\-\u00c0-\u024f₀-₉\s]+(?:\([^)]*\))?(?:,\s*[a-z0-9\-.]+)?\.?$/i.test(s)) return true;
+  if (/^(?:short\s+for|abbreviation\s+for|fast\s+speech\s+for|contraction\s+for|var\.?\s+of|variant\s+of|cf\.?\s)\s+/i.test(s) && s.length < 75) return true;
+  return false;
+};
+for (let i = 0; i < vocab.length; i++) {
+  const e = wb.entries[wb.cardMap[i]];
+  if (!e) continue;
+  if (e.xr) {
+    fail('CARDMAP_XREF_STUB', `Card #${i + 1} "${vocab[i][1]}" points to cross-ref stub ${e.id} [${e.hw}] (xr=${e.xr.l})`);
+    continue;
+  }
+  const senses = (e.sec || []).flatMap((sec) => (sec.g || []).flatMap((g) => g.s || []));
+  const hasRealContent = senses.some((s) => !isWolffXrefStubSense(s.t) || (s.ex && s.ex.length > 0));
+  if (!hasRealContent) {
+    const preview = senses.map((s) => s.t).join(' | ').slice(0, 80);
+    fail('CARDMAP_SEE_STUB', `Card #${i + 1} "${vocab[i][1]}" points to stub entry ${e.id} [${e.hw}]: "${preview}"`);
   }
 }
 
