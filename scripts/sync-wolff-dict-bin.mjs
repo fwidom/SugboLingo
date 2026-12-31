@@ -10,6 +10,7 @@
 
 import fs from "fs";
 import zlib from "zlib";
+import { execSync } from "child_process";
 
 const INDEX_HTML_PATH = "public/index.html";
 const DICT_BIN_PATH = "public/wolff-dict.bin";
@@ -38,6 +39,31 @@ if (vocab.length !== 5000) throw new Error(`Expected 5000 VOCAB cards, got ${voc
 const wb = JSON.parse(zlib.gunzipSync(fs.readFileSync(DICT_BIN_PATH)).toString("utf8"));
 if (!Array.isArray(wb.entries) || !Array.isArray(wb.cardMap) || wb.cardMap.length !== 5000) {
   throw new Error("Unexpected wolff-dict.bin structure");
+}
+
+// Build swap-safe headword -> previous Wolff entry ID lookup from git HEAD's VOCAB + cardMap
+const prevIdByExactHw = new Map();
+const prevIdByPlainHw = new Map();
+try {
+  const headHtml = execSync("git show HEAD:public/index.html", { maxBuffer: 50 * 1024 * 1024 }).toString("utf8");
+  const hm = headHtml.match(/const VOCAB_GZ_B64 = "([^"]+)";/);
+  if (hm) {
+    const headVocab = JSON.parse(zlib.gunzipSync(Buffer.from(hm[1], "base64")).toString("utf8"));
+    const headDictBin = execSync("git show HEAD:public/wolff-dict.bin", { maxBuffer: 50 * 1024 * 1024 });
+    const headWb = JSON.parse(zlib.gunzipSync(headDictBin).toString("utf8"));
+    for (let i = 0; i < headVocab.length && i < headWb.cardMap.length; i++) {
+      const idx = headWb.cardMap[i];
+      const entry = idx >= 0 ? headWb.entries[idx] : null;
+      if (!entry) continue;
+      const oldHw = String(headVocab[i][1] || "");
+      prevIdByExactHw.set(oldHw.toLowerCase(), entry.id);
+      if (!prevIdByPlainHw.has(stripD(oldHw).toLowerCase())) {
+        prevIdByPlainHw.set(stripD(oldHw).toLowerCase(), entry.id);
+      }
+    }
+  }
+} catch (_) {
+  // Fallback to current wb.cardMap if git HEAD unavailable
 }
 
 // Track current cardMap targets by stable entry ID
@@ -90,6 +116,7 @@ const EXPLICIT_BY_HEADWORD = {
   "óo": "w-uxu",
   "kumusta": "w-kumusta",
   "kon": "w-kun",
+  "usa'g": "w-usa",
 
   // Lessons 1-10 promoted / demoted / newly added cards
   "maáyo": "w-m-7",
@@ -170,6 +197,37 @@ const EXPLICIT_BY_HEADWORD = {
   "mura": "w-m-774",
   "bukubuko": "w-b-1771",
   "sákong": "w-aku",
+
+  // Deep Audit v4 verified Wolff entries (17 replacements + harmonized homographs)
+  "lawod": "w-lawud",
+  "kural": "w-kural",
+  "katre": "w-k-960",
+  "milya": "w-m-543",
+  "hulaw": "w-h-1027",
+  "binignit": "w-binignit",
+  "bagol": "w-bagul",
+  "lúok": "w-l-1553",
+  "banyera": "w-b-779",
+  "kilomkílom": "w-k-1158",
+  "kagubkob": "w-k-182",
+  "alingugngog": "w-alingugngug",
+  "báling": "w-baxling",
+  "lampin": "w-l-380",
+  "píang": "w-p-898",
+  "kúna": "w-k-1828",
+  "pungkò": "w-p-1881",
+  "latò": "w-latuq",
+  "áda": "w-a-129",
+  "bág": "w-b-58",
+  "kíng": "w-k-1201",
+  "márang": "w-maxrang",
+  "sálad": "w-s-255",
+  "paglabay": "w-l-43",
+  "duol": "w-d-1079",
+  "tunob": "w-t-2009",
+  "kamálig": "w-k-440",
+  "mangingisdà": "w-i-697",
+  "mananagat": "w-d-33",
 };
 
 // Headwords where Wolff has NO authentic matching entry (only unrelated homographs like siklat/sulíut/púnung/tuna/múmu)
@@ -188,7 +246,7 @@ const FORCE_SUP_HEADWORDS = new Set([
   "túna",
   "momò",
   "mána",
-  "pilay",
+  "Iligan",
 ]);
 
 function makeSupplementalEntry(card) {
@@ -241,6 +299,7 @@ function makeSupplementalEntry(card) {
 const newSupById = new Map();
 let explicitNativeCount = 0;
 let forcedSupCount = 0;
+let preservedByHwCount = 0;
 
 for (let i = 0; i < vocab.length; i++) {
   const card = vocab[i];
@@ -264,13 +323,31 @@ for (let i = 0; i < vocab.length; i++) {
     continue;
   }
 
-  // If currently pointing to a w-sup-* from a DIFFERENT rank (e.g. after swap) or stale w-sup, regenerate cleanly
-  const curId = cardMapIds[i];
-  if (curId && curId.startsWith("w-sup-")) {
-    const sup = makeSupplementalEntry(card);
-    newSupById.set(sup.id, sup);
-    cardMapIds[i] = sup.id;
+  // Resolve swap-safely via git HEAD's headword -> Wolff ID mapping
+  const prevId =
+    prevIdByExactHw.get(hw.toLowerCase()) ||
+    prevIdByPlainHw.get(stripD(hw).toLowerCase()) ||
+    cardMapIds[i];
+
+  if (prevId && !prevId.startsWith("w-sup-") && entryById.has(prevId)) {
+    cardMapIds[i] = prevId;
+    preservedByHwCount++;
+    continue;
   }
+
+  // Check if there is an exact native Wolff entry by folded headword before creating supplemental
+  const fk = foldWolff(hw);
+  const nativeHits = nativeEntriesByFold.get(fk);
+  if (nativeHits && nativeHits.length === 1 && !nativeHits[0].xr) {
+    cardMapIds[i] = nativeHits[0].id;
+    preservedByHwCount++;
+    continue;
+  }
+
+  // Otherwise generate fresh clean supplemental entry for this rank (with zero synthetic conjugations)
+  const sup = makeSupplementalEntry(card);
+  newSupById.set(sup.id, sup);
+  cardMapIds[i] = sup.id;
 }
 
 const referencedSupIds = new Set(cardMapIds.filter((id) => id && id.startsWith("w-sup-")));

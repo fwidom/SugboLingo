@@ -211,18 +211,30 @@ function resolveHomograph(folded, origLower, ctx) {
     case 'wala': {
       // walà (none / not / lost) vs wala (left side/direction — final stress, no glottal per Wolff)
       if (isCardHead) return /\bleft\b/.test(en) && !/\b(no|not|none|without|nothing|did not|didn't)\b/.test(en) ? 'wala' : 'walà';
-      if (/^(sa|ang|to|liko|liso|kamot|kilid|bahin|dapit|banda|iyang|akong|imong|atong|among|ilang)$/.test(prev) && /\bleft\b/.test(en)) return 'wala';
+      if (/^(sa|ang|to|liko|liso|kamot|kilid|bahin|dapit|banda|iyang|akong|imong|atong|among|ilang|nga)$/.test(prev) && /\bleft\b/.test(en)) return 'wala';
       if (/^(nga)$/.test(next) && /\bleft\b/.test(en)) return 'wala';
       return 'walà';
     }
+    case 'usay': return 'usay';
     case 'mawa': return 'mawà';
     case 'nawa': return 'nawà';
     case 'pagkawa': return 'pagkawà';
     case 'taliwa': return 'taliwà';
     case 'kundili': return 'kundílì';
     case 'bag': {
-      // bag (ba + ug contraction, or modern bag unmarked) — always unmarked in modern Cebuano
+      // Wolff bág (noun: bag/pocketbook) vs bag (ba + ug particle contraction)
+      if (isCardHead) return 'bág';
+      if (/\b(bags?|pocketbooks?|backpacks?|handbags?|sacks?|pouch|luggage)\b/.test(en)
+        || /^(ang|sa|og|ug|mga|akong|imong|iyang|among|atong|ilang|usa|bag-ong|dakong|gamayng|kining|kanang|kadtong)$/.test(prev)) {
+        return 'bág';
+      }
       return 'bag';
+    }
+    case 'king': {
+      // Wolff kíng (noun: king / playing card) vs king (kini nga contraction)
+      if (isCardHead) return 'kíng';
+      if (/\b(kings?|cards?|chess|royal|monarch|game|play)\b/.test(en) || /^(ang|sa|og|ug|mga|siyang|usa)$/.test(prev)) return 'kíng';
+      return 'king';
     }
 
     // --- Pure Wolff acute/grave minimal pairs (NO circumflexes, NO false final acutes!) ---
@@ -350,7 +362,7 @@ function resolveHomograph(folded, origLower, ctx) {
     }
     case 'tubu': {
       // túbù (grow / profit / interest) vs túbu (pipe / tube) vs tubu (sugarcane)
-      if (/\b(pipe|tube|plumb|drain)\b/.test(en)) return 'túbu';
+      if (/\b(pipes?|tubes?|plumb\w*|drains?)\b/.test(en)) return 'túbu';
       if (/\b(sugar ?cane|cane)\b/.test(en)) return 'tubu';
       return 'túbù';
     }
@@ -539,10 +551,33 @@ function resolveHomograph(folded, origLower, ctx) {
       if (/\b(nanny|nursemaid|babysit|caregiver|maid|aunt)\b/.test(en)) return 'yáya';
       return 'yàyà';
     }
-    case 'litu': {
-      if (/\b(crack|joint|knuckle)\b/.test(en)) return 'litù';
-      return 'litu';
+    case 'litu':
+    case 'mulitu':
+    case 'militu':
+    case 'nilitu':
+    case 'maglitu':
+    case 'naglitu':
+    case 'gilitu':
+    case 'paglitu': {
+      const pre = folded.slice(0, -4);
+      if (/\b(crack|joint|knuckle)\b/.test(en)) return pre + 'litù';
+      return pre + 'litu';
     }
+    case 'latu': {
+      // Wolff latù (sea grapes / edible seaweed) vs látu (lose pleasure from excess)
+      if (/\b(sea ?grapes?|seaweed|caulerpa|cordova|vinegar|pearls?|harvest|edible)\b/.test(en)) return 'latù';
+      return 'látu';
+    }
+    case 'ada': {
+      // Wolff áda (fairy / enchanted forest maiden) vs ada (particle)
+      if (/\b(fairy|enchanted|maiden|forest|mytholog|diwata|story|tale|protagonist)\b/.test(en)) return 'áda';
+      return 'ada';
+    }
+    case 'marang': return 'márang';
+    case 'salad': return 'sálad';
+    case 'piang': return 'píang';
+    case 'banyira': return 'banyira';
+    case 'tunub': return 'tunub';
     case 'tuk': {
       if (/\b(stick|marker|poke)\b/.test(en)) return 'túk';
       return 'tuk';
@@ -623,7 +658,7 @@ function resolveHomograph(folded, origLower, ctx) {
 
     // --- Existing verified minimal pairs ---
     case 'tahung': {
-      if (/\bmussel\b/.test(en)) return 'tahung';
+      if (/\bmussels?\b/.test(en)) return 'tahung';
       return null;
     }
     case 'hapun': {
@@ -836,10 +871,10 @@ function createAccentuator(res) {
   // Raw English code-switched words embedded in Cebuano sentences that should NEVER receive Wolff diacritics
   const ENGLISH_NO_ACCENT = new Set([
     'cake', 'pizza', 'video', 'ice', 'cream', 'swimming', 'flat', 'ring', 'cutter', 'carrot',
-    'joke', 'fee', 'chef', 'pancake', 'fan', 'salad', 'media', 'date', 'red', 'app', 'per',
+    'joke', 'fee', 'chef', 'pancake', 'fan', 'media', 'date', 'red', 'app', 'per',
     'paper', 'lotto', 'party', 'sari-sari', 'sari-saring', 't-shirt', 'ice-cream', 'wifi',
     'email', 'online', 'mall', 'laptop', 'phone', 'coffee', 'movie', 'music', 'hotel',
-    'painting', 'enchanted', 'river', 'falls', 'bay', 'lake', 'falls', 'lanzones',
+    'painting', 'enchanted', 'river', 'falls', 'bay', 'lake', 'lanzones', 'visayan',
   ]);
 
   // Proper nouns (personal names, Philippine towns/cities/islands/landmarks/festivals) excluded from Wolff diacritic stamping
@@ -848,10 +883,10 @@ function createAccentuator(res) {
     'tomas', 'carlos', 'ben', 'benito', 'nena', 'cruz', 'reyes', 'santos', 'garcia', 'mendoza',
     'diego', 'miguel', 'sofia', 'marco', 'mario', 'paolo', 'liza', 'sara', 'kardo', 'cardo',
     'cebu', 'bohol', 'sugbo', 'davao', 'iloilo', 'leyte', 'negros', 'mindanao', 'carcar',
-    'loon', 'baguio', 'luzon', 'visayas', 'panay', 'samar', 'bicol', 'albay', 'boracay',
+    'loon', 'baguio', 'luzon', 'visayas', 'visayan', 'panay', 'samar', 'bicol', 'albay', 'boracay',
     'palawan', 'kanlaon', 'mayon', 'guihulngan', 'tagbilaran', 'bayawan', 'iligan', 'batangas',
     'mactan', 'siquijor', 'camiguin', 'dumaguete', 'ormoc', 'tacloban', 'bacolod', 'cagayan',
-    'oro', 'colon', 'bogo', 'dapitan', 'mati', 'barili', 'bantayan', 'tingko', 'sogod', 'bago',
+    'oro', 'colon', 'bogo', 'dapitan', 'mati', 'barili', 'tingko', 'sogod', 'bago',
     'ilog', 'dagohoy', 'agas', 'agas-agas', 'nalak', 'tnalak', 'kadayawan', 'madayaw',
     'candijay', 'ubay', 'talibon', 'bilar', 'dimiao', 'calape', 'sagbayan', 'hinunangan',
     'hindang', 'abuyog', 'burauen', 'palo', 'tanauan', 'carigara', 'tabango', 'tongonan',
@@ -873,7 +908,7 @@ function createAccentuator(res) {
   const KINSHIP_TITLES = new Set([
     'nanay', 'tatay', 'mama', 'papa', 'lola', 'lolo', 'kuya', 'ate', 'tiyo', 'tiya', 'nang', 'nong', 'iya', 'iyo',
     'ginoo', 'ginoong', 'ginang', 'maestro', 'maestra', 'doktor', 'doktora', 'pari', 'manong', 'manang', 'inday', 'dodong',
-    'titi', 'nana', 'tata',
+    'titi', 'nana', 'tata', 'manoy', 'ninong', 'ninang',
   ]);
 
   // Main word accentuator: returns Wolff-accented version of `origWord` preserving modern o/e & case
@@ -892,6 +927,10 @@ function createAccentuator(res) {
 
     // Capitalized proper nouns (e.g. Carcar, Guihulngan, Tabogon, Islam, Europa, Tanduay) never get Wolff diacritics
     if (isCap && PROPER_NOUN_EXCLUSIONS.has(origLower)) return cleanOrig;
+    // Bantayan Island proper noun vs verb Bantáyan ("watch over / guard")
+    if (isCap && origLower === 'bantayan' && (/\bbantayan\b/i.test(ctx.en || '') || /^(sa|isla|sa-isla)$/.test(prevLower)) && !/^(nako|nimo|niya|namo|nato|ninyo|nila)$/.test(nextLower)) {
+      return cleanOrig;
+    }
 
     // Never stamp Wolff diacritics on raw English code-switched words or Spanish proper-noun particle "de"
     if (!ctx.isCardHead) {
@@ -1220,7 +1259,81 @@ function main() {
     }).join('');
   }
 
+  // Unambiguous Cebuano-only tokens safe to normalize even when unquoted inside English grammar explanations
+  // (Carefully excludes any homograph with English words like "among", "basin", "lain", "para", "nato", "ana", "asa")
+  const SAFE_CEB_PROSE_MAP = {
+    dili: 'dílì', wala: 'walà', maayo: 'maáyo', maayong: 'maáyong', kaayo: 'kaáyo',
+    naa: 'náa', naay: 'náay', kana: 'kanà', bata: 'bátà', tawo: 'táwo',
+    gani: 'gánì', tuod: 'túod', kaha: 'kahà', unta: 'untà', hapit: 'hápit',
+    dayon: 'dáyon', busa: 'búsà', unya: 'unyà', ugma: 'ugmà', kagahapon: 'kagahápon',
+    kagabii: 'kagabíi', gabii: 'gabíi', hapon: 'hápon', dugay: 'dúgay', ganahan: 'ganáhan',
+    salamat: 'salámat', palihog: 'palíhog', palihug: 'palíhug', pulong: 'púlong',
+    kaon: 'káon', inom: 'ínom', himo: 'hímò', kuha: 'kúhà', tubig: 'túbig',
+    yuta: 'yútà', dagat: 'dágat', bukid: 'búkid', kahoy: 'káhoy', puyo: 'puyò',
+    lami: 'lamì', dako: 'dakò', dagko: 'dagkò',
+    nako: 'nákò', nimo: 'nímo', niya: 'níya', namo: 'námò', ninyo: 'nínyo', nila: 'níla',
+    kanako: 'kanákò', kanimo: 'kanímo', kaniya: 'kaníya', kanamo: 'kanámò',
+    kanato: 'kanátò', kaninyo: 'kanínyo', kanila: 'kaníla',
+    akong: 'ákong', imong: 'ímong', iyang: 'íyang', atong: 'átong', inyong: 'ínyong', ilang: 'ílang',
+    niini: 'niíni', niana: 'niána', niadto: 'niádto',
+    aduna: 'adúna', adunay: 'adúnay', duna: 'dúna', dunay: 'dúnay',
+    ngano: 'ngáno', nganong: 'ngánong', bitaw: 'bítaw', lagi: 'lagì', baya: 'bayà',
+    oras: 'óras', gikan: 'gíkan',
+    baligya: 'baligyà', istorya: 'istorya', merkado: 'merkádo', tindahan: 'tindáhan',
+    gihimo: 'gihímò', nahimo: 'nahímò', mahimo: 'mahímò', naghimo: 'naghímò', maghimo: 'maghímò',
+    gikuha: 'gikúhà', nakuha: 'nakúhà', makuha: 'makúhà', nagkuha: 'nagkúhà', mokuha: 'mokúhà',
+    gikaon: 'gikáon', mokaon: 'mokáon', mikaon: 'mikáon', nikaon: 'nikáon',
+    moinom: 'moínom', miinom: 'miínom', niinum: 'niínum',
+    mopalit: 'mopalit', nagpalit: 'nagpalit', nakita: 'nakítà', makita: 'makítà',
+    luto: 'lútò', giluto: 'gilútò', nagluto: 'naglútò', magluto: 'maglútò',
+    basa_skip: 'basa_skip',
+  };
+  delete SAFE_CEB_PROSE_MAP.basa_skip;
+  const SAFE_CEB_PROSE_RE = new RegExp(`(?<![\\p{L}\\p{M}-])(${Object.keys(SAFE_CEB_PROSE_MAP).join('|')})(?![\\p{L}\\p{M}-])`, 'giu');
+
+  function matchCase(orig, target) {
+    if (!orig) return target;
+    if (orig === orig.toUpperCase() && orig.length > 1) return target.toUpperCase();
+    if (orig[0] === orig[0].toUpperCase()) return target[0].toUpperCase() + target.slice(1);
+    return target;
+  }
+
+  function accentEnglishWithCebuanoSpans(text, enContext = '') {
+    if (!text || typeof text !== 'string') return text;
+    // 1. Accent Cebuano spans inside double quotes "..."
+    let out = text.replace(/"([^"]+)"/g, (m, inner) => {
+      if (!isCebuanoText(inner) && !/[→|]|\b(?:WRONG|RIGHT|TRAP|FIX|Past|Future):/.test(inner)) return m;
+      return `"${accentGrammarSpan(inner, enContext || text)}"`;
+    });
+    // 2. Accent Cebuano spans inside single quotes '...' (avoiding contractions like don't)
+    out = out.replace(/(^|[\s([—:;,-])'([^']+)'/g, (m, lead, inner) => {
+      if (!isCebuanoText(inner)) return m;
+      return `${lead}'${accentGrammarSpan(inner, enContext || text)}'`;
+    });
+    // 3. Accent unambiguous Cebuano-only core tokens even when written inline without quotes
+    //    (skip tokens inside ALL-CAPS acronyms or preceded/followed by hyphen like -dili)
+    out = out.replace(SAFE_CEB_PROSE_RE, (m) => {
+      const low = m.toLowerCase();
+      // Preserve "wala" when immediately glossed as "left" in contrast notes
+      const repl = SAFE_CEB_PROSE_MAP[low];
+      if (!repl) return m;
+      if (low === 'wala' && /\bleft\b/i.test(text) && !/\b(not|no|none|didn't|past|negat|exist)\b/i.test(text)) return m;
+      return matchCase(m, repl);
+    });
+    return out;
+  }
+
+  function buildGrammarBlankUnderscores(word) {
+    return Array.from(String(word || '').trim())
+      .map((ch) => (ch === ' ' || ch === '-' || ch === "'" || ch === '’' ? ch : '_'))
+      .join(' ');
+  }
+
   for (const u of units) {
+    if (u.overview) {
+      const no = accentEnglishWithCebuanoSpans(u.overview, u.overview);
+      if (no !== u.overview) { u.overview = no; gAccentCount++; }
+    }
     if (Array.isArray(u.dialogue)) {
       for (const line of u.dialogue) {
         if (line.ceb) {
@@ -1231,34 +1344,50 @@ function main() {
     }
     if (Array.isArray(u.lessons)) {
       for (const les of u.lessons) {
+        if (les.summary) {
+          const ns = accentEnglishWithCebuanoSpans(les.summary, les.summary);
+          if (ns !== les.summary) { les.summary = ns; gAccentCount++; }
+        }
+        if (Array.isArray(les.notes)) {
+          for (let ni = 0; ni < les.notes.length; ni++) {
+            const nn = accentEnglishWithCebuanoSpans(les.notes[ni], les.notes[ni]);
+            if (nn !== les.notes[ni]) { les.notes[ni] = nn; gAccentCount++; }
+          }
+        }
         if (Array.isArray(les.patterns)) {
           for (const pat of les.patterns) {
             if (pat.ceb) {
               // Pattern strings with " | " containing meta-labels like "1st (Topic): ako" keep non-Cebuano labels intact
               const assume = !/\b(Topic|Preposed|Postposed|Oblique|Intransitive|Aptative|Neutral|Factual|Non-Factual|Goal|Actor|TRAP|FIX|WRONG|RIGHT|Past|Future)\b/.test(pat.ceb);
-              const nc = accentGrammarSpan(pat.ceb, pat.en || '', assume);
+              let nc = accentGrammarSpan(pat.ceb, pat.en || '', assume);
+              // Also normalize unambiguous Cebuano tokens inside labeled segments (e.g. "1st: nako")
+              nc = accentEnglishWithCebuanoSpans(nc, pat.en || '');
               if (nc !== pat.ceb) { pat.ceb = nc; gAccentCount++; }
             }
           }
         }
         if (Array.isArray(les.questions)) {
           for (const q of les.questions) {
-            // Accent Cebuano spans inside double quotes "..." or single quotes '...' in q.prompt
             if (q.prompt) {
-              let np = q.prompt.replace(/"([^"]+)"/g, (m, inner) => {
-                if (!isCebuanoText(inner) && !/[→|]|\b(?:WRONG|RIGHT|TRAP|FIX|Past|Future):/.test(inner)) return m;
-                return `"${accentGrammarSpan(inner, q.prompt)}"`;
-              });
-              np = np.replace(/(^|[\s([—:])'([^']+)'/g, (m, lead, inner) => {
-                if (!isCebuanoText(inner)) return m;
-                return `${lead}'${accentGrammarSpan(inner, q.prompt)}'`;
-              });
+              let np = accentEnglishWithCebuanoSpans(q.prompt, q.prompt);
+              // Replace generic _____ blank with exact letter-count underscores for single-word answers
+              if (/_{3,}/.test(np) && Array.isArray(q.choices) && typeof q.answer === 'number') {
+                const ans = String(q.choices[q.answer] || '').trim();
+                if (ans && !ans.includes(' ') && !/[\/→|()]/.test(ans) && ans.length <= 18) {
+                  np = np.replace(/_{3,}/g, buildGrammarBlankUnderscores(ans));
+                }
+              }
               if (np !== q.prompt) { q.prompt = np; gAccentCount++; gPromptAccented++; }
+            }
+            if (q.explanation) {
+              const ne = accentEnglishWithCebuanoSpans(q.explanation, q.prompt || q.explanation);
+              if (ne !== q.explanation) { q.explanation = ne; gAccentCount++; }
             }
             if (Array.isArray(q.choices)) {
               const nextChoices = q.choices.map((ch) => {
                 if (typeof ch !== 'string') return ch;
-                return accentGrammarSpan(ch, q.prompt || '');
+                const a1 = accentGrammarSpan(ch, q.prompt || '');
+                return accentEnglishWithCebuanoSpans(a1, q.prompt || '');
               });
               // Guard: never collapse distinct choices into duplicates
               if (new Set(nextChoices).size === q.choices.length) {

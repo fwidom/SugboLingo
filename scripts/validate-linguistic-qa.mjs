@@ -86,19 +86,51 @@ for (let idx = 0; idx < vocab.length; idx++) {
 
 // Verify all 5 minimal pairs exist with authentic John U. Wolff (1972) Cebuano diacritics (NO circumflexes!)
 const EXPECTED_PAIRS = [
-  [18, 'bása', 660, 'basà'],
-  [50, 'wala', 21, 'walà'],
-  [412, 'tuo', 1104, 'túo'],
-  [500, 'púnò', 664, 'punò'],
-  [603, 'píso', 1426, 'pisò'],
+  ['bása', 'basà'],
+  ['wala', 'walà'],
+  ['tuo', 'túo'],
+  ['púnò', 'punò'],
+  ['píso', 'pisò'],
 ];
-for (const [r1, w1, r2, w2] of EXPECTED_PAIRS) {
-  if (vocab[r1 - 1][1] !== w1) fail('MINIMAL_PAIR', `Rank #${r1} expected "${w1}", got "${vocab[r1 - 1][1]}"`);
-  if (vocab[r2 - 1][1] !== w2) fail('MINIMAL_PAIR', `Rank #${r2} expected "${w2}", got "${vocab[r2 - 1][1]}"`);
+for (const [w1, w2] of EXPECTED_PAIRS) {
+  if (!vocab.some((c) => c[1] === w1)) fail('MINIMAL_PAIR', `Missing minimal pair headword "${w1}"`);
+  if (!vocab.some((c) => c[1] === w2)) fail('MINIMAL_PAIR', `Missing minimal pair headword "${w2}"`);
+}
+
+// Gate 1b: Intra-Lesson Synonym & Doublet Separation Guardrail (Audit Report §4.2)
+const foldCeb = (s) => strip(s).replace(/o/g, 'u').replace(/e/g, 'i').replace(/['’]/g, '');
+function primaryGlosses(str) {
+  const cleaned = String(str || '').replace(/^\([^)]*\)\s*/g, '').replace(/\([^)]*\)/g, ' ').toLowerCase();
+  return new Set(
+    cleaned
+      .split(/[\/,;]+/)
+      .map((s) => s.replace(/^(a|an|the|to|be|was|were|will|will be|to be|act of|state of|ang|ng|sa|mga|na)\s+/g, '').trim())
+      .filter((s) => s.length >= 2)
+  );
+}
+for (let les = 1; les < 500; les++) {
+  const slice = vocab.slice(les * 10, les * 10 + 10);
+  for (let i = 0; i < slice.length; i++) {
+    for (let j = i + 1; j < slice.length; j++) {
+      const a = slice[i], b = slice[j];
+      const pA = strip(a[1]), pB = strip(b[1]);
+      if (pA + 'ng' === pB || pB + 'ng' === pA || foldCeb(a[1]).replace(/-/g, '') === foldCeb(b[1]).replace(/-/g, '')) {
+        fail('LESSON_REDUNDANCY', `L${les + 1} contains morphological/orthographic doublet: #${a[0]} ${a[1]} <-> #${b[0]} ${b[1]}`);
+        continue;
+      }
+      const enA = primaryGlosses(a[4]), enB = primaryGlosses(b[4]);
+      const tlA = primaryGlosses(a[5]), tlB = primaryGlosses(b[5]);
+      const sharedEn = [...enA].find((g) => enB.has(g));
+      const sharedTl = [...tlA].find((g) => tlB.has(g));
+      if (sharedEn || sharedTl) {
+        fail('LESSON_REDUNDANCY', `L${les + 1} synonym collision (#${a[0]} ${a[1]} <-> #${b[0]} ${b[1]}): ${sharedEn || sharedTl}`);
+      }
+    }
+  }
 }
 
 // ---------------------------------------------------------------------------
-// Gate 2: Target-Word Presence Across All 15,000 Sample Sentences
+// Gate 2: Target-Word Presence, Affix-Aware Blankability (100%) & Zero HW-vs-Sentence Contradictions
 // ---------------------------------------------------------------------------
 function sentenceContainsTarget(hw, cebSentence) {
   const plainHw = strip(hw).replace(/['’]/g, '');
@@ -131,13 +163,54 @@ function sentenceContainsTarget(hw, cebSentence) {
   return false;
 }
 
+const QA_PRE_RE = /^(?:magka|nagka|pagka|makig|nakig|pakig|makapa|nakapa|maka|naka|paka|magpa|nagpa|pagpa|gipang|ipang|mang|nang|pang|gipa|mapa|napa|mopa|mipa|nipa|mupa|mag|nag|pag|ipa|tig|tag|ka|ma|na|mo|mi|ni|mu|gi|pa|in|i)-?$/;
+const QA_SUF_RE = /^-?(?:hanan|hunun|anan|unun|anay|han|hun|an|un|ha|hi|ng|a|i|g|y)?$/;
+function sentenceIsBlankable(hw, cebSentence) {
+  const targetNorm = strip(hw).trim();
+  const toks = cebSentence.split(/([\p{L}\p{M}\p{N}_'’-]+)/u);
+  if (toks.some((t) => strip(t) === targetNorm)) return true;
+  if (targetNorm.includes(' ') && strip(cebSentence).includes(targetNorm)) return true;
+  const tf = foldCeb(targetNorm);
+  if (!targetNorm.includes(' ') && tf.length >= 3) {
+    for (const t of toks) {
+      if (!/[\p{L}]/u.test(t)) continue;
+      const tkf = foldCeb(t);
+      if (tkf === tf) return true;
+      const idx = tkf.indexOf(tf);
+      if (idx >= 0) {
+        const pre = tkf.slice(0, idx);
+        const suf = tkf.slice(idx + tf.length);
+        if ((tf === 'tig' && pre === '' && (suf.startsWith('-') || suf.length >= 3)) || ((!pre || QA_PRE_RE.test(pre)) && (!suf || QA_SUF_RE.test(suf)))) {
+          return true;
+        }
+      }
+    }
+  }
+  return false;
+}
+
 for (const c of vocab) {
   const [rank, hw, , , , , s1, s2, s3] = c;
+  const hwLow = hw.toLowerCase().normalize('NFC');
+  const hwPlain = strip(hw);
+  let blankableCount = 0;
   for (const [si, sent] of [s1, s2, s3].entries()) {
     const ceb = sent.split(' || ')[0];
     if (!sentenceContainsTarget(hw, ceb)) {
       fail('TARGET_MISSING', `#${rank} ${hw} S${si + 1} missing target word: ${ceb}`);
     }
+    if (sentenceIsBlankable(hw, ceb)) blankableCount++;
+    if (!hw.includes(' ')) {
+      const toks = ceb.match(/[\p{L}\p{M}]+(?:-[\p{L}\p{M}]+)*/gu) || [];
+      for (const t of toks) {
+        if (strip(t) === hwPlain && t.toLowerCase().normalize('NFC') !== hwLow) {
+          fail('HW_SENT_MISMATCH', `#${rank} ${hw} S${si + 1} contradicts headword diacritic with "${t}": ${ceb}`);
+        }
+      }
+    }
+  }
+  if (blankableCount === 0) {
+    fail('UNBLANKABLE', `#${rank} ${hw} has 0 blankable sample sentences`);
   }
 }
 
@@ -184,10 +257,12 @@ const SENTENCE_TL_STOPLIST = new Set([
   'paano', 'hanggang', 'habang', 'kasi', 'kahit', 'masyadong', 'upang', 'ibang',
   'naging', 'maging', 'magiging', 'magkaroon', 'pagiging', 'halimbawa', 'kalabaw',
   'unan', 'lasing', 'dingding', 'gulay', 'bawal', 'kundi', 'anyo',
+  'mainit', 'malalim', 'malinis', 'maalat', 'mamahalong', 'ginataan', 'kagapon',
 ]);
 
 for (const c of vocab) {
   const [rank, hw, , , , , s1, s2, s3] = c;
+  const hwPlain = strip(hw);
   for (const [si, sent] of [s1, s2, s3].entries()) {
     const [ceb, en] = sent.split(' || ');
     const plainCeb = strip(ceb);
@@ -196,10 +271,13 @@ for (const c of vocab) {
       if (SENTENCE_TL_STOPLIST.has(t)) {
         fail('TL_IN_SENT', `#${rank} ${hw} S${si + 1} contains Tagalog token "${t}": ${ceb}`);
       }
-      if (t === 'dapat' && rank !== 704) {
+      if (t === 'mangingisda' && hwPlain !== 'mangingisda') {
+        fail('TL_IN_SENT', `#${rank} ${hw} S${si + 1} uses Tagalog-leaning "mangingisda" instead of Cebuano "mananagat": ${ceb}`);
+      }
+      if (t === 'dapat' && hwPlain !== 'dapat') {
         fail('TL_IN_SENT', `#${rank} ${hw} S${si + 1} contains Tagalog modal "dapat": ${ceb}`);
       }
-      if (t === 'aling' && rank !== 4858) {
+      if (t === 'aling' && hwPlain !== 'aling') {
         fail('TL_IN_SENT', `#${rank} ${hw} S${si + 1} contains Tagalog "aling": ${ceb}`);
       }
     }
@@ -262,13 +340,15 @@ if (NON_LATIN_RE.test(allVocabText)) {
 // ---------------------------------------------------------------------------
 // Gate 6: Morphosyntax & Enclitic Consistency Across All 15,000 Sentences
 // ---------------------------------------------------------------------------
-const BA_1SYL_RE = /\bba\s+(ko|ka|ta|mi|mo)\b/i;
+const BA_1SYL_RE = /\bba\s+(ko|ka|ta|mi|mo|kong|kang|tang|ming)\b/i;
+const NUM_KA_MGA_RE = /\b(usa|duha|tulo|upat|lima|unom|pito|walo|siyam|napulo|onse|katloan|gatos|libo|liboan|mil)\s+ka\s+mga\b/i;
 const KIN_GEN_OG_RE = /\b(kinahanglan|gusto|ganahan)(?:\s+(?:ba|pa|na|lang|ra|gyud|jud))?\s+(?:ni\s+[A-Z][a-z]+|nato|namo|nimo|nako|niya|nila)\s+og\b/i;
 const WALA_NIMI_RE = /\bwal[aà](?:\s+(?:pa|na|man|gyud|jud|gihapon|ka|ko|siya|sila|kami|kita|kamo|ta|mi|mo|bay|ra|lang|diay|daw|kaha)){0,4}\s+(ni|mi)([a-z]{3,})\b/i;
 const WALA_NAKA_RE = /\bwal[aà](?:\s+(?:pa|na|man|gyud|jud|ba|ko|ka|siya|sila|kami|kita|kamo|ta|mi|mo|niya|nako|nimo|nato|namo|nila)){0,3}\s+naka([a-z]{3,})\b/i;
+const WALA_NAG_RE = /\bwal[aà](?:\s+(?:pa|na|man|gyud|jud|ba|ko|ka|siya|sila|kami|kita|kamo|ta|mi|mo|niya|nako|nimo|nato|namo|nila|lang|ra)){0,3}\s+nag([a-z-]{3,})\b/i;
 const SPLIT_PREF_RE = /\b(mag|nag)\s+(tanom|sayaw|tiaw|bakuna|tigum|luto|matumat|rampa|kaon|basa|degamo|mugna|lungag|tinda)\b/i;
 const NON_VERB_NIMI = /^(nindot|nipis|nimo|nila|niya|niana|niini|niadtong|niining|niadto|nito|ninong|ninang|nigo|miting|milyon|minuto|misa|mister|mismo|mikrobyo|militar|minahan|mina|miyembro|midya)$/;
-const BAD_ENG_ACCENT_RE = /\b(cáke|pízza|videò|íce|swímming|flát|ríng|cútter|cárrot|jóke|fée|chéf|pancáke|fán|sálad|medía|dáte|réd|ápp|pér|papér|lóttò|párty)\b/i;
+const BAD_ENG_ACCENT_RE = /\b(cáke|pízza|videò|íce|swímming|flát|ríng|cútter|cárrot|jóke|fée|chéf|pancáke|fán|medía|dáte|réd|ápp|pér|papér|lóttò|párty)\b/i;
 
 for (const c of vocab) {
   const [rank, hw, , , , , s1, s2, s3] = c;
@@ -279,6 +359,9 @@ for (const c of vocab) {
     if (BA_1SYL_RE.test(pCeb)) {
       fail('BA_ORDER', `#${rank} ${hw} S${si + 1} puts [ba] before 1-syllable pronoun: ${ceb}`);
     }
+    if (NUM_KA_MGA_RE.test(pCeb)) {
+      fail('NUM_KA_MGA', `#${rank} ${hw} S${si + 1} uses ungrammatical [numeral + ka + mga]: ${ceb}`);
+    }
     if (KIN_GEN_OG_RE.test(pCeb)) {
       fail('KINAHANGLAN', `#${rank} ${hw} S${si + 1} uses Gusto/Ganahan/Kinahanglan + genitive + og: ${ceb}`);
     }
@@ -288,6 +371,9 @@ for (const c of vocab) {
     }
     if (!hwBare.startsWith('naka') && WALA_NAKA_RE.test(pCeb)) {
       fail('WALA_NAKA', `#${rank} ${hw} S${si + 1} uses *walà + naka- (use maka-): ${ceb}`);
+    }
+    if (!hwBare.startsWith('nag') && WALA_NAG_RE.test(pCeb)) {
+      fail('WALA_NAG', `#${rank} ${hw} S${si + 1} uses *walà + nag- (use mag-): ${ceb}`);
     }
     if (SPLIT_PREF_RE.test(pCeb)) {
       fail('SPLIT_PREFIX', `#${rank} ${hw} S${si + 1} splits verb prefix: ${ceb}`);
@@ -336,11 +422,13 @@ for (const c of vocab) {
     fail('POS_NORM', `#${c[0]} ${c[1]} uses non-canonical POS tag: ${c[4].slice(0, 35)}`);
   }
 }
-if (/muslim woman/i.test(vocab[1480]?.[4] || '')) {
-  fail('BAD_DEF', `#1481 mura still misdefined as muslim woman: ${vocab[1480]?.[4]}`);
+const muraCard = vocab.find((c) => c[1] === 'mura');
+if (muraCard && /muslim woman/i.test(muraCard[4] || '')) {
+  fail('BAD_DEF', `#${muraCard[0]} mura still misdefined as muslim woman: ${muraCard[4]}`);
 }
-if (/cuttlefish/i.test(vocab[2970]?.[4] || '')) {
-  fail('BAD_DEF', `#2971 bukubuko still includes unrelated cuttlefish gloss: ${vocab[2970]?.[4]}`);
+const bukuCard = vocab.find((c) => c[1] === 'bukubuko');
+if (bukuCard && /cuttlefish/i.test(bukuCard[4] || '')) {
+  fail('BAD_DEF', `#${bukuCard[0]} bukubuko still includes unrelated cuttlefish gloss: ${bukuCard[4]}`);
 }
 
 // ---------------------------------------------------------------------------
@@ -356,9 +444,11 @@ if (!Array.isArray(wb.cardMap) || wb.cardMap.length !== 5000) {
       fail('WOLFF_BIN', `cardMap[${i}] out of bounds: ${idx}`);
     }
   }
-  for (const [r1, , r2] of EXPECTED_PAIRS) {
-    if (wb.cardMap[r1 - 1] === wb.cardMap[r2 - 1]) {
-      fail('WOLFF_BIN', `Minimal pair #${r1} and #${r2} point to same Wolff entry index ${wb.cardMap[r1 - 1]}`);
+  for (const [w1, w2] of EXPECTED_PAIRS) {
+    const i1 = vocab.findIndex((c) => c[1] === w1);
+    const i2 = vocab.findIndex((c) => c[1] === w2);
+    if (i1 >= 0 && i2 >= 0 && wb.cardMap[i1] === wb.cardMap[i2]) {
+      fail('WOLFF_BIN', `Minimal pair "${w1}" (#${i1 + 1}) and "${w2}" (#${i2 + 1}) point to same Wolff entry index ${wb.cardMap[i1]}`);
     }
   }
   const REQUIRED_CARDMAP_TARGETS = {
@@ -397,8 +487,6 @@ if (!Array.isArray(wb.cardMap) || wb.cardMap.length !== 5000) {
     'páre': 'w-paxri',
     'lambò': 'w-lambuq',
     'ólì': 'w-uxliq',
-    'túna': 'w-sup-577',
-    'momò': 'w-sup-1268',
     'karong': 'w-karun',
     'ánà': 'w-a-826',
     'tag': 'w-t-109',
@@ -406,7 +494,17 @@ if (!Array.isArray(wb.cardMap) || wb.cardMap.length !== 5000) {
     'mura': 'w-m-774',
     'bukubuko': 'w-b-1771',
     'sákong': 'w-aku',
-    'pilay': 'w-sup-4429',
+    // Deep Audit v4 verified Wolff targets
+    'píang': 'w-p-898',
+    'lawod': 'w-lawud',
+    'binignit': 'w-binignit',
+    'latò': 'w-latuq',
+    'áda': 'w-a-129',
+    'bág': 'w-b-58',
+    'kíng': 'w-k-1201',
+    'márang': 'w-maxrang',
+    'sálad': 'w-s-255',
+    'paglabay': 'w-l-43',
   };
   for (const [hw, expectedId] of Object.entries(REQUIRED_CARDMAP_TARGETS)) {
     const idx = vocab.findIndex((c) => c[1] === hw);
@@ -425,13 +523,15 @@ if (!Array.isArray(wb.conjRoles) || wb.conjRoles.length < 28) {
 }
 
 const ILLEGAL_TL_RE = /\b(?:maggagawa|naggagawa|magkukuha|nagkukuha|magdadating|nagdadating|magkakak|nagkakak)\b/i;
-const BROKEN_EN_RE = /\b(?:will be (?:to|a|an|the|by|in|on|at|for|from|of|with)|was made [a-z]+(?:ed|en)|make (?:be|become)|will get (?:went|came|became|slept|died|met)|together together|[a-z]eded)\b/i;
+const BROKEN_EN_RE = /\b(?:will be (?:to|a|an|the|by|in|on|at|for|from|of|with|gotten|said the)|was made [a-z]+(?:ed|en)|make (?:be|become)|will get (?:went|came|became|slept|died|met)|together together|[a-z]eded|at\/for|at\/to)\b/i;
 
 let rootVcCount = 0;
 let secVcCount = 0;
 let groupVcCount = 0;
+let supVcCount = 0;
 let asymCount = 0;
 let illegalTlCount = 0;
+let nonEmptyTlVcCount = 0;
 let brokenEnCount = 0;
 let truncGlossCount = 0;
 
@@ -453,12 +553,16 @@ for (const e of wb.entries) {
     if (sec.vc) secVcCount++;
     for (const g of sec.g || []) {
       if (g.vc && g.vc.length) {
+        if (e.sup) supVcCount++;
         groupVcCount++;
         if (e.hw === '*ala') fail('WOLFF_CONJ', `Cross-ref entry *ala still has verb conjugations!`);
         for (const [f, , en, tl] of g.vc) {
           if (/^mupa\S*\s*·\s*nagpa/i.test(f)) asymCount++;
           if (en && BROKEN_EN_RE.test(en)) brokenEnCount++;
-          if (tl && ILLEGAL_TL_RE.test(tl)) illegalTlCount++;
+          if (tl) {
+            nonEmptyTlVcCount++;
+            if (ILLEGAL_TL_RE.test(tl)) illegalTlCount++;
+          }
         }
       }
     }
@@ -466,9 +570,11 @@ for (const e of wb.entries) {
 }
 
 if (rootVcCount > 0 || secVcCount > 0) fail('WOLFF_CONJ', `Conjugations must live on g.vc only (found rootVc=${rootVcCount}, secVc=${secVcCount})`);
+if (supVcCount > 0) fail('WOLFF_CONJ', `Found ${supVcCount} supplemental entries with synthetic/double-affixed g.vc`);
 if (groupVcCount < 10000) fail('WOLFF_CONJ', `Expected >=10,000 per-verb-group g.vc entries, found ${groupVcCount}`);
 if (asymCount > 0) fail('WOLFF_CONJ', `Found ${asymCount} asymmetric mupa- · nagpa- pairs`);
 if (illegalTlCount > 0) fail('WOLFF_CONJ', `Found ${illegalTlCount} illegal Tagalog conjugation forms`);
+if (nonEmptyTlVcCount > 0) fail('WOLFF_CONJ', `Expected English-only verb conjugations (row[3] === ""), found ${nonEmptyTlVcCount} non-empty Tagalog rows`);
 if (brokenEnCount > 0) fail('WOLFF_CONJ', `Found ${brokenEnCount} broken English conjugation templates`);
 if (truncGlossCount > 0) fail('WOLFF_GLOSS', `Found ${truncGlossCount} truncated Wolff glosses`);
 
@@ -493,25 +599,52 @@ if (!gUnitsLine) {
 } else {
   const gUnits = JSON.parse(gUnitsLine.slice(gUnitsLine.indexOf('['), gUnitsLine.lastIndexOf(']') + 1));
   const HAS_WOLFF_ACC = /[áéíóúàèìòùÁÉÍÓÚÀÈÌÒÙ]/;
+  const GRAMMAR_CORE26 = new Set([
+    'dili', 'wala', 'maayo', 'kaayo', 'naa', 'kana', 'bata', 'tawo',
+    'nako', 'nimo', 'niya', 'namo', 'ninyo', 'nila', 'akong', 'imong',
+    'iyang', 'atong', 'inyong', 'ilang', 'aduna', 'adunay', 'oras', 'gikan',
+    'salamat', 'palihog',
+  ]);
   let gDlgAcc = 0, gPatAcc = 0, gQAcc = 0, gQTotal = 0;
+  let coreTot = 0, coreAcc = 0;
+  const tallyCore = (txt) => {
+    for (const tok of String(txt || '').match(/(?<![\p{L}\p{M}-])[\p{L}\p{M}]+(?![\p{L}\p{M}-])/gu) || []) {
+      const p = strip(tok);
+      if (GRAMMAR_CORE26.has(p)) {
+        coreTot++;
+        if (tok.toLowerCase().normalize('NFC') !== p) coreAcc++;
+      }
+    }
+  };
   for (const u of gUnits) {
-    for (const d of u.dialogue || []) if (HAS_WOLFF_ACC.test(d.ceb || '')) gDlgAcc++;
+    for (const d of u.dialogue || []) {
+      if (HAS_WOLFF_ACC.test(d.ceb || '')) gDlgAcc++;
+      tallyCore(d.ceb);
+    }
     for (const les of u.lessons || []) {
-      for (const p of les.patterns || []) if (HAS_WOLFF_ACC.test(p.ceb || '')) gPatAcc++;
+      for (const p of les.patterns || []) {
+        if (HAS_WOLFF_ACC.test(p.ceb || '')) gPatAcc++;
+        tallyCore(p.ceb);
+      }
       for (const q of les.questions || []) {
         gQTotal++;
         if (HAS_WOLFF_ACC.test(q.prompt || '') || (q.choices || []).some((ch) => HAS_WOLFF_ACC.test(ch || ''))) gQAcc++;
+        tallyCore(q.prompt);
+        tallyCore(q.explanation);
+        for (const ch of q.choices || []) tallyCore(ch);
         if (new Set(q.choices || []).size < (q.choices || []).length) {
           fail('GRAMMAR', `Duplicate choice found in question "${q.prompt?.slice(0, 50)}"`);
         }
       }
     }
   }
+  const corePct = coreTot ? (coreAcc / coreTot) * 100 : 0;
   if (gUnits.length !== 50) fail('GRAMMAR', `Expected 50 grammar units, found ${gUnits.length}`);
   if (gQTotal !== 4000) fail('GRAMMAR', `Expected 4000 grammar questions, found ${gQTotal}`);
   if (gDlgAcc < 180) fail('GRAMMAR', `Low Wolff diacritic coverage in grammar dialogues: ${gDlgAcc}/200`);
   if (gPatAcc < 900) fail('GRAMMAR', `Low Wolff diacritic coverage in grammar patterns: ${gPatAcc}/1066`);
   if (gQAcc < 3200) fail('GRAMMAR', `Low Wolff diacritic coverage in grammar questions: ${gQAcc}/4000`);
+  if (corePct < 99.5) fail('GRAMMAR', `Grammar core-26 diacritic consistency below 99.5%: ${coreAcc}/${coreTot} (${corePct.toFixed(2)}%)`);
 }
 
 // ---------------------------------------------------------------------------

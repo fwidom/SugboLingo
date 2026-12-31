@@ -1076,8 +1076,8 @@ const SHORT_ROLE_FALLBACK_EN = {
   10: "will be done · was done",
   11: "will be affected · was affected",
   12: "can be done · was done",
-  13: "will be done at/for · was done at/for",
-  14: "can be done at/to · was done at/to",
+  13: "will be done for · was done for",
+  14: "can be done at · was done at",
   15: "happened to be affected · was affected",
   16: "will be done because of · was done because of",
   17: "will be overtaken/affected · was overtaken/affected",
@@ -1087,11 +1087,67 @@ const SHORT_ROLE_FALLBACK_EN = {
   21: "can be moved/used · was moved/used",
   22: "will cause this state · caused this state",
   23: "will do · is/was doing",
-  24: "will be done at/for · was done at/for",
-  25: "will be done at/for · was done at/for",
+  24: "will be done for · was done for",
+  25: "will be done for · was done for",
   26: "will become / can be · became / was",
   27: "will have someone do · is/was having someone do",
 };
+
+const TRAILING_PREP_RE =
+  /\b(?:at|for|to|on|in|into|onto|of|off|out|up|down|away|over|about|with|by|from|through|around|along|back|under|after|against|across|upon|toward|towards|one|someone|something)$/i;
+
+const DIRECT_RECIPIENT_VERBS = new Set([
+  "give", "tell", "help", "teach", "ask", "feed", "serve", "lend", "hand", "offer",
+  "thank", "forgive", "blame", "praise", "call", "name", "hit", "strike", "kiss",
+  "hug", "hold", "touch", "notify", "inform", "remind", "warn", "advise", "invite",
+  "welcome", "greet", "visit", "meet", "pay", "grant", "award", "bless", "punish",
+  "scold", "slap", "kick", "bite", "scratch", "tickle", "treat", "cure", "heal",
+  "save", "rescue", "protect", "guard", "watch", "follow", "obey", "trust", "believe",
+  "love", "hate", "respect", "honor", "support", "assist", "accompany", "join",
+  "replace", "succeed", "pass", "cover", "wrap", "fill", "paint", "spray", "sprinkle",
+  "wipe", "brush", "comb", "shave", "wash", "clean", "rinse", "dress", "clothe",
+  "water", "fertilize", "oil", "grease", "season", "salt", "sweeten", "spice",
+]);
+
+const TO_PREP_VERBS = new Set([
+  "read", "write", "speak", "talk", "listen", "add", "reply", "respond", "answer",
+  "send", "show", "explain", "describe", "report", "confess", "whisper", "sing",
+  "recite", "announce", "introduce", "present", "deliver", "return", "bring", "carry",
+  "submit", "surrender", "yield", "cling", "stick", "attach", "connect", "tie",
+  "bind", "fasten", "nail", "glue", "pin", "sew", "point", "wave", "nod", "bow",
+]);
+
+const AT_PREP_VERBS = new Set([
+  "look", "stare", "gaze", "glance", "peek", "peep", "laugh", "smile", "grin",
+  "frown", "shout", "yell", "scream", "bark", "growl", "aim", "shoot", "throw",
+  "toss", "hurl", "sit", "stand", "lie", "sleep", "live", "stay", "dwell", "reside",
+  "eat", "drink", "dine", "play", "work", "study", "rest", "stop", "pause", "park",
+  "land", "dock", "anchor", "swim", "bathe", "hide", "gather", "assemble", "wait",
+  "arrive", "enter", "exit", "drop", "fall", "step", "tread", "kneel", "squat",
+]);
+
+const FROM_PREP_VERBS = new Set([
+  "take", "remove", "steal", "rob", "borrow", "buy", "hide", "conceal", "escape",
+  "flee", "withdraw", "deduct", "subtract", "cut", "trim", "clip", "peel", "strip",
+  "pluck", "pick", "harvest", "collect", "gather", "get", "obtain", "receive",
+  "earn", "learn", "hear", "inquire", "demand", "require", "exact", "separate",
+]);
+
+const ABSTRACT_MAKE_NOUNS_RE =
+  /^(?:a|an|the)\s+(?:mistake|error|noise|sound|living|face|fuss|effort|mess|joke|deal|move|point|promise|choice|decision|fan|trouble|fun|sense|use|room|way|time|peace|war|speech|remark|comment|statement|request|complaint|offer|suggestion|attempt|try|start|stop|turn|visit|call|trip|journey|living|profit|loss|difference|change|habit|rule|law|plan|guess|bet|wish|vow|oath|pact|treaty|scene|show|display|spectacle|example|mockery|fool|laughingstock)\b/i;
+
+const IDIOMATIC_TAKE_NOUNS_RE =
+  /^(?:financial|care|part|place|turns|charge|pride|effect|root|shape|flight|refuge|revenge|pity|offense|note|stock|hold|shelter|counsel|aim|heart|notice|advantage|control|command|office|power|over|up|in|out|off|away|down|back|one's|a\s+(?:stab|bath|walk|look|nap|rest|seat|trip|break|breath|bite|sip|step|chance|risk|turn|peek|glance|shot|swing|crack|whack|hand|side|stand|leave|holiday|vacation|shortcut|detour|ride|cab|bus|train|boat|photo|picture)|the\s+(?:lead|blame|credit|initiative|floor|stage|helm|wheel|reins|trouble|time))\b/i;
+
+function appendLocativePrep(basePhrase, head, roleId) {
+  if (!basePhrase) return basePhrase;
+  if (TRAILING_PREP_RE.test(basePhrase)) return basePhrase;
+  if (DIRECT_RECIPIENT_VERBS.has(head)) return basePhrase;
+  if (TO_PREP_VERBS.has(head)) return `${basePhrase} to`;
+  if (FROM_PREP_VERBS.has(head)) return `${basePhrase} from`;
+  if (AT_PREP_VERBS.has(head) || roleId === 14) return `${basePhrase} at`;
+  return `${basePhrase} for`;
+}
 
 function buildEnglishForRow(rawSense, fallbackGloss, roleId, forms, isMutualHint = false) {
   const isPassiveRow = roleId >= 10 && roleId !== 23 && roleId !== 26 && roleId !== 27;
@@ -1119,11 +1175,6 @@ function buildEnglishForRow(rawSense, fallbackGloss, roleId, forms, isMutualHint
   const ingP = join(inflectEnWord(head, "ing"), rest);
 
   // Clean passive phrase:
-  //   - If already "be [past participle]" (e.g. "be broken", "be filled"): "be broken" / "was broken"
-  //   - If "be [adjective]" (e.g. "be nimble", "be clean"): "be made nimble" / "was made nimble"
-  //   - If "be a/an [noun]" (e.g. "be a lawyer"): "serve as a lawyer" / "served as a lawyer" (root-specific, never "be done"!)
-  //   - If normal transitive verb: "be [pp]" / "was [pp]"
-  //   - If intransitive verb (e.g. "go", "sleep", "stay", "flow"): root-specific "be caused to [baseP]" / "have someone [baseP]"
   const isBePrep = isBe && !!rest && /^(?:in|on|at|of|with|by|for|from|into|onto|to|where|under|over|between|near|beside|behind|above|below)\b/i.test(rest);
   let passiveBase = `be ${ppP}`;
   let passivePast = `was ${ppP}`;
@@ -1147,9 +1198,44 @@ function buildEnglishForRow(rawSense, fallbackGloss, roleId, forms, isMutualHint
       passiveBase = "be done";
       passivePast = "was done";
     }
+  } else if (head === "get") {
+    if (!rest) {
+      passiveBase = "be obtained";
+      passivePast = "was obtained";
+      isCustomPassive = true;
+    } else if (/^(?:a|an|the)\s+(?:rash|cold|fever|cough|headache|disease|infection|bruise|cut|burn|scar|blister|cramp|sprain|chill|shock|scare|fright)\b|\bmosaic disease\b|\bdisease\b|\brash\b/i.test(rest)) {
+      passiveBase = `be affected with ${rest}`;
+      passivePast = `was affected with ${rest}`;
+      isCustomPassive = true;
+    } else if (/^(?:rid|out|in|up|down|off|over|away|back|on|to|into|through|along|around)\b/i.test(rest)) {
+      passiveBase = `be made to get ${rest}`;
+      passivePast = `was made to get ${rest}`;
+      isCustomPassive = true;
+    } else {
+      passiveBase = `receive ${rest}`;
+      passivePast = `received ${rest}`;
+      isCustomPassive = true;
+    }
+  } else if (head === "take" && rest && IDIOMATIC_TAKE_NOUNS_RE.test(rest)) {
+    passiveBase = `have ${rest} taken`;
+    passivePast = `had ${rest} taken`;
+    isCustomPassive = true;
+  } else if (head === "try" && rest && (/^[a-z]+ing\b/i.test(rest) || /^(?:luck|one's|hard|again|out)\b/i.test(rest))) {
+    passiveBase = `have someone try ${rest}`;
+    passivePast = `had someone try ${rest}`;
+    isCustomPassive = true;
+  } else if (head === "say" && rest && /^(?:the|a|an|one's)\b/i.test(rest)) {
+    passiveBase = `have ${rest} said`;
+    passivePast = `had ${rest} said`;
+    isCustomPassive = true;
   } else if (head === "make" && rest && /^(?:a|an|the)\b/i.test(rest)) {
-    passiveBase = `be made into ${rest}`;
-    passivePast = `was made into ${rest}`;
+    if (ABSTRACT_MAKE_NOUNS_RE.test(rest)) {
+      passiveBase = `have ${rest} made`;
+      passivePast = `had ${rest} made`;
+    } else {
+      passiveBase = `be made into ${rest}`;
+      passivePast = `was made into ${rest}`;
+    }
     isCustomPassive = true;
   } else if (isIntrans) {
     if (/^(?:go|come|sleep|die|live|stay|arrive|depart|sit|stand|cry|laugh|appear|disappear|happen|occur|exist|fall|congeal|spin|flow|rain|walk|run)$/.test(head)) {
@@ -1258,6 +1344,8 @@ function buildEnglishForRow(rawSense, fallbackGloss, roleId, forms, isMutualHint
         out = singleForm ? `will become ${rest}` : `will become ${rest} · became ${rest}`;
       } else if (isIntrans) {
         out = singleForm ? `will ${baseP}` : `will ${baseP} · ${pastP}`;
+      } else if (head === "get" && rest) {
+        out = singleForm ? `will ${baseP}` : `will ${baseP} · ${pastP}`;
       } else {
         out = singleForm ? `will become ${ppP}` : `will become ${ppP} · became ${ppP}`;
       }
@@ -1277,6 +1365,8 @@ function buildEnglishForRow(rawSense, fallbackGloss, roleId, forms, isMutualHint
       } else if (isBe && rest) {
         out = singleForm ? `will gradually become ${rest}` : `will gradually become ${rest} · became ${rest}`;
       } else if (isIntrans) {
+        out = singleForm ? `will gradually ${baseP}` : `will gradually ${baseP} · began to ${baseP}`;
+      } else if (head === "get" && rest) {
         out = singleForm ? `will gradually ${baseP}` : `will gradually ${baseP} · began to ${baseP}`;
       } else {
         out = singleForm ? `will gradually become ${ppP}` : `will gradually become ${ppP} · became ${ppP}`;
@@ -1306,12 +1396,18 @@ function buildEnglishForRow(rawSense, fallbackGloss, roleId, forms, isMutualHint
     case 13: // -an · gi-...-an (place / recipient)
     case 24:
     case 25:
-    case 18:
-      out = singleForm ? `will ${passiveBase} at/for` : `will ${passiveBase} at/for · ${passivePast} at/for`;
+    case 18: {
+      const locBase = isCustomPassive ? passiveBase : appendLocativePrep(passiveBase, head, roleId);
+      const locPast = isCustomPassive ? passivePast : appendLocativePrep(passivePast, head, roleId);
+      out = singleForm ? `will ${locBase}` : `will ${locBase} · ${locPast}`;
       break;
-    case 14: // ma-...-an · na-...-an
-      out = singleForm ? `can ${passiveBase} at/to` : `can ${passiveBase} at/to · ${passivePast} at/to`;
+    }
+    case 14: { // ma-...-an · na-...-an
+      const potBase = isCustomPassive ? passiveBase : appendLocativePrep(passiveBase, head, roleId);
+      const potPast = isCustomPassive ? passivePast : appendLocativePrep(passivePast, head, roleId);
+      out = singleForm ? `can ${potBase}` : `can ${potBase} · ${potPast}`;
       break;
+    }
     case 15: // hi-...-an · nahi-...-an
       out = singleForm ? `happened to ${passiveBase}` : `happened to ${passiveBase} · unexpectedly ${passivePast}`;
       break;
@@ -2394,14 +2490,8 @@ function enrichStandardCebuanoEntries(dict) {
     }
   }
 
-  // 6. Keep cardMap #3381 (usa'g) aligned with w-usa (numeral one)
-  if (Array.isArray(dict.cardMap)) {
-    const usaIdx = dict.entries.findIndex((x) => x.id === "w-usa");
-    if (usaIdx >= 0) dict.cardMap[3380] = usaIdx;
-  }
-
-  // 7. Safety sweep: guarantee zero Tagalog translations remain on any vc row
-  // (The developer has decided to remove Tagalog translations of verb conjugations for simplicity.)
+  // 6. Safety sweep: guarantee zero Tagalog translations remain on any vc row
+  // (Per user instruction: only English translations are used in the verb conjugator.)
   for (const e of dict.entries) {
     for (const sec of e.sec || []) {
       for (const g of sec.g || []) {
@@ -2411,6 +2501,70 @@ function enrichStandardCebuanoEntries(dict) {
       }
     }
   }
+}
+
+function cleanWolffSensePreview(rawText) {
+  let s = String(rawText || "").replace(/\s+/g, " ").trim();
+  if (!s) return "";
+  // Expand Wolff abbreviations cleanly so preview strings never truncate mid-abbreviation (e.g., "put s")
+  s = s
+    .replace(/\bs\.t\./g, "something")
+    .replace(/\bs\.o\./g, "someone")
+    .replace(/\bk\.o\./g, "kind of")
+    .replace(/\b(v|n|a|adj|adv|part|pron|prep|conj|intj),\s*$/i, "")
+    .replace(/,\s*(v|n|a)\.?$/i, " ($1.)")
+    .replace(/[,;:\-–—]+$/g, "")
+    .replace(/\.+$/g, "")
+    .trim();
+  if (s.length > 135) {
+    // Cut at a clean sentence or clause boundary (never mid-word or on a dangling preposition/article)
+    const slice = s.slice(0, 135);
+    const sentBreak = Math.max(slice.lastIndexOf(". "), slice.lastIndexOf("; "), slice.lastIndexOf(": "));
+    if (sentBreak >= 35) {
+      s = slice.slice(0, sentBreak).trim();
+    } else {
+      const commaBreak = slice.lastIndexOf(", ");
+      s = (commaBreak >= 40 ? slice.slice(0, commaBreak) : slice.replace(/\s+\S*$/, "")).trim();
+    }
+    s = s.replace(/[,;:\-–—]+$/g, "").trim();
+  }
+  // Remove dangling trailing articles/prepositions/conjunctions only if they ended up orphaned after shortening
+  s = s.replace(/\s+(?:a|an|the|of|to|in|on|at|for|with|by|from|or|and|as|into|onto|similar to)$/i, "").trim();
+  s = s.replace(/[,;:\-–—]+$/g, "").trim();
+  return s;
+}
+
+function buildCleanWolffGl(entry, src) {
+  const out = [];
+  const seen = new Set();
+  const push = (raw) => {
+    const c = cleanWolffSensePreview(raw);
+    if (!c || c.length < 2) return;
+    const key = c.toLowerCase();
+    if (seen.has(key)) return;
+    seen.add(key);
+    out.push(c);
+  };
+  const secs = (src && Array.isArray(src.sec) && src.sec.length ? src.sec : entry.sec) || [];
+  for (const sec of secs) {
+    for (const g of sec.g || []) {
+      for (const s of g.s || []) {
+        if (s.t) push(s.t);
+        if (out.length >= 4) return out;
+      }
+    }
+  }
+  if (!out.length && entry.xr) {
+    const xrTxt = typeof entry.xr === "string" ? entry.xr : (entry.xr.t || (entry.xr.a ? `= ${entry.xr.a}` : ""));
+    if (xrTxt) push(xrTxt);
+  }
+  if (!out.length && Array.isArray(entry.gl)) {
+    for (const g of entry.gl) {
+      push(g);
+      if (out.length >= 4) break;
+    }
+  }
+  return out;
 }
 
 // ---------------------------------------------------------------------------
@@ -2450,6 +2604,7 @@ let verbGroupsWithVc = 0;
 let totalCodesProcessed = 0;
 let skippedCrossRefCodes = 0;
 let skippedInvalidDerived = 0;
+let skippedSupplementalVc = 0;
 let splitIdiomVerbGroups = 0;
 let totalRows = 0;
 let rowsWithEn = 0;
@@ -2457,13 +2612,30 @@ let rowsWithTl = 0;
 
 for (const e of dict.entries) {
   const src = sourceById.get(e.id);
-  // Sync freshly fixed non-truncated gl array from scripts/data/wolff-parsed.json!
-  if (!e.sup && src && Array.isArray(src.gl) && src.gl.length) {
-    e.gl = src.gl;
+  delete e.vc;
+
+  // Never synthesize/double-affix conjugations onto supplemental card entries (w-sup-*),
+  // which lack authentic Wolff [A; b/c] codes and are frequently already-inflected forms.
+  if (e.sup) {
+    for (const sec of e.sec || []) {
+      delete sec.vc;
+      for (const g of sec.g || []) {
+        if (g.vc) skippedSupplementalVc++;
+        delete g.vc;
+        delete g.c;
+        delete g.i;
+      }
+    }
+    continue;
+  }
+
+  // Rebuild clean non-truncated gl preview array directly from full Wolff sense text
+  const cleanGl = buildCleanWolffGl(e, src);
+  if (cleanGl.length) {
+    e.gl = cleanGl;
     syncedGlossEntries++;
   }
 
-  delete e.vc;
   if (e.id === "w-l-257") continue; // Handled cleanly by enrichStandardCebuanoEntries
 
   const entryExMap = buildEntryExMap(e);
@@ -2476,7 +2648,7 @@ for (const e of dict.entries) {
     delete sec.vc;
 
     // Make repeated runs 100% idempotent by rebuilding sec.g cleanly from srcSec.g when available
-    if (!e.sup && srcSec && Array.isArray(srcSec.g)) {
+    if (srcSec && Array.isArray(srcSec.g)) {
       sec.g = srcSec.g.map((sg) => {
         const clone = {};
         if (sg.p) clone.p = sg.p;

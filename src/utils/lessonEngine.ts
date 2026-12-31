@@ -16,6 +16,8 @@ export type ExerciseFormat = 'choice' | 'typing' | 'match';
 export interface BlankSentenceResult {
   blanked: string;
   matchedText: string | null;
+  affixPrefix?: string;
+  affixSuffix?: string;
   en: string | null;
   tl: string | null;
   translation: string | null;
@@ -53,6 +55,14 @@ export function stripDiacritics(input: string): string {
   return String(input || '')
     .normalize('NFD')
     .replace(/[\u0300-\u036f]/g, '');
+}
+
+export function foldCebuanoOrthography(input: string): string {
+  return stripDiacritics(input)
+    .toLowerCase()
+    .replace(/o/g, 'u')
+    .replace(/e/g, 'i')
+    .replace(/['’](?=[ygn])/g, '');
 }
 
 export function normalizeCebuanoAnswer(input: string): string {
@@ -94,6 +104,18 @@ export function evaluateTypedAnswer(typed: string, expectedWord: string): TypedA
     return { isCorrect: true, isNearMiss: false, feedbackNote: null };
   }
 
+  // Accept standard Cebuano o/u, e/i, and apostrophe orthographic variants (e.g., lingkuranan / aduna'y)
+  if (
+    normExpected.length >= 3 &&
+    foldCebuanoOrthography(normTyped) === foldCebuanoOrthography(normExpected)
+  ) {
+    return {
+      isCorrect: true,
+      isNearMiss: false,
+      feedbackNote: `Accepted Cebuano spelling variant (standard: "${expectedWord}")`,
+    };
+  }
+
   // Duolingo-style single-character typo grace for words of length >= 4
   if (normExpected.length >= 4 && levenshteinDistance(normTyped, normExpected) === 1) {
     return {
@@ -104,6 +126,88 @@ export function evaluateTypedAnswer(typed: string, expectedWord: string): TypedA
   }
 
   return { isCorrect: false, isNearMiss: false, feedbackNote: null };
+}
+
+export function buildBlankUnderscores(expectedWord: string): string {
+  const clean = String(expectedWord || '').trim();
+  if (!clean) return '_____';
+  return Array.from(clean)
+    .map((ch) => (ch === ' ' || ch === '-' || ch === "'" || ch === '’' ? ch : '_'))
+    .join(' ');
+}
+
+export function countBlankLetters(expectedWord: string): number {
+  const clean = String(expectedWord || '').trim();
+  return Array.from(clean).filter((ch) => !/[\s\-'"’.,!?;:()]/.test(ch)).length;
+}
+
+export function scrubFillBlankNotes(
+  notes: string[] | null | undefined,
+  expectedWord: string,
+  rootWord?: string | null
+): string[] {
+  if (!Array.isArray(notes) || !notes.length) return [];
+  const foldForLeak = (s: string) =>
+    stripDiacritics(s).toLowerCase().replace(/o/g, 'u').replace(/e/g, 'i').replace(/['’]/g, '');
+  const targetClean = stripDiacritics(expectedWord || '').trim().toLowerCase();
+  const targetFold = foldForLeak(targetClean);
+  const forbidden = new Set<string>();
+  if (targetClean.length >= 2) forbidden.add(targetClean);
+  if (targetFold.length >= 2) forbidden.add(targetFold);
+  for (const part of targetClean.split(/[\s-]+/)) {
+    if (part.length >= 3) {
+      forbidden.add(part);
+      forbidden.add(foldForLeak(part));
+    }
+  }
+  if (rootWord) {
+    const rw = stripDiacritics(rootWord).trim().toLowerCase();
+    if (rw.length >= 3) {
+      forbidden.add(rw);
+      forbidden.add(foldForLeak(rw));
+    }
+  }
+  const hasLeak = (text: string): boolean => {
+    const plain = stripDiacritics(text).toLowerCase();
+    const folded = foldForLeak(plain);
+    const toks = plain.match(/[a-z]+(?:[-'][a-z]+)*/g) || [];
+    for (const tok of toks) {
+      const tf = foldForLeak(tok);
+      if (forbidden.has(tok) || forbidden.has(tf)) return true;
+      if (
+        targetFold.length >= 4 &&
+        (tf.includes(targetFold) ||
+          (tf.length >= 4 &&
+            targetFold.includes(tf) &&
+            (targetFold.startsWith(tf) || targetFold.endsWith(tf))))
+      ) {
+        return true;
+      }
+    }
+    if (targetFold.includes(' ') && folded.includes(targetFold)) return true;
+    return false;
+  };
+  const out: string[] = [];
+  for (const raw of notes) {
+    let text = String(raw || '').trim();
+    if (!text) continue;
+    text = text
+      .replace(
+        /;?\s*\b(?:e\.g\.|hal\.|i\.e\.|for example|such as|as in|distinct from|compare with|contrast with|short form of|short for|colloquial contraction of|contraction of|linked form of|variant(?: spelling)? of|derived from|from root|root:)\b[\s\S]*$/i,
+        ''
+      )
+      .replace(/\bin\s+['"‘’][^'"‘’]+['"‘’]/gi, '')
+      .replace(/['"‘’][^'"‘’]+['"‘’]/g, (m) => (hasLeak(m) ? '' : m))
+      .replace(/\s{2,}/g, ' ')
+      .replace(/^[\s,;:\-–—/]+|[\s,;:\-–—/]+$/g, '')
+      .trim();
+    if (!text || text.length < 3 || /\b(?:of|from|in|with|for|as|to|or|and|ng|na|sa)$/i.test(text)) {
+      continue;
+    }
+    if (hasLeak(text)) continue;
+    out.push(text);
+  }
+  return out;
 }
 
 export function buildTypingHint(expectedWord: string, revealedCount: number): string {
@@ -121,6 +225,29 @@ function escapeRegExp(s: string): string {
   return s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 }
 
+function mapStrippedRange(orig: string, stripStart: number, stripEnd: number): [number, number] {
+  const chars = Array.from(orig);
+  let sPos = 0;
+  let oStart = -1;
+  let oEnd = orig.length;
+  let uIdx = 0;
+  for (const ch of chars) {
+    const sCh = stripDiacritics(ch);
+    if (sPos === stripStart && oStart < 0) oStart = uIdx;
+    sPos += sCh.length;
+    uIdx += ch.length;
+    if (sPos === stripEnd) {
+      oEnd = uIdx;
+      break;
+    }
+  }
+  return [oStart < 0 ? 0 : oStart, oEnd];
+}
+
+const CEB_PREFIX_RE =
+  /^(?:magka|nagka|pagka|makig|nakig|pakig|makapa|nakapa|maka|naka|paka|magpa|nagpa|pagpa|gipang|ipang|mang|nang|pang|gipa|mapa|napa|mopa|mipa|nipa|mupa|mag|nag|pag|ipa|tig|tag|ka|ma|na|mo|mi|ni|mu|gi|pa|in|i)-?$/;
+const CEB_SUFFIX_RE = /^-?(?:hanan|hunun|anan|unun|anay|han|hun|an|un|ha|hi|ng|a|i|g|y)?$/;
+
 export function blankSentenceDiacriticSafe(
   word: string,
   rawSentence: string | null | undefined
@@ -130,6 +257,8 @@ export function blankSentenceDiacriticSafe(
     return {
       blanked: '',
       matchedText: null,
+      affixPrefix: '',
+      affixSuffix: '',
       en: null,
       tl: null,
       translation: null,
@@ -143,6 +272,8 @@ export function blankSentenceDiacriticSafe(
     return {
       blanked: parsed.ceb,
       matchedText: null,
+      affixPrefix: '',
+      affixSuffix: '',
       en: parsed.en,
       tl: parsed.tl,
       translation: parsed.translation,
@@ -152,7 +283,7 @@ export function blankSentenceDiacriticSafe(
   }
 
   // Tokenize preserving delimiters so diacritics on the original Cebuano sentence remain intact
-  const tokens = parsed.ceb.split(/([\p{L}\p{N}_'-]+)/u);
+  const tokens = parsed.ceb.split(/([\p{L}\p{M}\p{N}_'’-]+)/u);
   let matchedText: string | null = null;
   let wasBlanked = false;
 
@@ -169,6 +300,8 @@ export function blankSentenceDiacriticSafe(
     return {
       blanked: rebuilt.join(''),
       matchedText,
+      affixPrefix: '',
+      affixSuffix: '',
       en: parsed.en,
       tl: parsed.tl,
       translation: parsed.translation,
@@ -185,6 +318,52 @@ export function blankSentenceDiacriticSafe(
       return {
         blanked: parsed.ceb.replace(re, '$1______'),
         matchedText: m[2],
+        affixPrefix: '',
+        affixSuffix: '',
+        en: parsed.en,
+        tl: parsed.tl,
+        translation: parsed.translation,
+        translationLang: parsed.translationLang,
+        wasBlanked: true,
+      };
+    }
+  }
+
+  // Affix-aware Cebuano root fallback (e.g. root "bása" inside "mobása", "tig" inside "tig-lútò")
+  const targetFold = foldCebuanoOrthography(targetNorm);
+  if (!targetNorm.includes(' ') && targetFold.length >= 3) {
+    let affixPrefix = '';
+    let affixSuffix = '';
+    const affixRebuilt = tokens.map((tok) => {
+      if (wasBlanked || !/[\p{L}]/u.test(tok)) return tok;
+      const tokFold = foldCebuanoOrthography(tok);
+      if (tokFold === targetFold) {
+        wasBlanked = true;
+        matchedText = tok;
+        return '______';
+      }
+      const idx = tokFold.indexOf(targetFold);
+      if (idx >= 0) {
+        const pre = tokFold.slice(0, idx);
+        const suf = tokFold.slice(idx + targetFold.length);
+        const isPrefixCard = targetFold === 'tig' && pre === '' && (suf.startsWith('-') || suf.length >= 3);
+        if (isPrefixCard || ((!pre || CEB_PREFIX_RE.test(pre)) && (!suf || CEB_SUFFIX_RE.test(suf)))) {
+          const [os, oe] = mapStrippedRange(tok, idx, idx + targetFold.length);
+          wasBlanked = true;
+          affixPrefix = tok.slice(0, os);
+          matchedText = tok.slice(os, oe);
+          affixSuffix = tok.slice(oe);
+          return '______';
+        }
+      }
+      return tok;
+    });
+    if (wasBlanked) {
+      return {
+        blanked: affixRebuilt.join(''),
+        matchedText,
+        affixPrefix,
+        affixSuffix,
         en: parsed.en,
         tl: parsed.tl,
         translation: parsed.translation,
@@ -197,6 +376,8 @@ export function blankSentenceDiacriticSafe(
   return {
     blanked: parsed.ceb,
     matchedText: null,
+    affixPrefix: '',
+    affixSuffix: '',
     en: parsed.en,
     tl: parsed.tl,
     translation: parsed.translation,
