@@ -8083,6 +8083,47 @@
 
       const diffFromLoss = diffCalendarDays(rec.lastStudyDateBeforeLoss, today);
       const daysRemainingInclusive = Math.max(1, (STREAK_RECOVERY_MAX_LOST_DAYS + 2) - diffFromLoss);
+      const activePirateBattleInFlight = Boolean(
+        typeof session !== "undefined" &&
+        session &&
+        session.isPirateRaid &&
+        !session.isCompleted &&
+        session.pirateShipId
+      );
+
+      // While actively battling the pinned torch ship (including right after clearing its last word
+      // before finishSession runs), keep the torch pinned to that ship so mid-battle syncs never wipe it.
+      if (
+        rec.stage !== "ship_sunk" &&
+        activePirateBattleInFlight &&
+        (session.recoveryTorchAtStart || (rec.targetShipId && rec.targetShipId === session.pirateShipId))
+      ) {
+        if (rec.targetShipId !== session.pirateShipId) {
+          rec.targetShipId = session.pirateShipId;
+          rec.targetIslandId = session.islandId || rec.targetIslandId || null;
+          dirty = true;
+        }
+        if (dirty) saveStreakRecoveryRecord(rec);
+        return {
+          active: true,
+          status: "available",
+          stage: "available",
+          lostStreak: Number(rec.lostStreak),
+          restoredStreakPreview: Number(rec.lostStreak) + 1,
+          lastStudyDateBeforeLoss: rec.lastStudyDateBeforeLoss,
+          torchShipId: session.pirateShipId,
+          torchIslandId: session.islandId || rec.targetIslandId || null,
+          torchIslandName: session.islandName || (getIslandById(rec.targetIslandId)?.name) || null,
+          torchShipHp: 0,
+          sunkShipId: null,
+          requiresSecondShip: allLessonsDone,
+          nextLessonNum: allLessonsDone ? null : getNextLessonNumber(),
+          nextShip: null,
+          shipCount: allLessonsDone ? 2 : 1,
+          daysRemainingInclusive,
+        };
+      }
+
       const allShips = getAllActivePirateShips();
 
       // Stage 1: Torch aboard highest-HP pirate ship (waiting to be sunk)
@@ -8159,6 +8200,30 @@
       // Stage 2: Torch ship already sunk — waiting for next new lesson (or 2nd pirate ship if all 500 lessons done)
       const needsSecondShip = Boolean(rec.requiresSecondShip || allLessonsDone);
       if (needsSecondShip) {
+        if (
+          activePirateBattleInFlight &&
+          (session.recoverySecondShipAtStart || (rec.sunkShipId && session.pirateShipId !== rec.sunkShipId))
+        ) {
+          if (dirty) saveStreakRecoveryRecord(rec);
+          return {
+            active: true,
+            status: "ship_sunk",
+            stage: "ship_sunk",
+            lostStreak: Number(rec.lostStreak),
+            restoredStreakPreview: Number(rec.lostStreak) + 1,
+            lastStudyDateBeforeLoss: rec.lastStudyDateBeforeLoss,
+            torchShipId: null,
+            torchIslandId: null,
+            torchIslandName: null,
+            torchShipHp: 0,
+            sunkShipId: rec.sunkShipId || null,
+            requiresSecondShip: true,
+            nextLessonNum: null,
+            nextShip: { id: session.pirateShipId, islandId: session.islandId || null },
+            shipCount: 1,
+            daysRemainingInclusive,
+          };
+        }
         const remainingOtherShips = allShips.filter((s) => s.id !== rec.sunkShipId);
         if (remainingOtherShips.length < 1) {
           if (dirty) saveStreakRecoveryRecord(rec);
@@ -11410,6 +11475,9 @@
           isFinalWordCheck: true,
         };
       });
+      const recoveryAtBattleStart = (isPirateBattle && targetPirateShip)
+        ? getStreakRecoveryStatus()
+        : null;
       session = {
         type: "srs",
         lessonNum: null,
@@ -11419,6 +11487,32 @@
         isPirateRaid: isPirateBattle,
         pirateShipId: targetPirateShip ? targetPirateShip.id : null,
         pirateShipNumber: targetPirateShip ? targetPirateShip.shipNumber : null,
+        recoveryTorchAtStart: Boolean(
+          recoveryAtBattleStart &&
+          recoveryAtBattleStart.active &&
+          recoveryAtBattleStart.stage === "available" &&
+          targetPirateShip &&
+          recoveryAtBattleStart.torchShipId === targetPirateShip.id
+        ),
+        recoverySecondShipAtStart: Boolean(
+          recoveryAtBattleStart &&
+          recoveryAtBattleStart.active &&
+          recoveryAtBattleStart.stage === "ship_sunk" &&
+          recoveryAtBattleStart.requiresSecondShip &&
+          targetPirateShip &&
+          targetPirateShip.id !== recoveryAtBattleStart.sunkShipId
+        ),
+        recoverySnapshotAtStart: (recoveryAtBattleStart && recoveryAtBattleStart.active)
+          ? {
+              stage: recoveryAtBattleStart.stage,
+              lostStreak: recoveryAtBattleStart.lostStreak,
+              lastStudyDateBeforeLoss: recoveryAtBattleStart.lastStudyDateBeforeLoss,
+              torchShipId: recoveryAtBattleStart.torchShipId,
+              sunkShipId: recoveryAtBattleStart.sunkShipId,
+              requiresSecondShip: recoveryAtBattleStart.requiresSecondShip,
+            }
+          : null,
+        isCompleted: false,
         initialShipWords: targetPirateShip ? targetPirateShip.remaining : duePool.length,
         shipCapacity: PIRATE_WORDS_PER_SHIP,
         raidOrigin: origin || null,
@@ -12792,7 +12886,9 @@
       state.xp += bonus;
 
       let newlyConqueredUnit = null;
+      const rawRecBeforeFinish = getStreakRecoveryRecord();
       const recoveryBeforeFinish = getStreakRecoveryStatus();
+      if (session) session.isCompleted = true;
       const wasLessonAlreadyCompleted = Boolean(
         session.type === "lesson" &&
         session.lessonNum &&
@@ -12900,18 +12996,48 @@
 
         if (isPirateBeaten) {
           const sunkShipId = session.pirateShipId || null;
+          const startSnap = session.recoverySnapshotAtStart || null;
+          const effectiveLostStreak = Number(
+            (startSnap && startSnap.lostStreak) ||
+            (rawRecBeforeFinish && rawRecBeforeFinish.lostStreak) ||
+            (recoveryBeforeFinish && recoveryBeforeFinish.lostStreak) ||
+            0
+          );
+          const effectiveLossDate =
+            (startSnap && startSnap.lastStudyDateBeforeLoss) ||
+            (rawRecBeforeFinish && rawRecBeforeFinish.lastStudyDateBeforeLoss) ||
+            (recoveryBeforeFinish && recoveryBeforeFinish.lastStudyDateBeforeLoss) ||
+            null;
           const capturedRecoveryTorch = Boolean(
-            recoveryBeforeFinish.active &&
-            recoveryBeforeFinish.stage === "available" &&
-            sunkShipId &&
-            sunkShipId === recoveryBeforeFinish.torchShipId
+            effectiveLostStreak > 0 &&
+            effectiveLossDate &&
+            (
+              session.recoveryTorchAtStart ||
+              (rawRecBeforeFinish && rawRecBeforeFinish.stage !== "ship_sunk" && sunkShipId && rawRecBeforeFinish.targetShipId === sunkShipId) ||
+              (recoveryBeforeFinish.active && recoveryBeforeFinish.stage === "available" && sunkShipId && sunkShipId === recoveryBeforeFinish.torchShipId)
+            )
           );
           const completedSecondShipRecovery = Boolean(
-            recoveryBeforeFinish.active &&
-            recoveryBeforeFinish.stage === "ship_sunk" &&
-            recoveryBeforeFinish.requiresSecondShip &&
-            sunkShipId &&
-            sunkShipId !== recoveryBeforeFinish.sunkShipId
+            !capturedRecoveryTorch &&
+            effectiveLostStreak > 0 &&
+            effectiveLossDate &&
+            (
+              session.recoverySecondShipAtStart ||
+              (
+                rawRecBeforeFinish &&
+                rawRecBeforeFinish.stage === "ship_sunk" &&
+                (rawRecBeforeFinish.requiresSecondShip || isCourseFinalLessonCompleted()) &&
+                sunkShipId &&
+                sunkShipId !== rawRecBeforeFinish.sunkShipId
+              ) ||
+              (
+                recoveryBeforeFinish.active &&
+                recoveryBeforeFinish.stage === "ship_sunk" &&
+                recoveryBeforeFinish.requiresSecondShip &&
+                sunkShipId &&
+                sunkShipId !== recoveryBeforeFinish.sunkShipId
+              )
+            )
           );
 
           let pirateStreakResult = null;
@@ -12921,8 +13047,8 @@
             // Step 1 of 2 complete: capture the torch WITHOUT restoring the streak yet!
             saveStreakRecoveryRecord({
               stage: "ship_sunk",
-              lostStreak: recoveryBeforeFinish.lostStreak,
-              lastStudyDateBeforeLoss: recoveryBeforeFinish.lastStudyDateBeforeLoss,
+              lostStreak: effectiveLostStreak,
+              lastStudyDateBeforeLoss: effectiveLossDate,
               targetShipId: null,
               targetIslandId: null,
               sunkShipId,
@@ -12930,10 +13056,17 @@
               requiresSecondShip: isCourseFinalLessonCompleted(),
             });
             recoveryAfterSink = getStreakRecoveryStatus();
+            if (recoveryAfterSink && recoveryAfterSink.active) {
+              const notifyMsg = recoveryAfterSink.requiresSecondShip
+                ? `Streak Torch Captured (1/2)! Sink 1 more pirate ship to restore your ${recoveryAfterSink.restoredStreakPreview}-day streak!`
+                : `Streak Torch Captured (1/2)! Finish a full lesson (Lesson ${formatLessonCode(recoveryAfterSink.nextLessonNum)}) to restore your ${recoveryAfterSink.restoredStreakPreview}-day streak!`;
+              showToast(notifyMsg);
+            }
           } else if (completedSecondShipRecovery) {
             // Step 2 of 2 complete (all 500 lessons already finished): restore streak!
-            pirateStreakResult = restoreLostStreakFromRecovery(recoveryBeforeFinish);
+            pirateStreakResult = restoreLostStreakFromRecovery({ lostStreak: effectiveLostStreak });
             recoveryAfterSink = getStreakRecoveryStatus();
+            showToast(`Streak Restored! Your ${pirateStreakResult.streak}-day daily streak is back!`);
           } else {
             // Post-course (after Lesson 50-10 is accomplished): sinking a pirate ship counts up the daily streak!
             if (isCourseFinalLessonCompleted()) {
@@ -12963,8 +13096,8 @@
           if (streakBanner) {
             if (capturedRecoveryTorch && recoveryAfterSink && recoveryAfterSink.active) {
               const step2Desc = recoveryAfterSink.requiresSecondShip
-                ? `All 500 lessons complete — sink 1 more pirate ship to restore your ${recoveryAfterSink.restoredStreakPreview}-day streak!`
-                : `Finish Lesson ${formatLessonCode(recoveryAfterSink.nextLessonNum)} next to restore your ${recoveryAfterSink.restoredStreakPreview}-day streak!`;
+                ? `All 500 lessons complete — sink 1 more pirate ship to fully recover your ${recoveryAfterSink.restoredStreakPreview}-day streak!`
+                : `Finish a full lesson (Lesson ${formatLessonCode(recoveryAfterSink.nextLessonNum)} — new or resumed from saved progress) to fully recover your ${recoveryAfterSink.restoredStreakPreview}-day streak!`;
               streakBanner.className = "max-w-md mx-auto rounded-2xl border-2 border-amber-300 bg-gradient-to-br from-amber-500 via-orange-500 to-amber-600 text-white px-4 py-3.5 text-left shadow-lg shadow-amber-500/30 space-y-2";
               streakBanner.innerHTML = `
                 <div class="flex items-center justify-between gap-2">
@@ -13033,9 +13166,10 @@
           if (nextBtn) {
             if (capturedRecoveryTorch && recoveryAfterSink && recoveryAfterSink.active) {
               if (!recoveryAfterSink.requiresSecondShip && recoveryAfterSink.nextLessonNum) {
+                const hasSavedNextLesson = Boolean(getSavedLessonSnapshot(recoveryAfterSink.nextLessonNum));
                 nextBtn.dataset.nextLesson = recoveryAfterSink.nextLessonNum;
                 nextBtn.className = "duo-btn w-full sm:w-auto px-6 py-3.5 rounded-2xl bg-gradient-to-r from-amber-500 via-orange-500 to-red-500 hover:from-amber-400 hover:via-orange-500 hover:to-red-600 text-white font-extrabold text-sm uppercase border-b-4 border-red-700 shadow-lg shadow-orange-500/30";
-                nextBtn.textContent = `Start Lesson ${formatLessonCode(recoveryAfterSink.nextLessonNum)} →`;
+                nextBtn.textContent = `${hasSavedNextLesson ? "Resume" : "Start"} Lesson ${formatLessonCode(recoveryAfterSink.nextLessonNum)} →`;
               } else if (recoveryAfterSink.requiresSecondShip && recoveryAfterSink.nextShip) {
                 nextBtn.dataset.pirateIsland = recoveryAfterSink.nextShip.islandId;
                 nextBtn.dataset.pirateShipId = recoveryAfterSink.nextShip.id;
@@ -13142,6 +13276,7 @@
         playFanfare();
       } else if (session.type === "lesson") {
         // Whole Lesson Completed -> Streak Recovery check (Step 2) or standard daily streak update
+        // Works whether the lesson started from item 1 OR was resumed from saved progress!
         const completingRecoveryLesson = Boolean(
           recoveryBeforeFinish.active &&
           recoveryBeforeFinish.stage === "ship_sunk" &&
@@ -13158,6 +13293,7 @@
         let streakResult;
         if (completingRecoveryLesson) {
           streakResult = restoreLostStreakFromRecovery(recoveryBeforeFinish);
+          showToast(`Streak Restored! Your ${streakResult.streak}-day daily streak is back!`);
         } else {
           streakResult = updateStreak("lesson");
         }
