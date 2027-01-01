@@ -13,7 +13,7 @@
 (function () {
   "use strict";
 
-  const DICT_URL = "/wolff-dict.bin?v=14";
+  const DICT_URL = "/wolff-dict.bin?v=15";
   const PAGE_SIZE = 24;
 
   const POS_NAMES = {
@@ -196,8 +196,10 @@
   let expandedIds = new Set();
   let wotdPools = { noun: [], verb: [], adj: [] };
   let wotdCache = { dateKey: "", items: [] };
-  let redirectHistory = []; // stack of { kind: "external", navCtx } | { kind: "lexicon", query, focusedEntryId, expandedIds, visibleCount, scrollY }
+  let redirectHistory = []; // stack of { kind: "external", navCtx } | { kind: "lexicon", query, focusedEntryId, focusedSubHead, focusedCardWord, expandedIds, visibleCount, scrollY }
   let focusedEntryId = null;
+  let focusedSubHead = null;
+  let focusedCardWord = null;
   let guideActiveTab = "affixes";
   let debounceTimer = null;
 
@@ -703,102 +705,154 @@
         </div>
       `;
     } else if (entry.sec && entry.sec.length) {
-      bodyHtml = `<div class="mt-3.5 space-y-4">${entry.sec
-        .map((sec, sIdx) => {
-          const secHeading = sec.h
-            ? `<h4 class="wolff-subhead word-headword text-base sm:text-lg font-extrabold leading-snug mb-1.5">${highlightHtml(expandWolffText(sec.h, entry.hw, false), query)}</h4>`
-            : "";
+      const secTextSummary = (secObj) =>
+        (secObj && Array.isArray(secObj.g) ? secObj.g : [])
+          .flatMap((g) => (g.s || []).map((s) => `${s.t || ""} ${(s.ex || []).map((x) => `${x.c || ""} ${x.e || ""}`).join(" ")}`))
+          .join(" ")
+          .trim();
 
-          const groupsHtml = (sec.g || [])
-            .map((grp, gIdx) => {
-              const gPos = grp.p ? formatPosLabel(grp.p) : "";
-              const hasVerbConj = Array.isArray(grp.vc) && grp.vc.length > 0;
+      let focusedSecIdx = -1;
+      if (focusedEntryId === entry.id && focusedSubHead) {
+        const matchIndices = [];
+        for (let i = 0; i < entry.sec.length; i++) {
+          if (entry.sec[i] && entry.sec[i].h === focusedSubHead) matchIndices.push(i);
+        }
+        if (matchIndices.length) {
+          focusedSecIdx =
+            matchIndices.find((i) => {
+              const txt = secTextSummary(entry.sec[i]);
+              return txt.length > 2 && txt !== ".";
+            }) ?? matchIndices[0];
+        }
+      }
+      const mergeNextIntoFocused =
+        focusedSecIdx >= 0 &&
+        focusedSecIdx + 1 < entry.sec.length &&
+        /^short forms?:?$/i.test(secTextSummary(entry.sec[focusedSecIdx]));
 
-              const groupHeader = hasVerbConj
-                ? renderVerbLabelConjHtml(gPos || "Verb", grp.vc, query, gIdx > 0 ? "mt-3" : "")
-                : gPos
-                  ? `<div class="${gIdx > 0 ? "mt-3" : ""} mb-2">
-                       <span class="wolff-pos-label text-[11px] font-extrabold uppercase tracking-wider">${escapeHtml(gPos)}</span>
-                     </div>`
+      const renderSecInner = (sec, isFocusHead) => {
+        const expandedHead = sec.h ? expandWolffText(sec.h, entry.hw, false) : "";
+        const showFocusPill = Boolean(
+          isFocusHead && focusedCardWord && foldWolff(focusedCardWord) !== foldWolff(expandedHead)
+        );
+        const secHeading = sec.h
+          ? isFocusHead
+            ? `<div class="flex items-center gap-2 flex-wrap mb-1.5">
+                 <h4 class="wolff-subhead word-headword text-base sm:text-lg font-extrabold leading-snug">${highlightHtml(expandedHead, query)}</h4>
+                 ${showFocusPill ? `<span class="wolff-focused-pill inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-bold">${escapeHtml(focusedCardWord)}</span>` : ""}
+               </div>`
+            : `<h4 class="wolff-subhead word-headword text-base sm:text-lg font-extrabold leading-snug mb-1.5">${highlightHtml(expandedHead, query)}</h4>`
+          : "";
+
+        const groupsHtml = (sec.g || [])
+          .map((grp, gIdx) => {
+            const gPos = grp.p ? formatPosLabel(grp.p) : "";
+            const hasVerbConj = Array.isArray(grp.vc) && grp.vc.length > 0;
+
+            const groupHeader = hasVerbConj
+              ? renderVerbLabelConjHtml(gPos || "Verb", grp.vc, query, gIdx > 0 ? "mt-3" : "")
+              : gPos
+                ? `<div class="${gIdx > 0 ? "mt-3" : ""} mb-2">
+                     <span class="wolff-pos-label text-[11px] font-extrabold uppercase tracking-wider">${escapeHtml(gPos)}</span>
+                   </div>`
+                : "";
+
+            const sensesHtml = (grp.s || [])
+              .map((sense) => {
+                const defText = sense.t
+                  ? `<div class="word-body text-[14.5px] leading-relaxed">${highlightHtml(expandWolffText(sense.t, entry.hw, true), query)}</div>`
                   : "";
 
-              const sensesHtml = (grp.s || [])
-                .map((sense) => {
-                  const defText = sense.t
-                    ? `<div class="word-body text-[14.5px] leading-relaxed">${highlightHtml(expandWolffText(sense.t, entry.hw, true), query)}</div>`
+                const expandedSenseDef = sense.t ? expandWolffText(sense.t, entry.hw, true) : "";
+                const examplesHtml =
+                  sense.ex && sense.ex.length
+                    ? `<div class="wolff-example-list mt-2 space-y-2 pl-3 border-l-2">
+                         ${sense.ex
+                           .map((ex) => {
+                             const cebEx = expandWolffText(ex.c, entry.hw, false);
+                             const enEx = ex.e ? expandWolffText(ex.e, entry.hw, true) : "";
+                             const isUsageNote = isEnglishWolffUsageNote(cebEx);
+                             const cebHtml =
+                               !isUsageNote && window.SugboSentenceGloss && typeof window.SugboSentenceGloss.renderClickableSentence === "function"
+                                 ? window.SugboSentenceGloss.renderClickableSentence(cebEx, {
+                                     en: enEx,
+                                     searchQuery: query,
+                                     wolffEntryId: entry.id,
+                                     wolffSenseText: expandedSenseDef,
+                                     wolffPos: grp.p || entry.pos || "",
+                                   })
+                                 : highlightHtml(cebEx, query);
+                             return `
+                             <div class="text-[13.5px] leading-relaxed space-y-0.5">
+                               <p class="italic font-semibold word-headword">${cebHtml}</p>
+                               ${enEx ? `<p class="word-sub">${highlightHtml(enEx, query)}</p>` : ""}
+                             </div>`;
+                           })
+                           .join("")}
+                       </div>`
                     : "";
 
-                  const expandedSenseDef = sense.t ? expandWolffText(sense.t, entry.hw, true) : "";
-                  const examplesHtml =
-                    sense.ex && sense.ex.length
-                      ? `<div class="wolff-example-list mt-2 space-y-2 pl-3 border-l-2">
-                           ${sense.ex
-                             .map((ex) => {
-                               const cebEx = expandWolffText(ex.c, entry.hw, false);
-                               const enEx = ex.e ? expandWolffText(ex.e, entry.hw, true) : "";
-                               const isUsageNote = isEnglishWolffUsageNote(cebEx);
-                               const cebHtml =
-                                 !isUsageNote && window.SugboSentenceGloss && typeof window.SugboSentenceGloss.renderClickableSentence === "function"
-                                   ? window.SugboSentenceGloss.renderClickableSentence(cebEx, {
-                                       en: enEx,
-                                       searchQuery: query,
-                                       wolffEntryId: entry.id,
-                                       wolffSenseText: expandedSenseDef,
-                                       wolffPos: grp.p || entry.pos || "",
-                                     })
-                                   : highlightHtml(cebEx, query);
-                               return `
-                               <div class="text-[13.5px] leading-relaxed space-y-0.5">
-                                 <p class="italic font-semibold word-headword">${cebHtml}</p>
-                                 ${enEx ? `<p class="word-sub">${highlightHtml(enEx, query)}</p>` : ""}
-                               </div>`;
-                             })
-                             .join("")}
-                         </div>`
-                      : "";
+                const xrefsHtml =
+                  sense.xr && sense.xr.length
+                    ? `<div class="mt-2 flex items-center gap-2 flex-wrap text-xs word-sub">
+                         <span>See:</span>
+                         ${sense.xr
+                           .map(
+                             (x) =>
+                               `<button type="button" data-wolff-jump="${escapeHtml(x.l)}" data-wolff-anchor="${escapeHtml(x.a || "")}" class="wolff-xref-btn font-bold hover:underline underline-offset-2">${escapeHtml(x.l)} &rarr;</button>`
+                           )
+                           .join("")}
+                       </div>`
+                    : "";
 
-                  const xrefsHtml =
-                    sense.xr && sense.xr.length
-                      ? `<div class="mt-2 flex items-center gap-2 flex-wrap text-xs word-sub">
-                           <span>See:</span>
-                           ${sense.xr
-                             .map(
-                               (x) =>
-                                 `<button type="button" data-wolff-jump="${escapeHtml(x.l)}" data-wolff-anchor="${escapeHtml(x.a || "")}" class="wolff-xref-btn font-bold hover:underline underline-offset-2">${escapeHtml(x.l)} &rarr;</button>`
-                             )
-                             .join("")}
-                         </div>`
-                      : "";
-
-                  if (sense.n) {
-                    return `
-                      <div class="flex items-start gap-2.5 mt-2.5">
-                        <span class="wolff-sense-num font-mono-num w-6 shrink-0 text-right font-extrabold text-xs pt-1">${escapeHtml(sense.n)}</span>
-                        <div class="flex-1 min-w-0">
-                          ${defText}
-                          ${examplesHtml}
-                          ${xrefsHtml}
-                        </div>
-                      </div>
-                    `;
-                  }
+                if (sense.n) {
                   return `
-                    <div class="mt-2">
-                      ${defText}
-                      ${examplesHtml}
-                      ${xrefsHtml}
+                    <div class="flex items-start gap-2.5 mt-2.5">
+                      <span class="wolff-sense-num font-mono-num w-6 shrink-0 text-right font-extrabold text-xs pt-1">${escapeHtml(sense.n)}</span>
+                      <div class="flex-1 min-w-0">
+                        ${defText}
+                        ${examplesHtml}
+                        ${xrefsHtml}
+                      </div>
                     </div>
                   `;
-                })
-                .join("");
+                }
+                return `
+                  <div class="mt-2">
+                    ${defText}
+                    ${examplesHtml}
+                    ${xrefsHtml}
+                  </div>
+                `;
+              })
+              .join("");
 
-              return `<div>${groupHeader}${sensesHtml}</div>`;
-            })
-            .join("");
+            return `<div>${groupHeader}${sensesHtml}</div>`;
+          })
+          .join("");
 
-          return `<div class="${sIdx > 0 ? "wolff-divider pt-4 border-t" : ""}">${secHeading}${groupsHtml}</div>`;
-        })
-        .join("")}</div>`;
+        return `${secHeading}${groupsHtml}`;
+      };
+
+      const secHtmlParts = [];
+      for (let sIdx = 0; sIdx < entry.sec.length; sIdx++) {
+        if (mergeNextIntoFocused && sIdx === focusedSecIdx + 1) continue;
+        const sec = entry.sec[sIdx];
+        if (sIdx === focusedSecIdx) {
+          const inner = renderSecInner(sec, true);
+          const contInner = mergeNextIntoFocused
+            ? `<div class="mt-2.5 pt-2.5 border-t border-emerald-400/30">${renderSecInner(entry.sec[sIdx + 1], false)}</div>`
+            : "";
+          secHtmlParts.push(
+            `<div id="wolff-focused-subsec" data-wolff-focused-sub="${escapeHtml(sec.h)}" class="wolff-focused-subsec rounded-xl border-2 p-3.5 sm:p-4 scroll-mt-24">${inner}${contInner}</div>`
+          );
+        } else {
+          secHtmlParts.push(
+            `<div class="${sIdx > 0 ? "wolff-divider pt-4 border-t" : ""}">${renderSecInner(sec, false)}</div>`
+          );
+        }
+      }
+      bodyHtml = `<div class="mt-3.5 space-y-4">${secHtmlParts.join("")}</div>`;
     }
 
     return `
@@ -898,6 +952,8 @@
       kind: "lexicon",
       query: currentQuery,
       focusedEntryId,
+      focusedSubHead,
+      focusedCardWord,
       expandedIds: Array.from(expandedIds),
       visibleCount,
       scrollY: window.scrollY || 0,
@@ -929,6 +985,8 @@
       const clearBtn = document.getElementById("wolffClearSearchBtn");
       currentQuery = frame.query || "";
       focusedEntryId = frame.focusedEntryId || null;
+      focusedSubHead = frame.focusedSubHead || null;
+      focusedCardWord = frame.focusedCardWord || null;
       expandedIds = new Set(Array.isArray(frame.expandedIds) ? frame.expandedIds : []);
       visibleCount = frame.visibleCount || PAGE_SIZE;
       if (input) input.value = currentQuery;
@@ -1234,6 +1292,8 @@
     currentQuery = searchLabel;
     visibleCount = PAGE_SIZE;
     focusedEntryId = target ? target.id : null;
+    focusedSubHead = null;
+    focusedCardWord = null;
     expandedIds.clear();
     if (target) expandedIds.add(target.id);
 
@@ -1272,6 +1332,8 @@
           currentQuery = val;
           visibleCount = PAGE_SIZE;
           focusedEntryId = null;
+          focusedSubHead = null;
+          focusedCardWord = null;
           expandedIds.clear();
           // Auto-expand top match if exact headword match!
           if (indexedEntries && val.trim()) {
@@ -1293,6 +1355,8 @@
         currentQuery = "";
         visibleCount = PAGE_SIZE;
         focusedEntryId = null;
+        focusedSubHead = null;
+        focusedCardWord = null;
         expandedIds.clear();
         renderResults();
       });
@@ -1339,7 +1403,11 @@
           if (!id) return;
           if (expandedIds.has(id) || focusedEntryId === id) {
             expandedIds.delete(id);
-            if (focusedEntryId === id) focusedEntryId = null;
+            if (focusedEntryId === id) {
+              focusedEntryId = null;
+              focusedSubHead = null;
+              focusedCardWord = null;
+            }
           } else {
             expandedIds.add(id);
           }
@@ -1443,19 +1511,48 @@
     const clearBtn = document.getElementById("wolffClearSearchBtn");
 
     if (target) {
+      let subHead = null;
+      if (dictData.cardFocus && rank) {
+        const mappedSub = dictData.cardFocus[rank] || dictData.cardFocus[String(rank)] || null;
+        if (mappedSub && Array.isArray(target.sec) && target.sec.some((s) => s && s.h === mappedSub)) {
+          subHead = mappedSub;
+        }
+      }
+      if (!subHead && cardWord && Array.isArray(target.sec) && target.sec.length > 1) {
+        const cardFold = foldWolff(cardWord);
+        const rootFold = foldWolff(target.hw);
+        if (cardFold && cardFold !== rootFold) {
+          const hit = target.sec.find((s) =>
+            s &&
+            s.h &&
+            s.h.split(/,\s*/).some((tok) => foldWolff(tok.replace(/—/g, target.hw)) === cardFold)
+          );
+          if (hit) subHead = hit.h;
+        }
+      }
+
       currentQuery = "";
       if (input) input.value = "";
       if (clearBtn) clearBtn.classList.add("hidden");
       focusedEntryId = target.id;
+      focusedSubHead = subHead;
+      focusedCardWord = subHead ? (cardWord || null) : null;
       expandedIds.clear();
       expandedIds.add(target.id);
       renderResults();
-      window.scrollTo({ top: 0, behavior: "smooth" });
+      const subEl = subHead ? document.getElementById("wolff-focused-subsec") : null;
+      if (subEl && typeof subEl.scrollIntoView === "function") {
+        subEl.scrollIntoView({ behavior: "smooth", block: "center" });
+      } else {
+        window.scrollTo({ top: 0, behavior: "smooth" });
+      }
     } else if (cardWord) {
       currentQuery = cardWord;
       if (input) input.value = cardWord;
       if (clearBtn) clearBtn.classList.remove("hidden");
       focusedEntryId = null;
+      focusedSubHead = null;
+      focusedCardWord = null;
       renderResults();
     }
   }
@@ -1486,6 +1583,11 @@
     if (!dictData || !Array.isArray(dictData.cardMap) || !rank) return null;
     const idx = dictData.cardMap[rank - 1];
     return idx >= 0 && dictData.entries[idx] ? dictData.entries[idx] : null;
+  }
+
+  function getFocusSubHeadForCardRank(rank) {
+    if (!dictData || !dictData.cardFocus || !rank) return null;
+    return dictData.cardFocus[rank] || dictData.cardFocus[String(rank)] || null;
   }
 
   function isLoaded() {
@@ -1522,6 +1624,8 @@
       if (input) input.value = "";
       if (clearBtn) clearBtn.classList.add("hidden");
       focusedEntryId = target.id;
+      focusedSubHead = null;
+      focusedCardWord = null;
       expandedIds.clear();
       expandedIds.add(target.id);
       renderResults();
@@ -1531,6 +1635,8 @@
       if (input) input.value = word;
       if (clearBtn) clearBtn.classList.remove("hidden");
       focusedEntryId = null;
+      focusedSubHead = null;
+      focusedCardWord = null;
       expandedIds.clear();
       const top = searchEntries(word)[0];
       if (top && top.score >= 900) expandedIds.add(top.entry.id);
@@ -1554,6 +1660,7 @@
     lookupWord,
     getEntryById,
     getEntryForCardRank,
+    getFocusSubHeadForCardRank,
     getConjRole: getConjRoleText,
     foldWolff,
     isEnglishWolffUsageNote,

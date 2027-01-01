@@ -506,6 +506,28 @@ if (!Array.isArray(wb.cardMap) || wb.cardMap.length !== 5000) {
     'márang': 'w-maxrang',
     'sálad': 'w-s-255',
     'paglabay': 'w-l-43',
+    // Deep Audit v6: Direct full-entry targets (zero cross-ref stubs)
+    'mga': 'w-manga',
+    'abri': 'w-abli',
+    'pag-abri': 'w-abli',
+    'tag-as': 'w-taas',
+    'ka': 'w-ikaw',
+    'maáyo': 'w-axyu',
+    'ko': 'w-aku',
+    'ta': 'w-kita',
+    'babáye': 'w-bayi',
+    'kaníya': 'w-siya',
+    'sud-an': 'w-sulaq',
+    'igsóon': 'w-xxsuxun',
+    'paságad': 'w-s-84',
+    'umágad': 'w-a-190',
+    'tutunlan': 'w-t-1898',
+    'amahan': 'w-xxama',
+    'palíhog': 'w-l-875',
+    'katáwa': 'w-tawa',
+    'ma': 'w-m-138',
+    'kawhaan': 'w-duha',
+    'binisayà': 'w-b-1422',
   };
   for (const [hw, expectedId] of Object.entries(REQUIRED_CARDMAP_TARGETS)) {
     const idx = vocab.findIndex((c) => c[1] === hw);
@@ -517,6 +539,82 @@ if (!Array.isArray(wb.cardMap) || wb.cardMap.length !== 5000) {
         fail('CARDMAP', `Card "${hw}" (#${idx + 1}) mapped to ${actualId}, expected ${expectedId}`);
       }
     }
+  }
+
+  // Gate 8c: Zero cross-reference stub links across all 5,000 cards, valid cardFocus sub-section pointers,
+  // and zero intra-lesson same-Wolff-root collisions across L1-2..L50-10
+  for (let i = 0; i < 5000; i++) {
+    const e = wb.entries[wb.cardMap[i]];
+    if (!e || e.sup) continue;
+    let isPureStub = false;
+    if (e.xr && (!e.sec || !e.sec.length)) {
+      isPureStub = true;
+    } else if (e.sec && e.sec.length === 1 && e.sec[0].g?.length === 1 && e.sec[0].g[0].s?.length === 1) {
+      const s0 = e.sec[0].g[0].s[0];
+      const t0 = String(s0.t || '').trim();
+      if (!(s0.ex && s0.ex.length) && /^(?:see\s+[^\s]+|=\s*[^\s]+|short\s+for\s+[^\s]+|fast\s+speech\s+for\s+[^\s]+|contraction\s+of\s+[^\s]+)/i.test(t0) && !/^see\s+(?:a|the|to|someone|something|one)/i.test(t0)) {
+        isPureStub = true;
+      }
+    }
+    if (isPureStub) {
+      fail('WOLFF_STUB_LINK', `Card #${i + 1} "${vocab[i][1]}" links to cross-ref stub ${e.id} (${e.hw})`);
+    }
+  }
+
+  if (!wb.cardFocus || typeof wb.cardFocus !== 'object' || Object.keys(wb.cardFocus).length < 500) {
+    fail('WOLFF_CARDFOCUS', `Expected >=500 cardFocus sub-section mappings, found ${wb.cardFocus ? Object.keys(wb.cardFocus).length : 0}`);
+  } else {
+    const REQUIRED_CARDFOCUS = {
+      'murag': 'mau ra ug',
+      'mura': 'mau ra',
+      'tána': 'tala na',
+      'maáyo': 'maáyu',
+      'marika': 'umari ka, marika',
+      'binisayà': 'binisayà',
+      'tag-as': 'tagas',
+      'palang': 'pa lámang',
+      'najud': 'na gayud',
+      'nasad': 'na usab',
+      'silas': 'sila si, silang [name]',
+      'paságad': 'paságad sagdi',
+      'kabalo': 'kahibalu',
+      'padung': 'padúlung, padulung',
+      'way': 'walay',
+    };
+    for (const [hw, expectedSub] of Object.entries(REQUIRED_CARDFOCUS)) {
+      const idx = vocab.findIndex((c) => c[1] === hw);
+      const rank = idx + 1;
+      const gotSub = idx >= 0 ? (wb.cardFocus[rank] || wb.cardFocus[String(rank)]) : null;
+      const entry = idx >= 0 ? wb.entries[wb.cardMap[idx]] : null;
+      const existsInEntry = Boolean(entry && (entry.sec || []).some((s) => s && s.h === gotSub));
+      if (gotSub !== expectedSub || !existsInEntry) {
+        fail('WOLFF_CARDFOCUS', `Card "${hw}" (#${rank}) cardFocus=${JSON.stringify(gotSub)}, expected "${expectedSub}" in ${entry?.id}`);
+      }
+    }
+  }
+
+  for (let les = 1; les < 500; les++) {
+    const seenRoot = new Map();
+    for (let j = 0; j < 10; j++) {
+      const idx = les * 10 + j;
+      const wid = wb.entries[wb.cardMap[idx]]?.id;
+      if (!wid) continue;
+      if (seenRoot.has(wid)) {
+        const prev = seenRoot.get(wid);
+        fail('LESSON_ROOT_COLLISION', `L${les + 1} shares Wolff root ${wid}: #${prev[0]} ${prev[1]} <-> #${idx + 1} ${vocab[idx][1]}`);
+      } else {
+        seenRoot.set(wid, [idx + 1, vocab[idx][1]]);
+      }
+    }
+  }
+
+  const alangEntry = wb.entries.find((e) => e.id === 'w-a-439');
+  if (!alangEntry || !(alangEntry.gl || []).some((g) => /for the sake of/i.test(g))) {
+    fail('WOLFF_GLOSS', `Entry w-a-439 (álang) gloss is missing "for the sake of": ${JSON.stringify(alangEntry?.gl)}`);
+  }
+  const iyaEntry = wb.entries.find((e) => e.id === 'w-ixya');
+  if (iyaEntry && /\bhersed\b/i.test(JSON.stringify(iyaEntry))) {
+    fail('WOLFF_CONJ', `Entry w-ixya (íya) still contains "hersed" conjugation typo`);
   }
 }
 if (!Array.isArray(wb.conjRoles) || wb.conjRoles.length < 28) {
@@ -743,7 +841,8 @@ const RE_UNIT3_CORRUPT = /(?<![\p{L}\p{M}])(?:koigsuon|giurog|lumupyò)(?![\p{L}
 const RE_CEB_ACCENT_LEAK = /(?<![\p{L}\p{M}])(?:bág|kíng|márang|sálad|Bantáyan|kidlatán|lápis|sakyán|Nínong|maíz)(?![\p{L}\p{M}])/u;
 const RE_UNIT4_GRAMMAR = /^Kaáyong\s|\bíya\s+sa\s+íla\b|\bmanágan\s+(?:ko|ka|siya)\b|\bgipistihan\b/iu;
 const RE_UNIT5_GRAMMAR = /\bunsa\s+(?:man\s+ang|may)\s+moingon\b|\bbayà\s+pa\b|^Ming\s|\bsa\s+kanang\b/iu;
-const RE_UNIT5_TL_TYPOS = /\b(?:nukuha|hiningiram|maolsan|dalang kong)\b/iu;
+const RE_UNIT5_TL_TYPOS = /\b(?:nukuha|hiningiram|maolsan|dalang kong|pag-weki|m-lalate|nag-simba)\b/iu;
+const RE_AUDIT6_GRAMMAR = /(?<![\p{L}\p{M}])(?:gyong|nagkatáwa|abrihi|ablihi)(?![\p{L}\p{M}])|\b(?:Ngáno|Ngánong|Unsa|Unsay|Ása|Kinsa|Kanus-a|Giunsa)\s+(?:[\p{L}\p{M}'’-]+\s+){0,2}man\s+ka(?![\p{L}\p{M}])/iu;
 const RE_RAW_WOLFF_GLOSS = /\/\s*-in-\s+/i;
 
 for (const row of vocab) {
@@ -776,6 +875,7 @@ for (const row of vocab) {
     if (RE_CEB_ACCENT_LEAK.test(enTl)) fail('EN_TL_ACCENT_LEAK', `Card #${rank}(${hw}) S${i - 5} leaks accented Cebuano token into EN/TL: ${enTl.trim()}`);
     if (RE_UNIT4_GRAMMAR.test(ceb)) fail('UNIT4_GRAMMAR', `Card #${rank}(${hw}) S${i - 5} violates Bunye & Yap grammar: ${ceb}`);
     if (RE_UNIT5_GRAMMAR.test(ceb)) fail('UNIT5_GRAMMAR', `Card #${rank}(${hw}) S${i - 5} violates Bunye & Yap Unit 5 grammar guard: ${ceb}`);
+    if (RE_AUDIT6_GRAMMAR.test(ceb)) fail('AUDIT6_GRAMMAR', `Card #${rank}(${hw}) S${i - 5} violates Audit v6 Bunye & Yap / Wolff guard: ${ceb}`);
     if (/^Pala,\s|\bnakaagi\b/iu.test(tl) || RE_UNIT5_TL_TYPOS.test(tl)) fail('TL_LEAK_TYPO', `Card #${rank}(${hw}) S${i - 5} Tagalog leak/typo: ${tl}`);
   }
 }
@@ -788,15 +888,11 @@ for (const [hw, expectedId] of [
   ['bátang', 'w-b-942'], ['sámang', 'w-saxma'], ['tungang', 'w-t-1959'], ['layong', 'w-layuq'], ['dirà', 'w-dihaq'],
   ['tána', 'w-tala'], ['gud', 'w-ugud'], ['táwon', 'w-intaxwun'], ['sad', 'w-usab'], ['pud', 'w-upud'], ['gyud', 'w-g-294'],
   ['dara', 'w-adixa'], ['maypa', 'w-axyu'], ['mána', 'w-h-1073'], ['palang', 'w-laxmang'], ['paman', 'w-pa'],
-  ['sakto', 'w-iksaktu'], ['marika', 'w-ari'], ['kas-a', 'w-kanus-a'], ['tan', 'w-t-586'], ['áling', 'w-a-484'],
+  ['sakto', 'w-iksaktu'], ['marika', 'w-ari'], ['kas-a', 'w-kanus-a'], ['tan', 'w-k-673'], ['áling', 'w-a-484'],
   ['punóan', 'w-puxnuq'], ['punuán', 'w-p-1929'], ['okay', 'w-u-151'], ['paháyag', 'w-h-548'], ['gipaháyag', 'w-h-548'],
   ['paníngog', 'w-tixngug'], ['ipaníngog', 'w-tixngug'], ['kangitngit', 'w-n-154'],
   ['báse', 'w-b-887'], ['basehánan', 'w-b-887'], ['nakabáse', 'w-b-887'], ['gibaséhan', 'w-b-887'],
   ['ibutang', 'w-butang'], ['makakità', 'w-kixtaq'], ['línaw', 'w-lixnaw'], ['pinta', 'w-p-1137'], ['palamboon', 'w-lambuq'],
-  // Direct dereferenced non-stub targets
-  ['mga', 'w-manga'], ['ka', 'w-ikaw'], ['maáyo', 'w-axyu'], ['ko', 'w-aku'], ['ílang', 'w-sila'],
-  ['níya', 'w-siya'], ['kaníya', 'w-siya'], ['igsóon', 'w-xxsuxun'], ['sud-an', 'w-sulaq'], ['tag-as', 'w-taas'],
-  ['abri', 'w-abli'], ['kawhaan', 'w-duha'], ['paságad', 'w-s-84'], ['umágad', 'w-a-190'],
 ]) {
   const idx = vocab.findIndex((v) => v[1] === hw);
   const gotId = idx >= 0 ? wb.entries[wb.cardMap[idx]]?.id : null;

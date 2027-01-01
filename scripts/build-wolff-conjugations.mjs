@@ -2462,7 +2462,24 @@ function enrichStandardCebuanoEntries(dict) {
   }
 
   // 5. Fix the 2 supplemental final-acute headwords (w-sup-1841 padúng -> padung, w-sup-3006 padóng -> padong)
+  //    and polish w-a-439 (álang) truncated "for the sake" -> "for the sake of" + w-ixya "hersed" typo
   for (const e of dict.entries) {
+    if (e.id === "w-a-439") {
+      e.gl = ["(not without l) for the sake of"];
+    }
+    if (e.id === "w-ixya") {
+      for (const sec of e.sec || []) {
+        for (const g of sec.g || []) {
+          if (Array.isArray(g.vc)) {
+            for (const row of g.vc) {
+              if (typeof row[2] === "string" && row[2].includes("hersed")) {
+                row[2] = row[2].replace(/\bcan be hersed\b/g, "can become his/hers").replace(/\bwas hersed\b/g, "became his/hers");
+              }
+            }
+          }
+        }
+      }
+    }
     if (e.id === "w-sup-1841") {
       e.hw = "padung";
       e.hwPlain = "padung";

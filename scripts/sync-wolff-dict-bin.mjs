@@ -105,10 +105,10 @@ const EXPLICIT_BY_HEADWORD = {
   // Pronouns, particles & contractions (fixes dyunyur, limpiya, púlung, íning, míng, kay, bísa, bási, káru)
   "íyang": "w-ixya",
   "ákong": "w-aku",
-  "nákong": "w-aku",
+  "nákong": "w-naxkuq",
   "way": "w-walaq",
-  "nímong": "w-ikaw",
-  "niíning": "w-kini",
+  "nímong": "w-ixmu",
+  "niíning": "w-niixni",
   "kaming": "w-kami",
   "ikaw": "w-ikaw",
   "ikay": "w-ikaw",
@@ -122,7 +122,7 @@ const EXPLICIT_BY_HEADWORD = {
   "usa'g": "w-usa",
   "taga": "w-t-113",
   "kanang": "w-kanaq",
-  "niánang": "w-kanaq",
+  "niánang": "w-niaxnaq",
   "bayà": "w-b-1081",
   "morag": "w-mau",
   "murag": "w-mau",
@@ -130,7 +130,7 @@ const EXPLICIT_BY_HEADWORD = {
   "tag-as": "w-taas",
 
   // Lessons 1-10 promoted / demoted / newly added cards
-  "maáyo": "w-axyu",
+  "maáyo": "w-m-7",
   "túbig": "w-tuxbig",
   "salámat": "w-s-269",
   "káon": "w-kaxun",
@@ -177,7 +177,7 @@ const EXPLICIT_BY_HEADWORD = {
   "títì": "w-t-1416",
   "sáko": "w-s-227",
   "gángis": "w-g-153",
-  "tika": "w-ikaw",
+  "tika": "w-t-1014",
   "túbò": "w-tuxbuq",
   "bagà": "w-bagaq",
   "alágad": "w-alaxgad",
@@ -202,10 +202,10 @@ const EXPLICIT_BY_HEADWORD = {
 
   // Deep Audit v3.1 homograph cardMap fixes (caught by audit-wolff-diacritics.mjs)
   "karong": "w-karun",
-  "ánà": "w-kanaq",
+  "ánà": "w-a-826",
   "tag": "w-t-109",
   "ming": "w-kami",
-  "mura": "w-mau",
+  "mura": "w-m-774",
   "bukubuko": "w-b-1771",
   "sákong": "w-aku",
 
@@ -247,7 +247,7 @@ const EXPLICIT_BY_HEADWORD = {
   "gangis": "w-g-152",
   "hálin": "w-h-197",
   "batì": "w-b-968",
-  "atóa": "w-kita",
+  "atóa": "w-a-1388",
   "áning": "w-kini",
   "ing": "w-ingun2",
   "habol": "w-habul",
@@ -266,7 +266,7 @@ const EXPLICIT_BY_HEADWORD = {
   "negosyo": "w-nigusyu",
   "takos": "w-takus",
   "tígom": "w-t-997",
-  "gwápa": "w-gwaxpu",
+  "gwápa": "w-g-655",
   "pagláom": "w-l-683",
   "sikwáte": "w-sikwaxti",
   "nakahunàhúnà": "w-hunaqhuxnaq",
@@ -279,13 +279,13 @@ const EXPLICIT_BY_HEADWORD = {
   "murag": "w-mau",
   "mura": "w-mau",
   "kanang": "w-kanaq",
-  "niánang": "w-kanaq",
-  "ánang": "w-kanaq",
+  "niánang": "w-niaxnaq",
+  "ánang": "w-a-826",
   "áning": "w-kini",
   "áni": "w-kini",
   "kitang": "w-kita",
-  "kato": "w-kadtu",
-  "tong": "w-kadtu",
+  "kato": "w-k-968",
+  "tong": "w-t-1638",
   "bang": "w-b-0",
   "dà": "w-daq",
   "bátang": "w-b-942",
@@ -293,8 +293,8 @@ const EXPLICIT_BY_HEADWORD = {
   "susamang": "w-saxma",
   "tungang": "w-t-1959",
   "layong": "w-layuq",
-  "atóa": "w-kita",
-  "atóang": "w-kita",
+  "atóa": "w-a-1388",
+  "atóang": "w-a-1388",
   "dirà": "w-dihaq",
   "tána": "w-tala",
   "gud": "w-ugud",
@@ -313,7 +313,7 @@ const EXPLICIT_BY_HEADWORD = {
   "mána": "w-h-1073",
   "maypa": "w-axyu",
   "kaáyong": "w-axyu",
-  "nímog": "w-ikaw",
+  "nímog": "w-n-212",
   "mog": "w-kamu",
   "silas": "w-sila",
   "ingana": "w-ingun",
@@ -322,7 +322,7 @@ const EXPLICIT_BY_HEADWORD = {
   "sakto": "w-iksaktu",
   "saktong": "w-iksaktu",
   "batì'g": "w-b-968",
-  "karáang": "w-daxan",
+  "karáang": "w-k-705",
   "tanang": "w-t-589",
   "ubang": "w-uban",
   "kan-a": "w-kaxun",
@@ -337,17 +337,17 @@ const EXPLICIT_BY_HEADWORD = {
   "makigtinabangay": "w-t-24",
   "minugbò": "w-mubuq",
   "buluhaton": "w-buxhat",
-  "managsúon": "w-xxsuxun",
+  "managsúon": "w-i-104",
   "kamandúan": "w-m-186",
-  "mapahiyúmon": "w-hixyum",
+  "mapahiyúmon": "w-pahiyum",
   "kabalo": "w-balu",
-  "marika": "w-ari",
-  "kas-a": "w-kanus-a",
+  "marika": "w-m-319",
+  "kas-a": "w-k-851",
   "tan": "w-t-586",
-  "dong": "w-duxdung",
-  "day": "w-inday",
-  "ma": "w-m-138",
-  "sus": "w-hisus",
+  "dong": "w-d-989",
+  "day": "w-d-387",
+  "ma": "w-m-0",
+  "sus": "w-s-1924",
   // Deep Audit v5: Non-contracted wrong-homograph Wolff cardMap fixes
   "áling": "w-a-484",
   "punóan": "w-puxnuq",
@@ -515,120 +515,6 @@ for (let i = 0; i < vocab.length; i++) {
   cardMapIds[i] = sup.id;
 }
 
-// Verified direct dereferencing for Wolff cross-reference / stub entries ("see <word>.", "= <word>.", "short for ...", "abbreviation for ...", "fast speech for ...")
-// Ensures NO word card ever lands on a stub entry when opening its dictionary definition.
-const STUB_ENTRY_REDIRECTS = {
-  "w-m-477": "w-manga",          // mga -> abbreviation for manga.
-  "w-k-0": "w-ikaw",             // ka₁ -> see ikaw.
-  "w-m-7": "w-axyu",             // maáyu -> see áyu.
-  "w-k-1418": "w-aku",           // ku -> see aku.
-  "w-i-229": "w-sila",           // íla -> see sila.
-  "w-n-233": "w-siya",           // níya -> see siya.
-  "w-niixni": "w-kini",          // niíni -> see kini.
-  "w-a-1388": "w-kita",          // átù -> see kita.
-  "w-n-209": "w-sila",           // níla -> see sila.
-  "w-a-74": "w-abli",            // abri₁ -> = abli.
-  "w-ixmu": "w-ikaw",            // ímu -> see ikaw.
-  "w-naxtuq": "w-kita",          // nátù -> see kita.
-  "w-naxkuq": "w-aku",           // nákù -> see aku.
-  "w-t-0": "w-kita",             // ta₁ -> see kita.
-  "w-n-212": "w-ikaw",           // nímu -> see ikaw.
-  "w-b-17": "w-bayi",            // babáyi -> see bayi.
-  "w-axmuq": "w-kami",           // ámù -> see kami.
-  "w-k-991": "w-ugaxling",       // kaugalíngun -> see ugáling.
-  "w-k-607": "w-siya",           // kaníya -> see síya (pronoun siya, NOT síya chair).
-  "w-kanaxkuq": "w-aku",         // kanákù -> see aku.
-  "w-b-1079": "w-abay",          // bay -> see abay.
-  "w-a-700": "w-xxama",          // amahan -> see *ama.
-  "w-h-827": "w-tungud",         // hinungdan -> see tungud.
-  "w-naxmuq": "w-kami",          // námù -> see kami.
-  "w-m-0": "w-m-138",            // ma -> short for vocative of máma.
-  "w-kanixmu": "w-ikaw",         // kanímu -> see ikaw.
-  "w-k-215": "w-butang",         // kahimtang -> see butang₁.
-  "w-u-532": "w-usa",            // usáhay -> see usa₁.
-  "w-kanixla": "w-sila",         // kaníla -> see sila.
-  "w-h-621": "w-gayun",          // higayun -> see gayun.
-  "w-a-826": "w-kanaq",          // ánà -> niánà -> kanà₁.
-  "w-kanaxtuq": "w-kita",        // kanátù -> see kita.
-  "w-niaxnaq": "w-kanaq",        // niánà -> see kanà₁.
-  "w-i-613": "w-kamu",           // inyu -> see kamu.
-  "w-i-104": "w-xxsuxun",        // igsúun -> see *súun (sibling, NOT suun₁ imitate).
-  "w-n-217": "w-kamu",           // ninyu₂ -> see kamu.
-  "w-s-1572": "w-suxgid",        // sugilánun -> see súgid.
-  "w-niadtu": "w-kadtu",         // niadtu -> see kadtu.
-  "w-t-996": "w-guxlang",        // tigúlang -> see gúlang.
-  "w-t-1411": "w-tixtu",         // títa -> = títu (female).
-  "w-d-387": "w-inday",          // day -> see inday.
-  "w-ibabaw": "w-babaw",         // ibabaw -> see bábaw.
-  "w-p-417": "w-axnud",          // pangánud -> see ánud.
-  "w-b-2243": "w-buut",          // buútan₁ -> see buut.
-  "w-k-705": "w-daxan",          // karáan -> see dáan.
-  "w-t-176": "w-ixya",           // tag-íya -> see íya (which defines tag-íya).
-  "w-l-301": "w-lawig",          // lalawígan -> see lawig.
-  "w-d-185": "w-dungug",         // dalunggan -> see dungug.
-  "w-unlan": "w-ulun",           // unlan -> see ulun.
-  "w-g-324": "w-daxyun",         // gilayun -> see dáyun.
-  "w-k-930": "w-tawa",           // katáwa -> see tawa.
-  "w-kaninyu": "w-kamu",         // kaninyu -> see kamu.
-  "w-l-1130": "w-ritraxtu",      // litrátu -> = ritrátu.
-  "w-t-1014": "w-ikaw",          // tika -> contraction for ta and ikaw. see ikaw.
-  "w-p-687": "w-saylu",          // pasaylu -> see saylu.
-  "w-p-104": "w-m-208",          // pahimangnù -> see mangnù.
-  "w-talabaxnug": "w-banug",     // talabánug -> see banug.
-  "w-p-278": "w-l-875",          // palíhug -> see *líhug.
-  "w-k-631": "w-kaxun",          // kan-un -> see káun.
-  "w-pahiyum": "w-hixyum",       // pahiyum -> see híyum.
-  "w-d-989": "w-duxdung",        // dung -> see dúdung.
-  "w-kanaxmuq": "w-kami",        // kanámù -> see kami.
-  "w-t-1638": "w-kadtu",         // tu₂ -> see kadtu.
-  "w-d-1047": "w-duha",          // duruha -> see duha.
-  "w-sud-an": "w-sulaq",         // sud-an -> see sulà₁ (viand, NOT súla plant stem).
-  "w-i-73": "w-agaw",            // ig-ágaw -> see agaw.
-  "w-t-190": "w-usa",            // tagsa -> see usa.
-  "w-g-655": "w-gwaxpu",         // gwápa -> = gwápu (said of women).
-  "w-s-1924": "w-hisus",         // sus -> = hisus, n2.
-  "w-k-968": "w-kadtu",          // katu₂ -> fast speech for kadtu.
-  "w-hamixliq": "w-pixliq",      // hamílì -> see pílì.
-  "w-k-1188": "w-kaxham",        // kináham -> see káham.
-  "w-d-1003": "w-dungug",        // dunggan -> see dungug.
-  "w-m-319": "w-ari",            // marika -> umari ka -> ari.
-  "w-l-18": "w-laba",            // labáda -> see laba.
-  "w-s-1046": "w-sikritarya",    // sikritaryu -> = sikritarya (male).
-  "w-t-1217": "w-tinda",         // tindíra, tindíru -> see tinda.
-  "w-k-983": "w-tungug",         // katunggan -> see tungug.
-  "w-l-15": "w-laba",            // labábu -> see laba.
-  "w-k-851": "w-kanus-a",        // kas-a₁ -> short for kanus-a.
-  "w-lagutmun": "w-lagutum",     // lagutmun -> see lagutum.
-  "w-talagsa": "w-usa",          // talagsa -> see usa.
-  "w-ganixna": "w-ganixha",      // ganína -> = ganíha.
-  "w-u-273": "w-a-190",          // umágad -> see ágad₂ (w-a-190 defines umágad).
-  "w-k-555": "w-xxnaxug",        // kanáug -> see *náug.
-  "w-s-1560": "w-suxgal",        // sugarul -> see súgal.
-  "w-h-826": "w-dumdum",         // hinumdum -> see dumdum.
-  "w-k-1015": "w-duha",          // kawhaan -> kaluhaan -> duha (subhead kaluhaan, kaluwaan, kawhaan).
-  "w-k-1690": "w-kagat",         // kumagat -> see kagat.
-  "w-t-2119": "w-t-1898",        // tutunlan -> see túlun.
-  "w-p-667": "w-s-84",           // paságad -> see *ságad₂ (w-s-84 defines paságad).
-  "w-m-774": "w-mau",            // mura -> mau ra -> mau.
-};
-
-let dereferencedStubCount = 0;
-for (let i = 0; i < cardMapIds.length; i++) {
-  let id = cardMapIds[i];
-  let hops = 0;
-  while (id && Object.prototype.hasOwnProperty.call(STUB_ENTRY_REDIRECTS, id) && hops < 5) {
-    id = STUB_ENTRY_REDIRECTS[id];
-    hops++;
-  }
-  if (hops > 0) {
-    if (!entryById.has(id)) {
-      throw new Error(`Dereferenced Wolff entry ${id} for rank #${i + 1} (${vocab[i][1]}) not found!`);
-    }
-    cardMapIds[i] = id;
-    dereferencedStubCount++;
-  }
-}
-
 const referencedSupIds = new Set(cardMapIds.filter((id) => id && id.startsWith("w-sup-")));
 const finalEntries = [];
 const seenIds = new Set();
@@ -664,6 +550,115 @@ for (const [id, sup] of newSupById.entries()) {
   }
 }
 
+// Audit v6: Resolve ALL cross-reference-only Wolff stub entries ("see *word*", "= *word*", "short for *word*")
+// directly to their real, full John U. Wolff (1972) dictionary entries (0 dead stub links across all 5,000 cards).
+const STUB_RESOLVE = {
+  "w-m-477": "w-manga",       // mga (abbreviation for manga) -> manga
+  "w-m-774": "w-mau",         // mura (mau ra) -> mau
+  "w-k-0": "w-ikaw",          // ka₁ (see ikaw) -> ikaw
+  "w-m-7": "w-axyu",          // maáyu (see áyu) -> áyu
+  "w-k-1418": "w-aku",        // ku (see aku) -> aku
+  "w-i-229": "w-sila",        // íla (see sila) -> sila
+  "w-n-233": "w-siya",        // níya (see siya) -> siya
+  "w-niixni": "w-kini",       // niíni (see kini) -> kini₁
+  "w-a-1388": "w-kita",       // átù (see kita) -> kita
+  "w-n-209": "w-sila",        // níla (see sila) -> sila
+  "w-a-74": "w-abli",         // abri₁ (= abli) -> abli
+  "w-ixmu": "w-ikaw",         // ímu (see ikaw) -> ikaw
+  "w-naxtuq": "w-kita",       // nátù (see kita) -> kita
+  "w-naxkuq": "w-aku",        // nákù (see aku) -> aku
+  "w-t-0": "w-kita",          // ta₁ (see kita) -> kita
+  "w-n-212": "w-ikaw",        // nímu (see ikaw) -> ikaw
+  "w-b-17": "w-bayi",         // babáyi (see bayi) -> bayi
+  "w-axmuq": "w-kami",        // ámù (see kami) -> kami
+  "w-k-991": "w-ugaxling",    // kaugalíngun (see ugáling) -> ugáling
+  "w-k-607": "w-siya",        // kaníya (see síya -> siya) -> siya
+  "w-kanaxkuq": "w-aku",      // kanákù (see aku) -> aku
+  "w-b-1079": "w-abay",       // bay (see abay) -> abay
+  "w-a-700": "w-xxama",       // amahan (see *ama) -> *ama
+  "w-h-827": "w-tungud",      // hinungdan (see tungud) -> tungud
+  "w-naxmuq": "w-kami",       // námù (see kami) -> kami
+  "w-m-0": "w-m-138",         // ma (short for máma) -> máma₁
+  "w-kanixmu": "w-ikaw",      // kanímu (see ikaw) -> ikaw
+  "w-k-215": "w-butang",      // kahimtang (see butang₁) -> butang₁
+  "w-u-532": "w-usa",         // usáhay (see usa₁) -> usa₁
+  "w-kanixla": "w-sila",      // kaníla (see sila) -> sila
+  "w-h-621": "w-gayun",       // higayun (see gayun) -> gayun
+  "w-a-826": "w-kanaq",       // ánà (= niánà -> kanà₁) -> kanà₁
+  "w-kanaxtuq": "w-kita",     // kanátù (see kita) -> kita
+  "w-niaxnaq": "w-kanaq",     // niánà (see kaná₁) -> kanà₁
+  "w-i-613": "w-kamu",        // inyu (see kamu) -> kamu
+  "w-i-104": "w-xxsuxun",     // igsúun (see súun) -> *súun (brother/sister)
+  "w-n-217": "w-kamu",        // ninyu₂ (see kamu) -> kamu
+  "w-s-1572": "w-suxgid",     // sugilánun (see súgid) -> súgid
+  "w-niadtu": "w-kadtu",      // niadtu (see kadtu) -> kadtu
+  "w-t-996": "w-guxlang",     // tigúlang (see gúlang) -> gúlang
+  "w-t-1411": "w-tixtu",      // títa (= títu female) -> títu
+  "w-d-387": "w-inday",       // day (see inday) -> inday₁
+  "w-ibabaw": "w-babaw",      // ibabaw (see bábaw) -> babaw
+  "w-p-417": "w-axnud",       // pangánud (see ánud) -> ánud
+  "w-b-2243": "w-buut",       // buútan₁ (see buut) -> buut
+  "w-k-705": "w-daxan",       // karáan (see dáan) -> dáan
+  "w-t-176": "w-ixya",        // tag-íya (see íya) -> íya
+  "w-l-301": "w-lawig",       // lalawígan (see lawig) -> lawig
+  "w-d-185": "w-dungug",      // dalunggan (see dungug) -> dungug
+  "w-unlan": "w-ulun",        // unlan (see ulun) -> ulun
+  "w-g-324": "w-daxyun",      // gilayun (see dáyun) -> dáyun
+  "w-k-930": "w-tawa",        // katáwa (see tawa) -> tawa
+  "w-kaninyu": "w-kamu",      // kaninyu (see kamu) -> kamu
+  "w-l-1130": "w-ritraxtu",   // litrátu (= ritrátu) -> ritrátu
+  "w-t-1014": "w-ikaw",       // tika (contraction ta+ikaw) -> ikaw
+  "w-p-687": "w-saylu",       // pasaylu (see saylu) -> saylu
+  "w-p-104": "w-m-208",       // pahimangnù (see mangnù) -> mangnù
+  "w-talabaxnug": "w-banug",  // talabánug (see banug) -> banug
+  "w-p-278": "w-l-875",       // palíhug (see *líhug) -> *lihug
+  "w-k-631": "w-kaxun",       // kan-un (see káun) -> káun
+  "w-pahiyum": "w-hixyum",    // pahiyum (see híyum) -> híyum
+  "w-d-989": "w-duxdung",     // dung (see dúdung) -> dúdung
+  "w-kanaxmuq": "w-kami",     // kanámù (see kami) -> kami
+  "w-t-1638": "w-kadtu",      // tu₂ (see kadtu) -> kadtu
+  "w-d-1047": "w-duha",       // duruha (see duha) -> duha
+  "w-t-586": "w-k-673",       // tan (short for kapitan) -> kapitan
+  "w-t-133": "w-taas",        // tag-as (was wrong tágas!) -> taas
+  "w-sud-an": "w-sulaq",      // sud-an (see sulà) -> sulà₁
+  "w-i-73": "w-agaw",         // ig-ágaw (see agaw) -> agaw
+  "w-t-190": "w-usa",         // tagsa (see usa) -> usa₁
+  "w-g-655": "w-gwaxpu",      // gwápa (= gwápu) -> gwápu
+  "w-s-1924": "w-hisus",      // sus (= hisus) -> Hisus
+  "w-k-968": "w-kadtu",       // katu₂ (fast speech for kadtu) -> kadtu
+  "w-hamixliq": "w-pixliq",   // hamílì (see pílì) -> pílì
+  "w-k-1188": "w-kaxham",     // kináham (see káham) -> káham
+  "w-d-1003": "w-dungug",     // dunggan (see dungug) -> dungug
+  "w-m-319": "w-ari",         // marika (= umari ka) -> ari
+  "w-l-18": "w-laba",         // labáda (see laba) -> laba
+  "w-s-1046": "w-sikritarya", // sikritaryu (= sikritarya) -> sikritarya
+  "w-t-1217": "w-tinda",      // tindíra/tindíru (see tinda) -> tinda
+  "w-k-983": "w-tungug",      // katunggan (see tungug) -> tungug
+  "w-l-15": "w-laba",         // labábu (see laba) -> laba
+  "w-k-851": "w-kanus-a",     // kas-a₁ (short for kanus-a) -> kanus-a
+  "w-lagutmun": "w-lagutum",  // lagutmun (see lagutum) -> lagutum
+  "w-talagsa": "w-usa",       // talagsa (see usa) -> usa₁
+  "w-k-276": "w-limunsixtu",  // kalamansi (= limunsítu) -> limunsítu
+  "w-ganixna": "w-ganixha",   // ganína (= ganíha) -> ganíha
+  "w-u-273": "w-a-190",       // umágad (see ágad₂) -> ágad (has umágad section)
+  "w-k-555": "w-xxnaxug",     // kanáug (see *náug) -> *náug
+  "w-s-1560": "w-suxgal",     // sugarul (see súgal) -> súgal
+  "w-h-826": "w-dumdum",      // hinumdum (see dumdum) -> dumdum
+  "w-k-1015": "w-duha",       // kawhaan -> duha
+  "w-k-1690": "w-kagat",      // kumagat (see kagat) -> kagat
+  "w-t-2119": "w-t-1898",     // tutunlan (see túlun) -> tulun
+  "w-p-667": "w-s-84",        // paságad (see *ságad₂) -> *ságad₂
+};
+
+let stubResolvedCount = 0;
+for (let i = 0; i < cardMapIds.length; i++) {
+  const curId = cardMapIds[i];
+  if (STUB_RESOLVE[curId] && entryById.has(STUB_RESOLVE[curId])) {
+    cardMapIds[i] = STUB_RESOLVE[curId];
+    stubResolvedCount++;
+  }
+}
+
 const idToIdx = new Map();
 for (let i = 0; i < finalEntries.length; i++) {
   idToIdx.set(finalEntries[i].id, i);
@@ -674,10 +669,182 @@ const finalCardMap = cardMapIds.map((id, i) => {
   throw new Error(`Missing Wolff entry for rank #${i + 1} (${vocab[i][1]}), id=${id}`);
 });
 
+// Audit v6: Build cardFocus { [rank]: exact sec.h } so contracted & derived cards open
+// directly to their exact matching Wolff sub-entry (e.g., murag -> "mau ra ug", mura -> "mau ra")!
+const EXPLICIT_FOCUS_BY_HW = {
+  "murag": "mau ra ug",
+  "mura": "mau ra",
+  "tána": "tala na",
+  "ko": "ku",
+  "ta": "ta",
+  "ka": "ka",
+  "maáyo": "maáyu",
+  "marika": "umari ka, marika",
+  "binisayà": "binisayà",
+  "babáye": "babáyi",
+  "igsóon": "igsúun",
+  "managsúon": "magsúun, managsúun",
+  "sud-an": "sud-an",
+  "tag-íya": "tag-íya",
+  "amahan": "amahan",
+  "palíhog": "palihug",
+  "katáwa": "katáwa",
+  "tutunlan": "tunlan, tutunlan",
+  "umágad": "umágad",
+  "tag-as": "tagas",
+  "kamao": "kamau",
+  "makamao": "kamau",
+  "makamaong": "kamau",
+  "kasingkásing": "kasingkásing",
+  "kinasingkásing": "kinasing",
+  "paháyag": "paháyag",
+  "gipaháyag": "paháyag",
+  "tinuoray": "tinuuray",
+  "magpalandong": "palandung",
+  "pagpalandong": "palandung",
+  "paglawig": "lumáwig",
+  "lalawígan": "lalawígan",
+  "níya": "níya",
+  "níyang": "níya",
+  "kaníya": "kaníya",
+  "dalunggan": "dalunggan",
+  "dunggan": "dalunggan",
+  "unlan": "unlan",
+  "ibabaw": "ibabaw, ibábaw",
+  "higayon": "higayun",
+  "usáhay": "usáhay",
+  "duruha": "duruha",
+  "kan-on": "kan-un",
+  "pahiyom": "pahiyum",
+  "mapahiyúmon": "pahiyum",
+  "hinumdom": "hinumdum",
+  "labáda": "labáda",
+  "labábo": "labábu",
+  "tindéra": "tindíra, tindíru",
+  "tindéro": "tindíra, tindíru",
+  "karáan": "karáan",
+  "karáang": "karáan",
+  "buótan": "buútan",
+  "tigúlang": "tigúlang",
+  "sugilánon": "sugilánun",
+  "kahimtang": "kahimtang",
+  "hinungdan": "hinungdan",
+  "kaugalíngon": "kaugalíngun",
+  "gilayon": "gilayun",
+  "pangánod": "pangánud",
+  "pasaylo": "pasaylu",
+  "tabánog": "talabánug",
+  "ig-ágaw": "ig-ágaw",
+  "hamílì": "hamílì",
+  "kináham": "kináham",
+  "katunggan": "katunggan",
+  "lagutmon": "lagutmun",
+  "kanáog": "kanáug",
+  "sugarol": "sugarul",
+  "kumagat": "kumagat",
+  "paságad": "paságad sagdi",
+  "tika": "tika",
+  "maong": "mau nang",
+  "palang": "pa lámang",
+  "lang": "lang.",
+  "najud": "na gayud",
+  "gyud": "dyud, giyud",
+  "nasad": "na usab",
+  "silas": "sila si, silang [name]",
+  "silang": "sila si, silang [name]",
+  "kabalo": "kahibalu",
+  "padung": "padúlung, padulung",
+  "way": "walay",
+  "kining": "kini nga",
+  "kanang": "kanà nga",
+  "adúnay": "adúnay [subject]",
+  "dúnay": "dúna",
+  "náay": "náa",
+  "anáay": "náa",
+  "níay": "nía",
+  "ákong": "ákù",
+  "sákong": "ákù",
+  "nákong": "nákù",
+  "akóang": "akúa",
+  "ímong": "ímu",
+  "nímong": "nímu",
+  "nímog": "nímu",
+  "ílang": "íla, iláha",
+  "ilahang": "íla, iláha",
+  "nílang": "níla",
+  "átong": "átù",
+  "atóa": "átù",
+  "atóang": "átù",
+  "nátong": "nátù",
+  "kanátong": "kanátù",
+  "ámong": "ámù",
+  "námong": "námù",
+  "ming": "mi",
+  "inyong": "inyu",
+  "ninyong": "ninyu",
+  "kaninyong": "kaninyu",
+  "mog": "mu.",
+  "niíning": "niíni, niáni",
+  "áning": "íni, áni",
+  "niánang": "niánà",
+  "ánang": "ánà",
+  "niadtong": "niadtu",
+  "tong": "tu",
+  "mahímong": "mahímù",
+  "ikaduhang": "ikaduha",
+  "padáyong": "padáyun",
+  "gagmayng": "gagmay",
+  "ginagmayng": "ginagmay",
+  "binuhing": "binuhì",
+  "lamíang": "lamian",
+  "diyútayng": "diyútay",
+  "kadaghanang": "kadaghánan, karaghánan",
+  "maypa": "maáyu",
+};
+
+const cardFocus = {};
+let focusCount = 0;
+for (let i = 0; i < vocab.length; i++) {
+  const rank = i + 1;
+  const hw = vocab[i][1];
+  const entry = finalEntries[finalCardMap[i]];
+  if (!entry || entry.sup || !Array.isArray(entry.sec) || entry.sec.length < 2) continue;
+
+  const subSecs = entry.sec.filter((s) => s && s.h);
+  if (!subSecs.length) continue;
+
+  // 1. Explicit curated focus (verify exact or folded match exists inside entry.sec)
+  const want = EXPLICIT_FOCUS_BY_HW[hw];
+  if (want) {
+    const exactSec = subSecs.find((s) => s.h === want) || subSecs.find((s) => foldWolff(s.h) === foldWolff(want)) || subSecs.find((s) => s.h.split(/,\s*/).some((tok) => foldWolff(tok) === foldWolff(want)));
+    if (exactSec) {
+      cardFocus[rank] = exactSec.h;
+      focusCount++;
+      continue;
+    }
+  }
+
+  // 2. Auto-match when card headword differs from main root headword and matches a sub-section heading
+  const cardFold = foldWolff(hw);
+  const rootFold = foldWolff(entry.hw);
+  if (cardFold && cardFold !== rootFold) {
+    const hit = subSecs.find((s) =>
+      s.h
+        .split(/,\s*/)
+        .some((tok) => foldWolff(tok.replace(/—/g, entry.hw)) === cardFold)
+    );
+    if (hit) {
+      cardFocus[rank] = hit.h;
+      focusCount++;
+    }
+  }
+}
+
 const outObj = {
   v: wb.v,
   entries: finalEntries,
   cardMap: finalCardMap,
+  cardFocus,
   conjRoles: wb.conjRoles,
 };
 
@@ -688,9 +855,10 @@ console.log("Synced public/wolff-dict.bin successfully:");
 console.log({
   totalEntries: finalEntries.length,
   cardMapLength: finalCardMap.length,
+  cardFocusCount: focusCount,
+  stubResolvedCount,
   conjRoles: wb.conjRoles.length,
   explicitNativeCount,
-  dereferencedStubCount,
   forcedSupCount,
   refreshedSup,
   removedStaleSup,
