@@ -1348,17 +1348,40 @@
     }
 
     if (foldTok === "ug") {
-      const prevIsVerbLike =
-        /^(mu|mi|ni|mag|nag|maka|naka|ma|na|gi|i|pag|hi|pa|mang|nang|man|nan|mam|nam|makig|nakig)/i.test(prevFold) ||
-        ["wala", "wa", "may", "duna", "naa", "ganahan", "gustu", "kinahanglan", "hatag", "palit", "kaun", "inum", "lutu", "basa", "sulat", "lakat", "lakaw", "adtu"].includes(prevFold);
+      const prev2Fold = wordIdx >= 2 ? foldWolff(wordTokens[wordIdx - 2]) : "";
+      const isVerbLike = (f) =>
+        /^(mu|mi|ni|mag|nag|maka|naka|ma|na|gi|i|pag|hi|pa|mang|nang|man|nan|mam|nam|makig|nakig)/i.test(f) ||
+        ["wala", "wa", "walay", "way", "may", "duna", "aduna", "naa", "ganahan", "gustu", "kinahanglan", "hatag", "palit", "kaun", "inum", "lutu", "basa", "sulat", "lakat", "lakaw", "adtu", "kuha", "dala", "buhat", "himu", "dawat", "pangita", "daghan", "punu", "kulang", "parihu", "sama", "labaw", "subra", "puru"].includes(f);
+      const isSubjPron = /^(aku|ku|ikaw|ka|siya|sya|kami|mi|kita|ta|kamu|mu|sila|naku|nimu|niya|namu|natu|ninyu|nila)$/.test(prevFold);
+      const prevIsVerbLike = isVerbLike(prevFold) || (isSubjPron && isVerbLike(prev2Fold));
+      const nextStartsClauseOrPhrase =
+        /^(ang|si|sina|sa|mga|ni|kang|aku|ikaw|siya|sya|kami|kita|kamu|sila|kini|kana|kadtu|iyang|akung|imung|atung|amung|inyung|ilang|wala|wa|dili|di|ayaw)$/.test(nextFold) ||
+        /^(nag|mag|ni|mi|mu|gi|na|ma|naka|maka|mang|nang|man|nan|mam|nam)/.test(nextFold);
+      const prevIsCoordinatedNoun =
+        !prevIsVerbLike &&
+        wordIdx >= 1 &&
+        wordIdx < wordTokens.length - 1 &&
+        (
+          /^(ang|si|sina|sa|mga|ni|kang|iyang|akung|imung|atung|amung|inyung|ilang|ug|og)$/.test(prev2Fold) ||
+          (isCapitalized(prevRaw) && isCapitalized(nextRaw)) ||
+          (prevFold === "wala" && nextFold === "tuu") ||
+          (prevFold === "tuu" && nextFold === "wala")
+        );
       const enHasAnd = /\band\b/.test(enLower);
-      if (enHasAnd && !prevIsVerbLike && wordIdx > 0 && wordIdx < wordTokens.length - 1) {
+      if (
+        rawCleanLow !== "og" &&
+        ((enHasAnd && !prevIsVerbLike) || nextStartsClauseOrPhrase || prevIsCoordinatedNoun) &&
+        wordIdx > 0 &&
+        wordIdx < wordTokens.length - 1
+      ) {
         return {
           word: "ug",
           pos: POS_INFO.conjunction,
           en: "and",
           tl: "at",
           pills: ["joins words or clauses"],
+          wolffHw: "ug",
+          fromWolff: Boolean(ctx.preferWolff),
         };
       }
       return {
@@ -1367,18 +1390,23 @@
         en: "a / some",
         tl: "ng",
         pills: ["indefinite object marker"],
+        wolffHw: "ug",
+        fromWolff: Boolean(ctx.preferWolff),
       };
     }
 
     if (foldTok === "ni") {
       const nextIsCap = nextRaw && isCapitalized(nextRaw);
-      if (nextIsCap) {
+      const nextIsKinship = /^(nanay|tatay|mama|papa|lula|lulu|ati|kuya|manang|manung|tiya|tiyu|tita|titu|inahan|amahan|ginuu|diyus|dius)$/.test(nextFold);
+      if (nextIsCap || nextIsKinship) {
         return {
           word: "ni",
           pos: POS_INFO.marker,
           en: "by / of (a person)",
           tl: "ni",
           pills: ["non-focus person marker"],
+          wolffHw: "ni",
+          fromWolff: Boolean(ctx.preferWolff),
         };
       }
       return {
@@ -1387,6 +1415,8 @@
         en: "this",
         tl: "ito",
         pills: ["near speaker", "short for kini"],
+        wolffHw: "ni",
+        fromWolff: Boolean(ctx.preferWolff),
       };
     }
 
@@ -1399,6 +1429,8 @@
           en: "that",
           tl: "iyan",
           pills: ["near listener", "short for kanà"],
+          wolffHw: "nà",
+          fromWolff: Boolean(ctx.preferWolff),
         };
       }
       return {
@@ -1407,6 +1439,8 @@
         en: /\bnow\b/.test(enLower) ? "now / already" : "already / now",
         tl: "na",
         pills: ["completed / change of state"],
+        wolffHw: "na",
+        fromWolff: Boolean(ctx.preferWolff),
       };
     }
 
@@ -1419,6 +1453,8 @@
           en: "yet",
           tl: "pa",
           pills: ["with negator: not yet"],
+          wolffHw: "pa",
+          fromWolff: Boolean(ctx.preferWolff),
         };
       }
       return {
@@ -1427,6 +1463,8 @@
         en: /\bmore\b/.test(enLower) ? "still / more" : "still / yet",
         tl: "pa",
         pills: ["ongoing / incomplete"],
+        wolffHw: "pa",
+        fromWolff: Boolean(ctx.preferWolff),
       };
     }
 
@@ -1446,6 +1484,8 @@
         en: enText,
         tl: "sa",
         pills: ["location / indirect marker"],
+        wolffHw: "sa",
+        fromWolff: Boolean(ctx.preferWolff),
       };
     }
 
@@ -1456,18 +1496,22 @@
         en: "I",
         tl: "ako",
         pills: ["subject", "short for aku"],
+        wolffHw: "ku",
+        fromWolff: Boolean(ctx.preferWolff),
       };
     }
 
     if (foldTok === "mu") {
       const prevIsPassive = /^(gi|gika|ma|na)|(?:un|on|an|a|i)$/.test(prevFold);
-      if (prevIsPassive && /\byour?\b/.test(enLower)) {
+      if (prevIsPassive && (/\byour?\b/.test(enLower) || !enLower)) {
         return {
           word: rawTok,
           pos: POS_INFO.pronoun,
           en: "you / your",
           tl: "mo",
           pills: ["non-focus", "singular"],
+          wolffHw: "mu",
+          fromWolff: Boolean(ctx.preferWolff),
         };
       }
       return {
@@ -1476,6 +1520,8 @@
         en: "you (plural)",
         tl: "kayo",
         pills: ["subject", "short for kamu"],
+        wolffHw: "mu",
+        fromWolff: Boolean(ctx.preferWolff),
       };
     }
 
@@ -1487,6 +1533,8 @@
           en: "we / let’s",
           tl: "tayo",
           pills: ["inclusive", "short for kita"],
+          wolffHw: "ta",
+          fromWolff: Boolean(ctx.preferWolff),
         };
       }
       return {
@@ -1495,6 +1543,8 @@
         en: "we (inclusive)",
         tl: "tayo",
         pills: ["inclusive", "short for kita"],
+        wolffHw: "ta",
+        fromWolff: Boolean(ctx.preferWolff),
       };
     }
 
@@ -1505,22 +1555,58 @@
         en: "that (over there)",
         tl: "iyon",
         pills: ["far", "short for kadtu"],
+        wolffHw: "tu",
+        fromWolff: Boolean(ctx.preferWolff),
       };
     }
 
     if (foldTok === "wala") {
       const nfd = String(rawTok || "").normalize("NFD");
+      const prev2Fold = wordIdx >= 2 ? foldWolff(wordTokens[wordIdx - 2]) : "";
+      const spatialPrev = /^(sa|ang|liku|lisu|kamut|kilid|bahin|dapit|banda|tuu|iyang|akung|imung|atung|amung|ilang)$/.test(prevFold);
+      const negContinuation = /^(pa|na|nay|madugay|magdugay|damha|hibalui|siya|sya|ku|ka|mi|ta|mu|sila|aku|ikaw|kami|kita|kamu|naku|nimu|niya|namu|natu|ninyu|nila|ug|og)$/.test(nextFold) ||
+        /^(nag|mag|ni|mi|mu|gi|na|ma|naka|maka)/.test(nextFold);
+      const monolingualLeft =
+        !enLower &&
+        spatialPrev &&
+        !negContinuation &&
+        (prevFold === "liku" ||
+          prevFold === "lisu" ||
+          prev2Fold === "liku" ||
+          prev2Fold === "lisu" ||
+          prev2Fold === "banda" ||
+          prev2Fold === "dapit" ||
+          prev2Fold === "kilid" ||
+          nextFold === "" ||
+          /^(nga|ug|tuu|kamut|tiil|mata|kilid|bahin|dapit|sa|ni|ang)$/.test(nextFold));
       const isLeft =
         (nfd.includes("\u0301") && !nfd.includes("\u0300")) ||
-        (/\bleft\b/.test(enLower) && /^(sa|ang|liku|lisu|kamut|kilid|bahin|dapit|banda|iyang|akung|imung|atung|amung|ilang)$/.test(prevFold));
+        (/\bleft\b/.test(enLower) && spatialPrev) ||
+        monolingualLeft;
       if (isLeft) {
         return {
-          word: "wala",
+          word: rawTok,
           pos: POS_INFO.noun,
-          en: "left / left side / left direction",
+          en: "left hand / left side",
           tl: "kaliwa",
           pills: ["direction", "penultimate stress"],
+          wolffHw: "wala",
+          fromWolff: Boolean(ctx.preferWolff),
         };
+      }
+    }
+
+    // Disambiguate unaccented "kita" (pronoun "we" vs Wolff kítà "see / find / visible / earnings")
+    if (foldTok === "kita") {
+      const prev2Fold = wordIdx >= 2 ? foldWolff(wordTokens[wordIdx - 2]) : "";
+      const isNominalKita = /^(ang|sa|ug|og|walay|way|dakung|gamayng|akung|imung|iyang|atung|amung|inyung|ilang|maayung|daghang)$/.test(prevFold);
+      const isNegVerbKita =
+        /^(wala|wa|dili|di)$/.test(prevFold) ||
+        (/^(wala|wa|dili|di)$/.test(prev2Fold) && /^(ku|ka|siya|sya|mi|ta|mu|sila|aku|ikaw|kami|kamu)$/.test(prevFold));
+      const isAdjKita = nextFold === "kaayu" || prevFold === "mas" || prevFold === "labing";
+      const enSuggestsSee = /\b(see|saw|seen|find|found|visible|earn|income)\b/.test(enLower);
+      if (isNominalKita || isNegVerbKita || isAdjKita || enSuggestsSee) {
+        return null; // Let Wolff kítà handle it contextually!
       }
     }
 
@@ -1532,6 +1618,8 @@
         en: hit.en,
         tl: hit.tl || "",
         pills: [...(hit.pills || [])],
+        wolffHw: hit.word || "",
+        fromWolff: Boolean(ctx.preferWolff),
       };
     }
 
@@ -2030,6 +2118,25 @@
         }
       }
 
+      // Adjectival circumfix ma-...-on / ma-...-hon (e.g. mabulokon -> bulok, malipayon -> lipay, mahigugmaon -> gugma)
+      if (w.startsWith("ma") && (w.endsWith("un") || w.endsWith("hun")) && w.length >= 6) {
+        const inner = w.slice(2, w.endsWith("hun") ? -3 : -2).replace(/^-+|-+$/g, "");
+        add(inner, "adjective", ["characterized by (ma-...-on)", ...b.extraPills], 0.22);
+        if (inner.endsWith("r")) add(inner.slice(0, -1) + "d", "adjective", ["characterized by (ma-...-on)", ...b.extraPills], 0.3);
+        for (const syn of expandSyncopeStems(inner)) {
+          add(syn, "adjective", ["characterized by (ma-...-on)", ...b.extraPills], 0.28);
+        }
+        // ma- + -in- + -on (e.g. matinabangon -> tabang, mabinantayon -> bantay, mapinanggaon -> pangga)
+        const inAdj = inner.match(/^([bcdfghklmnprstwy])in([aiu].+)$/);
+        if (inAdj) {
+          const inRoot = inAdj[1] + inAdj[2];
+          add(inRoot, "adjective", ["characterized by (ma-...-in-...-on)", ...b.extraPills], 0.25);
+          for (const syn of expandSyncopeStems(inRoot)) {
+            add(syn, "adjective", ["characterized by (ma-...-in-...-on)", ...b.extraPills], 0.3);
+          }
+        }
+      }
+
       // Agent-noun CV-reduplication: mag-aawit -> awit, magdudulà -> dulà, magsusulat -> sulat, magtutudlò -> tudlò
       const agentMatch = w.match(/^(?:mag|nag)-?([bcdfghklmnprstwy]?[aiu])\1([a-z]{2,})$/);
       if (agentMatch) {
@@ -2253,7 +2360,7 @@
     return null;
   }
 
-  function resolveCrossRefGloss(rawSenseText, wolffLookup, cards, depth = 0, visited = new Set()) {
+  function resolveCrossRefGloss(rawSenseText, wolffLookup, cards, depth = 0, visited = new Set(), preferWolff = false) {
     if (depth > 3) return null;
     const target = extractCrossRefTarget(rawSenseText);
     if (!target) return null;
@@ -2261,8 +2368,41 @@
     if (!fTarget || visited.has(fTarget)) return null;
     visited.add(fTarget);
 
-    // Check 5,000 word cards first for a crisp modern definition of the target
-    if (cards && cards.has(fTarget)) {
+    const lookupInWolff = () => {
+      if (!wolffLookup) return null;
+      const hit = wolffLookup(target);
+      if (hit && hit.heads && hit.heads.length) {
+        for (const hEntry of hit.heads) {
+          for (const sec of (hEntry.sec || []).slice(0, 2)) {
+            for (const grp of sec.g || []) {
+              for (const s of (grp.s || []).slice(0, 3)) {
+                if (!s.t) continue;
+                const nestedTarget = extractCrossRefTarget(s.t);
+                if (nestedTarget) {
+                  const nested = resolveCrossRefGloss(s.t, wolffLookup, cards, depth + 1, visited, preferWolff);
+                  if (nested) return nested;
+                  continue;
+                }
+                const cleaned = cleanBriefGloss(s.t);
+                if (cleaned.main) {
+                  return {
+                    en: cleaned.main,
+                    tl: "",
+                    pos: mapPosCode(grp.p || hEntry.pos),
+                    notes: cleaned.notes,
+                    wolffHw: cleanHeadword(hEntry.hw),
+                  };
+                }
+              }
+            }
+          }
+        }
+      }
+      return null;
+    };
+
+    const lookupInCards = () => {
+      if (!cards || !cards.has(fTarget)) return null;
       const cList = cards.get(fTarget);
       for (const c of cList) {
         const cleaned = cleanBriefGloss(c.enClean);
@@ -2275,39 +2415,13 @@
           };
         }
       }
-    }
+      return null;
+    };
 
-    // Then check Wolff dictionary target entry
-    if (wolffLookup) {
-      const hit = wolffLookup(target);
-      if (hit && hit.heads && hit.heads.length) {
-        for (const hEntry of hit.heads) {
-          for (const sec of (hEntry.sec || []).slice(0, 2)) {
-            for (const grp of sec.g || []) {
-              for (const s of (grp.s || []).slice(0, 3)) {
-                if (!s.t) continue;
-                const nestedTarget = extractCrossRefTarget(s.t);
-                if (nestedTarget) {
-                  const nested = resolveCrossRefGloss(s.t, wolffLookup, cards, depth + 1, visited);
-                  if (nested) return nested;
-                  continue;
-                }
-                const cleaned = cleanBriefGloss(s.t);
-                if (cleaned.main) {
-                  return {
-                    en: cleaned.main,
-                    tl: "",
-                    pos: mapPosCode(grp.p || hEntry.pos),
-                    notes: cleaned.notes,
-                  };
-                }
-              }
-            }
-          }
-        }
-      }
+    if (preferWolff) {
+      return lookupInWolff() || lookupInCards();
     }
-    return null;
+    return lookupInCards() || lookupInWolff();
   }
 
   function simplifyConjRoleToPills(roleText, rawTok = "") {
@@ -2356,7 +2470,27 @@
   function inferSentencePosHint(rawTok, foldTok, wordIdx, wordTokens) {
     const prevFold = wordIdx > 0 ? foldWolff(wordTokens[wordIdx - 1]) : "";
     const nextFold = wordIdx < wordTokens.length - 1 ? foldWolff(wordTokens[wordIdx + 1]) : "";
+    const next2Fold = wordIdx < wordTokens.length - 2 ? foldWolff(wordTokens[wordIdx + 2]) : "";
     if (nextFold === "nga" || foldTok.endsWith("ng")) return "adjective";
+    if (prevFold === "mas" || prevFold === "labing" || nextFold === "kaayu") return "adjective";
+
+    // Cebuano predicate-initial bare stative / adjective before focus marker "ang" / "si" / demonstrative
+    // e.g. "Basa ang yuta", "Puno ang baso", "Puno sa tubig", "Luto na ang mangga", "Buhi pa ang isda"
+    const hasVerbAffix = /^(nag|mag|ni|mi|mu|gi|na|ma|naka|maka|mang|nang|man|nan|mam|nam|pag|ipa|gipa)/.test(foldTok);
+    const clauseLead = wordIdx === 0 || /^(kay|apan|piru|nga|samtang|ug|kun|kung|bisan|arun)$/.test(prevFold);
+    if (!hasVerbAffix && clauseLead) {
+      if (
+        nextFold === "ang" || nextFold === "si" || nextFold === "kini" || nextFold === "kana" || nextFold === "kadtu" ||
+        ((nextFold === "na" || nextFold === "pa" || nextFold === "man" || nextFold === "gyud" || nextFold === "kaayu") &&
+          (next2Fold === "ang" || next2Fold === "si" || next2Fold === "sa" || next2Fold === "kini" || next2Fold === ""))
+      ) {
+        return "adjective";
+      }
+      if (nextFold === "sa" && foldTok === "punu" && !/^(kahuy|mangga|lubi|saging|kawayan|bulak|tanum)$/.test(next2Fold)) {
+        return "adjective";
+      }
+    }
+
     if (
       prevFold === "ang" || prevFold === "mga" || prevFold === "sa" || prevFold === "ug" ||
       prevFold === "si" || prevFold === "ni" || prevFold === "nga" || prevFold === "ka" ||
@@ -2366,11 +2500,166 @@
     ) {
       return "noun";
     }
-    if (prevFold === "mas" || prevFold === "labing" || nextFold === "kaayu") return "adjective";
     return null;
   }
 
-  function scoreCandidate(cand, enStems, tlStems, desiredPos, sentencePosHint, rawTok) {
+  // Stopwords excluded from neighbor-context profiling in monolingual Cebuano books
+  const BOOK_CONTEXT_CEB_STOP = new Set([
+    "ang", "sa", "ug", "og", "nga", "si", "ni", "sina", "nila", "kang", "mga",
+    "na", "pa", "ba", "ra", "man", "lang", "sab", "pud", "usab", "gyud", "jud", "gayud",
+    "kay", "apan", "piru", "kun", "kung", "samtang", "arun", "para", "bisan",
+    "aku", "ku", "ikaw", "ka", "siya", "sya", "kami", "mi", "kita", "ta", "kamu", "mu", "sila",
+    "naku", "nimu", "niya", "natu", "namu", "ninyu", "akung", "imung", "iyang", "atung", "amung", "inyung", "ilang",
+    "kini", "kana", "kadtu", "kining", "kanang", "kadtung", "ning", "nang", "tung",
+    "wala", "wa", "walay", "way", "dili", "di", "may", "naa", "naay", "duna", "dunay", "aduna", "adunay",
+    "usa", "ka", "mau", "maung", "mauy", "dinhi", "diha", "didtu",
+  ]);
+
+  // Semantic domain bridges grounded in Wolff's (1972) core senses for high-ambiguity unaccented Cebuano homographs
+  const WOLFF_SEMANTIC_BRIDGES = [
+    {
+      senseKeys: ["wet", "watery", "damp", "soak"],
+      contextKeys: ["water", "rain", "river", "stream", "sea", "ocean", "ground", "earth", "soil", "mud", "cloth", "dress", "shirt", "wash", "swim", "bath", "puddle", "flood", "sweat", "tear", "drop", "umbrella", "tubig", "ulan", "uwan", "sapa", "dagat", "yuta", "lapuk", "sinina", "ligu", "hugas", "payung"],
+    },
+    {
+      senseKeys: ["read", "reading", "aloud", "peruse"],
+      contextKeys: ["book", "letter", "story", "school", "teacher", "student", "paper", "page", "word", "write", "study", "learn", "newspaper", "bible", "poem", "lesson", "class", "library", "libru", "sulat", "isturya", "sugilanun", "iskwilahan", "maistra", "maistru", "papel", "papil", "basa", "tuun"],
+    },
+    {
+      senseKeys: ["trunk", "tree", "stem", "plant"],
+      contextKeys: ["tree", "wood", "mango", "coconut", "banana", "bamboo", "leaf", "branch", "fruit", "forest", "woods", "shade", "climb", "root", "bird", "nest", "flower", "garden", "under", "kahuy", "mangga", "lubi", "saging", "kawayan", "dahon", "dahun", "sanga", "bunga", "lasang", "langgam", "ilawum", "silung", "tanum"],
+    },
+    {
+      senseKeys: ["filled", "full", "fill", "covered"],
+      contextKeys: ["water", "glass", "cup", "pail", "bucket", "basket", "bag", "sack", "pocket", "room", "house", "people", "joy", "happy", "glad", "food", "rice", "fish", "fruit", "overflow", "empty", "tubig", "basu", "baldi", "baskit", "saku", "bulsa", "lawak", "tawu", "kalipay", "lipay", "pagkaun", "kan-un"],
+    },
+    {
+      senseKeys: ["right", "hand", "side"],
+      contextKeys: ["left", "hand", "arm", "foot", "leg", "eye", "ear", "turn", "side", "road", "path", "way", "corner", "direction", "wala", "kamut", "tiil", "mata", "liku", "lisu", "kilid", "dalan", "bahin", "dapit"],
+    },
+    {
+      senseKeys: ["believe", "heed", "obey", "trust"],
+      contextKeys: ["true", "truth", "word", "say", "tell", "speak", "god", "lord", "promise", "story", "advice", "listen", "lie", "heart", "faith", "tinuud", "sulti", "pulung", "ginuu", "diyus", "dius", "saad", "tambag", "paminaw", "bakak", "kasingkasing"],
+    },
+    {
+      senseKeys: ["cook", "cooked", "boil", "roast", "fry"],
+      contextKeys: ["food", "rice", "kitchen", "pot", "pan", "fire", "stove", "eat", "meal", "delicious", "tasty", "soup", "fish", "meat", "vegetable", "mother", "dinner", "breakfast", "lunch", "kusina", "kaldaru", "kalayu", "kaun", "pagkaun", "kan-un", "sud-an", "lami", "sabaw", "isda", "karni", "utan", "nanay", "mama"],
+    },
+    {
+      senseKeys: ["ripe", "mature"],
+      contextKeys: ["fruit", "mango", "banana", "papaya", "sweet", "yellow", "tree", "harvest", "pick", "raw", "green", "prutas", "bunga", "mangga", "saging", "kapayas", "tam-is", "dalag", "hilaw", "pupu"],
+    },
+    {
+      senseKeys: ["sin", "fault", "wrong", "offense", "blame"],
+      contextKeys: ["forgive", "god", "lord", "evil", "bad", "mistake", "sorry", "repent", "punish", "law", "command", "pasaylu", "ginuu", "diyus", "dius", "dautan", "sayup", "silut", "balaud"],
+    },
+    {
+      senseKeys: ["living", "room", "parlor"],
+      contextKeys: ["house", "home", "chair", "table", "floor", "sit", "guest", "visitor", "door", "window", "balay", "lingkuranan", "lamisa", "sawug", "lingkud", "bisita", "pultahan"],
+    },
+    {
+      senseKeys: ["grow", "sprout", "growth", "rise"],
+      contextKeys: ["plant", "tree", "seed", "soil", "earth", "water", "tall", "big", "child", "flower", "leaf", "sun", "garden", "farm", "tanum", "kahuy", "lisu", "yuta", "tubig", "taas", "daku", "bata", "bulak", "dahun", "adlaw", "uma"],
+    },
+    {
+      senseKeys: ["sugar", "cane"],
+      contextKeys: ["sweet", "sugar", "field", "farm", "chew", "juice", "harvest", "tam-is", "asukar", "uma", "kalamay"],
+    },
+    {
+      senseKeys: ["color", "hue", "colour", "dye"],
+      contextKeys: ["red", "blue", "yellow", "green", "white", "black", "orange", "purple", "pink", "rainbow", "paint", "draw", "pretty", "beautiful", "bright", "flower", "dress", "comb", "butterfly", "bird", "pula", "asul", "dalag", "birdi", "puti", "itum", "balangaw", "nindut", "bulak", "sinina", "sudlay", "alibangbang", "langgam"],
+    },
+    {
+      senseKeys: ["alive", "living", "life"],
+      contextKeys: ["dead", "die", "death", "breathe", "animal", "fish", "bird", "heart", "world", "health", "patay", "namatay", "ginhawa", "hayup", "isda", "langgam", "kalibutan"],
+    },
+    {
+      senseKeys: ["free", "release", "escape"],
+      contextKeys: ["cage", "pen", "rope", "tie", "hold", "catch", "bird", "animal", "prison", "let", "hawla", "tangkal", "pisi", "hikut", "kuput", "dakup"],
+    },
+  ];
+
+  function extractCebTokensFromText(text) {
+    const out = [];
+    const m = String(text || "").match(/[\p{L}\p{M}]+(?:[-'’][\p{L}\p{M}]+)*/gu) || [];
+    for (const tok of m) {
+      const f = foldWolff(tok);
+      if (f && f.length >= 2) out.push(f);
+    }
+    return out;
+  }
+
+  function buildBookContextProfile(wordIdx, wordTokens, ctx, wolffLookup) {
+    const bookEnStems = extractContentStems(ctx.bookCtx || "");
+    const sentenceCebSet = new Set();
+    const neighborCeb = new Set();
+    const neighborEnStems = new Set();
+    const targetFold = wordIdx >= 0 && wordIdx < wordTokens.length ? foldWolff(wordTokens[wordIdx]) : "";
+
+    const contentNeighbors = [];
+    for (let i = 0; i < wordTokens.length; i++) {
+      const f = foldWolff(wordTokens[i]);
+      if (!f) continue;
+      sentenceCebSet.add(f);
+      if (i === wordIdx || f === targetFold) continue;
+      if (!BOOK_CONTEXT_CEB_STOP.has(f) && f.length >= 3) {
+        neighborCeb.add(f);
+        contentNeighbors.push(f);
+      }
+    }
+
+    if (ctx.pageCeb) {
+      const pageToks = extractCebTokensFromText(ctx.pageCeb);
+      for (const f of pageToks) {
+        if (f === targetFold || BOOK_CONTEXT_CEB_STOP.has(f) || f.length < 3) continue;
+        if (!neighborCeb.has(f)) {
+          neighborCeb.add(f);
+          if (contentNeighbors.length < 20) contentNeighbors.push(f);
+        }
+      }
+    }
+
+    // Pull primary Wolff glosses of surrounding Cebuano content words for monolingual disambiguation!
+    if (wolffLookup) {
+      const inspected = new Set();
+      for (const nf of contentNeighbors.slice(0, 18)) {
+        if (inspected.has(nf)) continue;
+        inspected.add(nf);
+        let hit = wolffLookup(nf);
+        if (!hit) {
+          // Try quick prefix strip for inflected neighbor (e.g. nag-ulan -> ulan, nagbasa -> basa)
+          for (const p of ["nag", "mag", "naka", "maka", "gipa", "nang", "mang", "gi", "mi", "ni", "mu", "na", "ma", "pag"]) {
+            if (nf.startsWith(p) && nf.length >= p.length + 3) {
+              const rem = nf.slice(p.length).replace(/^-/, "");
+              const subHit = wolffLookup(rem);
+              if (subHit && subHit.heads && subHit.heads.length) {
+                neighborCeb.add(rem);
+                hit = subHit;
+                break;
+              }
+            }
+          }
+        }
+        if (hit && hit.heads && hit.heads.length) {
+          // Only take unambiguous or primary glosses (max 2 entries, first 2 senses) so we don't inject noise
+          for (const he of hit.heads.slice(0, 2)) {
+            if (he.sup || String(he.id || "").startsWith("w-addenda")) continue;
+            const s0 = he.sec && he.sec[0] && he.sec[0].g && he.sec[0].g[0] && he.sec[0].g[0].s && he.sec[0].g[0].s[0];
+            if (s0 && s0.t && !extractCrossRefTarget(s0.t)) {
+              const c = cleanBriefGloss(s0.t);
+              if (c.main) {
+                for (const st of extractContentStems(c.main)) neighborEnStems.add(st);
+              }
+            }
+          }
+        }
+      }
+    }
+
+    return { bookEnStems, sentenceCebSet, neighborCeb, neighborEnStems };
+  }
+
+  function scoreCandidate(cand, enStems, tlStems, desiredPos, sentencePosHint, rawTok, ctx = {}, bookProfile = null) {
     let score = cand.baseScore || 0;
     score += computeDiacriticBonus(rawTok, cand.matchForm || cand.word);
     const candEnStems = extractContentStems(cand.en);
@@ -2398,10 +2687,93 @@
       }
     }
 
+    // Book Mode: Wolff-grounded authority + rich monolingual/bilingual book context disambiguation
+    if (ctx && ctx.preferWolff) {
+      if (cand.isWolff) {
+        score += cand.isWolffNative ? 16 : 8;
+        if (cand.entryRichness) score += Math.min(7, cand.entryRichness);
+      }
+      // Penalize obscure specialized / rare glosses unless corroborated by context
+      const looksRare = /\b(kind of|species of|ulcerated|phonograph|cockfight|radio-phono|blister gotten|mourning clothes|crack one['’]s knuckle)\b/i.test(cand.en);
+      if (looksRare && enOverlap === 0) score -= 10;
+
+      if (bookProfile) {
+        // Multi-word Wolff idiom sub-section bonus/penalty
+        if (cand.secHead && cand.secHead.includes(" ")) {
+          const idToks = extractCebTokensFromText(cand.secHead).filter((t) => !BOOK_CONTEXT_CEB_STOP.has(t) && t !== foldWolff(rawTok));
+          const allMatch = idToks.length > 0 && idToks.every((t) => bookProfile.sentenceCebSet.has(t));
+          score += allMatch ? 24 : -10;
+        }
+
+        // Book title / topics / summary alignment
+        if (bookProfile.bookEnStems && bookProfile.bookEnStems.size > 0) {
+          let bOverlap = 0;
+          for (const st of candEnStems) {
+            if (bookProfile.bookEnStems.has(st)) bOverlap += 2;
+          }
+          if (cand.exampleEnStems) {
+            for (const st of cand.exampleEnStems) {
+              if (!candEnStems.has(st) && bookProfile.bookEnStems.has(st)) bOverlap += 1;
+            }
+          }
+          if (bOverlap > 0) score += Math.min(18, bOverlap * 4);
+        }
+
+        // Surrounding Cebuano sentence & page semantic overlap (definition stems weighted higher than example-only stems)
+        if (bookProfile.neighborEnStems && bookProfile.neighborEnStems.size > 0) {
+          let nDefOverlap = 0;
+          for (const st of candEnStems) {
+            if (bookProfile.neighborEnStems.has(st)) nDefOverlap++;
+          }
+          let nExOverlap = 0;
+          if (cand.exampleEnStems) {
+            for (const st of cand.exampleEnStems) {
+              if (!candEnStems.has(st) && bookProfile.neighborEnStems.has(st)) nExOverlap++;
+            }
+          }
+          if (nDefOverlap > 0) score += Math.min(20, nDefOverlap * 8);
+          if (nExOverlap > 0) score += Math.min(8, nExOverlap * 3);
+        }
+
+        // Authentic Wolff Cebuano example collocation match against surrounding book text
+        if (cand.exampleCebTokens && cand.exampleCebTokens.size > 0 && bookProfile.neighborCeb.size > 0) {
+          let cebColloc = 0;
+          for (const ct of cand.exampleCebTokens) {
+            if (bookProfile.neighborCeb.has(ct)) cebColloc++;
+          }
+          if (cebColloc > 0) score += Math.min(16, cebColloc * 6);
+        }
+
+        // Semantic domain bridges for high-ambiguity unaccented homographs (basa, puno, tuo, luto, sala, tubo, bulok, buhi)
+        let bridgeHits = 0;
+        for (const br of WOLFF_SEMANTIC_BRIDGES) {
+          const senseMatches = br.senseKeys.some((k) => candEnStems.has(k));
+          if (!senseMatches) continue;
+          let ctxMatches = 0;
+          for (const ck of br.contextKeys) {
+            if (
+              enStems.has(ck) ||
+              bookProfile.bookEnStems.has(ck) ||
+              bookProfile.neighborEnStems.has(ck) ||
+              bookProfile.neighborCeb.has(ck)
+            ) {
+              ctxMatches++;
+            }
+          }
+          if (ctxMatches > 0) {
+            bridgeHits += ctxMatches;
+          }
+        }
+        if (bridgeHits > 0) {
+          score += Math.min(28, 12 + bridgeHits * 7);
+        }
+      }
+    }
+
     // POS alignment
     const cPos = cand.pos ? cand.pos.key : "other";
     if (desiredPos && cPos === desiredPos) score += 16;
-    if (sentencePosHint && cPos === sentencePosHint) score += 12;
+    if (sentencePosHint && cPos === sentencePosHint) score += (ctx && ctx.preferWolff ? 16 : 12);
 
     // Penalize nominalized definitions when scoring a verb candidate
     if (cPos === "verb" && /^(manner of|something or someone|someone who|person who|place where|act of|one who|thing that)\b/i.test(cand.en)) {
@@ -2470,17 +2842,48 @@
     return cands;
   }
 
-  function collectCandidatesFromWolffEntry(entry, extraPills, baseScore, matchedSec, isDerivedRoot, rolePills, wolffLookup, cards, expectedPosKey = null) {
+  function computeWolffEntryRichness(entry) {
+    if (!entry) return 0;
+    if (String(entry.id || "").startsWith("w-addenda")) return -2;
+    let senseCount = 0;
+    let exCount = 0;
+    let vcCount = 0;
+    for (const sec of entry.sec || []) {
+      if (Array.isArray(sec.vc)) vcCount += sec.vc.length;
+      for (const g of sec.g || []) {
+        if (Array.isArray(g.vc)) vcCount += g.vc.length;
+        for (const s of g.s || []) {
+          if (s.t) senseCount++;
+          if (Array.isArray(s.ex)) exCount += s.ex.length;
+        }
+      }
+    }
+    return Math.min(7, (exCount > 0 ? 2 : 0) + (vcCount > 0 ? 2 : 0) + Math.min(3, Math.floor(senseCount / 2)));
+  }
+
+  function collectCandidatesFromWolffEntry(entry, extraPills, baseScore, matchedSec, isDerivedRoot, rolePills, wolffLookup, cards, expectedPosKey = null, preferWolff = false) {
     const cands = [];
     if (!entry) return cands;
     const rootHw = cleanHeadword(entry.hw);
+    const rootFold = foldWolff(rootHw);
     const isVerbConj = (Array.isArray(rolePills) && rolePills.length > 0) || expectedPosKey === "verb";
+    const isMaOnAdj = Array.isArray(extraPills) && extraPills.some((p) => p.includes("ma-...-on") || p.includes("ma-...-in-...-on"));
+    const isWolffNative = !entry.sup;
+    const entryRichness = computeWolffEntryRichness(entry);
 
-    const sections = matchedSec ? [matchedSec] : (entry.sec || []).slice(0, 2);
+    const sections = matchedSec ? [matchedSec] : (entry.sec || []).slice(0, preferWolff ? 3 : 2);
     const hasAnyVerbGroup = isVerbConj && sections.some((sec) => (sec.g || []).some((g) => mapPosCode(g.p || entry.pos).key === "verb"));
 
     for (let si = 0; si < sections.length; si++) {
       const sec = sections[si];
+      const secHeadClean = sec.h ? cleanHeadword(sec.h.replace(/—/g, rootHw)) : "";
+      // Skip single-word derived sub-sections (e.g. "punúan", "salahan", "makapunù") when scoring the bare root
+      if (!matchedSec && secHeadClean && !secHeadClean.includes(" ")) {
+        const secHeadFold = foldWolff(secHeadClean);
+        if (secHeadFold && secHeadFold !== rootFold && !/^(to|a|n|v)$/.test(secHeadFold)) {
+          continue;
+        }
+      }
       const hasNonVerbGroup = !isDerivedRoot && !isVerbConj && (sec.g || []).some((g) => {
         const k = mapPosCode(g.p || entry.pos).key;
         return k === "noun" || k === "adjective";
@@ -2496,7 +2899,7 @@
           // Dereference Wolff cross-references (= target / see target) instead of displaying raw "= ..."!
           const xref = extractCrossRefTarget(s.t);
           if (xref) {
-            const resolved = resolveCrossRefGloss(s.t, wolffLookup, cards, 0, new Set([foldWolff(rootHw)]));
+            const resolved = resolveCrossRefGloss(s.t, wolffLookup, cards, 0, new Set([rootFold]), preferWolff);
             if (resolved && resolved.en) {
               const pills = [...(rolePills || []), ...extraPills, ...(resolved.notes || [])];
               if (isDerivedRoot && rootHw) pills.push(`root: ${rootHw}`);
@@ -2509,6 +2912,11 @@
                 pills,
                 baseScore: baseScore - 2 + (si === 0 && idx === 0 ? 2 : 0),
                 rootWord: rootHw,
+                wolffHw: resolved.wolffHw || rootHw,
+                isWolff: true,
+                isWolffNative,
+                entryRichness,
+                secHead: secHeadClean,
               });
             }
             continue;
@@ -2519,15 +2927,49 @@
           const pills = [...(rolePills || []), ...extraPills, ...cleaned.notes];
           if (isDerivedRoot && rootHw) pills.push(`root: ${rootHw}`);
           const barePosAdj = hasNonVerbGroup && posObj.key === "verb" ? -6 : 0;
+          const maOnAdjBonus = isMaOnAdj ? (posObj.key === "noun" ? 8 : posObj.key === "adjective" ? -4 : 0) : 0;
+          const glossEn =
+            isMaOnAdj && posObj.key === "noun" && /^[a-z][a-z\s-]{2,28}$/i.test(cleaned.main)
+              ? `full of / characterized by ${cleaned.main}`
+              : cleaned.main;
+
+          // Gather Wolff's own example context (both EN and CEB) for contextual disambiguation
+          let exampleEnStems = null;
+          let exampleCebTokens = null;
+          if (preferWolff) {
+            exampleEnStems = new Set();
+            exampleCebTokens = new Set();
+            for (const ex of (s.ex || []).slice(0, 4)) {
+              if (ex && ex.e) {
+                for (const st of extractContentStems(ex.e)) exampleEnStems.add(st);
+              }
+              if (ex && ex.c) {
+                const exCeb = String(ex.c).replace(/—/g, rootHw);
+                for (const ct of extractCebTokensFromText(exCeb)) {
+                  if (ct !== rootFold && !BOOK_CONTEXT_CEB_STOP.has(ct) && ct.length >= 3) {
+                    exampleCebTokens.add(ct);
+                  }
+                }
+              }
+            }
+          }
+
           cands.push({
             word: matchedSec && matchedSec.h ? cleanHeadword(matchedSec.h) : rootHw,
             pos: posObj,
-            en: cleaned.main,
+            en: glossEn,
             tl: "",
             tlVerified: false,
             pills,
-            baseScore: baseScore + barePosAdj + (si === 0 && idx === 0 ? 4 : si === 0 ? 1 : -2),
+            baseScore: baseScore + barePosAdj + maOnAdjBonus + (si === 0 && idx === 0 ? 6 : si === 0 ? 1 : -2),
             rootWord: rootHw,
+            wolffHw: rootHw,
+            isWolff: true,
+            isWolffNative,
+            entryRichness,
+            secHead: secHeadClean,
+            exampleEnStems,
+            exampleCebTokens,
           });
         }
       }
@@ -2537,7 +2979,7 @@
       for (const gText of entry.gl) {
         const xref = extractCrossRefTarget(gText);
         if (xref) {
-          const resolved = resolveCrossRefGloss(gText, wolffLookup, cards, 0, new Set([foldWolff(rootHw)]));
+          const resolved = resolveCrossRefGloss(gText, wolffLookup, cards, 0, new Set([rootFold]), preferWolff);
           if (resolved && resolved.en) {
             const pills = [...(rolePills || []), ...extraPills, ...(resolved.notes || [])];
             if (isDerivedRoot && rootHw) pills.push(`root: ${rootHw}`);
@@ -2550,6 +2992,10 @@
               pills,
               baseScore: baseScore - 2,
               rootWord: rootHw,
+              wolffHw: resolved.wolffHw || rootHw,
+              isWolff: true,
+              isWolffNative,
+              entryRichness,
             });
             break;
           }
@@ -2568,6 +3014,10 @@
             pills,
             baseScore,
             rootWord: rootHw,
+            wolffHw: rootHw,
+            isWolff: true,
+            isWolffNative,
+            entryRichness,
           });
           break;
         }
@@ -2778,21 +3228,24 @@
     }
 
     // 4c. Direct hit in Wolff Dictionary (heads, derived forms, AND curated g.vc verb conjugations!)
+    const preferWolff = Boolean(ctx.preferWolff);
     if (wolffLookup) {
       const wHit = wolffLookup(rawTok);
       if (wHit) {
         for (const hEntry of wHit.heads || []) {
-          allCandidates.push(...collectCandidatesFromWolffEntry(hEntry, [], 20, null, false, [], wolffLookup, cards));
+          if (foldTok === "kita" && hEntry.id === "w-kita") continue;
+          allCandidates.push(...collectCandidatesFromWolffEntry(hEntry, [], 20, null, false, [], wolffLookup, cards, null, preferWolff));
         }
         if (wHit.derived) {
           allCandidates.push(
-            ...collectCandidatesFromWolffEntry(wHit.derived.entry, [], 21, wHit.derived.sec, true, [], wolffLookup, cards)
+            ...collectCandidatesFromWolffEntry(wHit.derived.entry, [], 21, wHit.derived.sec, true, [], wolffLookup, cards, null, preferWolff)
           );
         }
         const conjHits = Array.isArray(wHit.conjs) && wHit.conjs.length ? wHit.conjs : (wHit.conj ? [wHit.conj] : []);
         for (const ch of conjHits) {
           const rolePills = simplifyConjRoleToPills(getConjRole(ch.roleId), rawTok);
           const rootHw = cleanHeadword(ch.entry.hw);
+          const conjRich = computeWolffEntryRichness(ch.entry);
           // Curated g.vc English & Tagalog conjugation translation (tense-matched!)
           if (ch.en) {
             const tenseEn = pickTenseHalf(ch.en, rawTok);
@@ -2811,10 +3264,14 @@
                 pills,
                 baseScore: 26,
                 rootWord: rootHw,
+                wolffHw: rootHw,
+                isWolff: true,
+                isWolffNative: !ch.entry.sup,
+                entryRichness: conjRich,
               });
             }
           }
-          const conjCands = collectCandidatesFromWolffEntry(ch.entry, [], 23, ch.sec || null, true, rolePills, wolffLookup, cards);
+          const conjCands = collectCandidatesFromWolffEntry(ch.entry, [], 23, ch.sec || null, true, rolePills, wolffLookup, cards, "verb", preferWolff);
           for (const cc of conjCands) {
             cc.pos = POS_INFO.verb;
             cc.matchForm = ch.form || rawTok;
@@ -2844,8 +3301,8 @@
       if (wolffLookup) {
         const wRoot = wolffLookup(h.stem);
         if (wRoot) {
-          for (const he of (wRoot.heads || []).slice(0, 3)) {
-            const wCands = collectCandidatesFromWolffEntry(he, h.pills, 15 - h.scorePenalty * 4, null, true, [], wolffLookup, cards, h.posHint || null);
+          for (const he of (wRoot.heads || [])) {
+            const wCands = collectCandidatesFromWolffEntry(he, h.pills, 15 - h.scorePenalty * 4, null, true, [], wolffLookup, cards, h.posHint || null, preferWolff);
             for (const wc of wCands) {
               if (h.posHint && POS_INFO[h.posHint]) wc.pos = POS_INFO[h.posHint];
               wc.matchForm = cleanHeadword(he.hw);
@@ -2858,6 +3315,7 @@
             for (const ch of rootConjs) {
               const rolePills = simplifyConjRoleToPills(getConjRole(ch.roleId), rawTok);
               const rootHw = cleanHeadword(ch.entry.hw);
+              const conjRich = computeWolffEntryRichness(ch.entry);
               if (ch.en) {
                 const tenseEn = pickTenseHalf(ch.en, rawTok);
                 const tenseTl = pickTenseHalf(ch.tl || "", rawTok);
@@ -2875,10 +3333,14 @@
                     pills,
                     baseScore: 21 - h.scorePenalty * 4,
                     rootWord: rootHw,
+                    wolffHw: rootHw,
+                    isWolff: true,
+                    isWolffNative: !ch.entry.sup,
+                    entryRichness: conjRich,
                   });
                 }
               }
-              const cCands = collectCandidatesFromWolffEntry(ch.entry, h.pills, 19 - h.scorePenalty * 4, ch.sec || null, true, rolePills, wolffLookup, cards, "verb");
+              const cCands = collectCandidatesFromWolffEntry(ch.entry, h.pills, 19 - h.scorePenalty * 4, ch.sec || null, true, rolePills, wolffLookup, cards, "verb", preferWolff);
               for (const cc of cCands) {
                 cc.pos = POS_INFO.verb;
                 cc.matchForm = ch.form || rawTok;
@@ -2947,10 +3409,11 @@
 
     // 5. Pick the SINGLE best context-matching candidate!
     if (allCandidates.length) {
+      const bookProfile = preferWolff ? buildBookContextProfile(wordIdx, wordTokens, ctx, wolffLookup) : null;
       let best = null;
       let bestScore = -Infinity;
       for (const c of allCandidates) {
-        const sc = scoreCandidate(c, enStems, tlStems, null, sentencePosHint, rawTok);
+        const sc = scoreCandidate(c, enStems, tlStems, null, sentencePosHint, rawTok, ctx, bookProfile);
         if (sc > bestScore) {
           bestScore = sc;
           best = c;
@@ -2959,7 +3422,8 @@
       if (best) {
         // Guard: if a capitalized non-initial word ONLY matched via a weak low-score affix guess (no EN/TL overlap),
         // treat it as a proper noun instead of a spurious verb/root match!
-        if (isCapitalized(rawTok) && wordIdx > 0 && bestScore < 20 && best.pos && best.pos.key === "verb") {
+        const weakCapThresh = preferWolff ? 34 : 20;
+        if (isCapitalized(rawTok) && wordIdx > 0 && bestScore < weakCapThresh && best.pos && best.pos.key === "verb" && (!best.isWolff || foldWolff(best.rootWord) !== foldTok)) {
           const prevIsPlace = prevFold === "sa" || PLACE_LEAD_WORDS.has(prevFold);
           return {
             word: rawTok,
@@ -2977,6 +3441,8 @@
           en: best.en,
           tl: alignedTl,
           pills: dedupePills(best.pills),
+          wolffHw: preferWolff && best.isWolff ? (best.wolffHw || best.rootWord || "") : "",
+          fromWolff: Boolean(preferWolff && best.isWolff),
         };
       }
     }
@@ -3008,7 +3474,7 @@
     return {
       word: rawTok,
       pos: POS_INFO.other,
-      en: "Cebuano regional or idiomatic form (see sentence translation)",
+      en: ctx.en ? "Cebuano regional or idiomatic form (see sentence translation)" : "Cebuano regional form or proper name",
       tl: "",
       pills: [],
     };
@@ -3033,6 +3499,9 @@
       blankHtml = "",
       inline = true,
       skipGrammarAnnotations = false,
+      preferWolff = false,
+      bookCtx = "",
+      pageCeb = "",
     } = opts;
 
     if (preserveBlank && raw.includes("______")) {
@@ -3080,6 +3549,9 @@
     if (wolffEntryId) attrs.push(`data-gs-entry="${escapeHtml(wolffEntryId)}"`);
     if (wolffSenseText) attrs.push(`data-gs-sense="${escapeHtml(wolffSenseText)}"`);
     if (wolffPos) attrs.push(`data-gs-pos="${escapeHtml(wolffPos)}"`);
+    if (preferWolff) attrs.push(`data-gs-prefer-wolff="1"`);
+    if (bookCtx) attrs.push(`data-gs-book-ctx="${escapeHtml(String(bookCtx).slice(0, 260))}"`);
+    if (pageCeb) attrs.push(`data-gs-page-ceb="${escapeHtml(String(pageCeb).slice(0, 800))}"`);
 
     const tag = inline ? "span" : "div";
     return `<${tag} ${attrs.join(" ")}>${inner}</${tag}>`;
@@ -3166,6 +3638,16 @@
           .join("")}</div>`
       : "";
 
+    const showWolffAccent = Boolean(
+      info.fromWolff &&
+      info.wolffHw &&
+      foldWolff(info.wolffHw) === foldWolff(info.word) &&
+      info.wolffHw.toLowerCase().normalize("NFC") !== String(info.word || "").toLowerCase().normalize("NFC")
+    );
+    const wolffAccentHtml = showWolffAccent
+      ? `<span class="text-[12px] font-bold word-sub" title="Wolff (1972) pronunciation headword">(${escapeHtml(info.wolffHw)})</span>`
+      : "";
+
     const tlHtml = info.tl
       ? `<div class="mt-1.5 flex items-baseline gap-1.5 text-xs leading-snug">
            <span class="text-[9.5px] font-extrabold uppercase tracking-wider trans-lang-tl shrink-0">TL</span>
@@ -3173,15 +3655,20 @@
          </div>`
       : "";
 
+    const wolffSourceHtml = info.fromWolff && !loadingWolff
+      ? `<div class="mt-1.5 text-[10px] word-sub opacity-75">Definition via Wolff (1972)</div>`
+      : "";
+
     const loadingHtml = loadingWolff
-      ? `<div class="mt-1.5 text-[10px] word-sub opacity-80">Refining from lexicon…</div>`
+      ? `<div class="mt-1.5 text-[10px] word-sub opacity-80">Refining from Wolff lexicon…</div>`
       : "";
 
     return `
       <div class="sugbo-gloss-arrow" aria-hidden="true"></div>
       <div class="flex items-start justify-between gap-2">
-        <div class="min-w-0 flex items-center gap-2 flex-wrap">
+        <div class="min-w-0 flex items-center gap-1.5 flex-wrap">
           <span class="word-headword text-[15px] font-black leading-tight break-words">${escapeHtml(info.word)}</span>
+          ${wolffAccentHtml}
           <span class="inline-flex items-center gap-1 text-[10px] font-extrabold uppercase tracking-wider word-sub">
             <span class="pos-dot pos-dot-${escapeHtml(posKey)}" aria-hidden="true"></span>
             <span>${escapeHtml(posLabel)}</span>
@@ -3194,7 +3681,7 @@
       <div class="mt-1.5 word-body text-[13.5px] font-semibold leading-snug break-words">${escapeHtml(info.en)}</div>
       ${tlHtml}
       ${pillsHtml}
-      ${loadingHtml}
+      ${loadingHtml || wolffSourceHtml}
     `;
   }
 
@@ -3231,6 +3718,9 @@
       wolffEntryId: sentEl.dataset.gsEntry || "",
       wolffSenseText: sentEl.dataset.gsSense || "",
       wolffPos: sentEl.dataset.gsPos || "",
+      preferWolff: sentEl.dataset.gsPreferWolff === "1",
+      bookCtx: sentEl.dataset.gsBookCtx || "",
+      pageCeb: sentEl.dataset.gsPageCeb || "",
     };
 
     const reqId = ++lastRequestId;

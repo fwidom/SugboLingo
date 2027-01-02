@@ -5065,6 +5065,86 @@
       from { opacity: 0; transform: translateY(3px) scale(0.98); }
       to { opacity: 1; transform: translateY(0) scale(1); }
     }
+
+    /* Native Interactive Cebuano Books Shelf & Reader */
+    .book-cover-frame {
+      background: linear-gradient(135deg, #f1f5f9 0%, #e2e8f0 100%);
+    }
+    body.dark-mode .book-cover-frame {
+      background: linear-gradient(135deg, #0f172a 0%, #1e293b 100%);
+    }
+    .book-shelf-card {
+      transition: transform 0.16s ease, border-color 0.16s ease, box-shadow 0.16s ease;
+    }
+    .book-shelf-card:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 10px 24px -10px rgba(15, 23, 42, 0.2);
+    }
+    .book-chip-btn {
+      background-color: #f8fafc;
+      border: 1.5px solid #cbd5e1;
+      color: #334155;
+    }
+    .book-chip-btn:hover {
+      border-color: #10b981;
+      color: #047857;
+    }
+    .book-chip-btn.is-active-filter {
+      background-color: #059669;
+      border-color: #059669;
+      color: #ffffff;
+    }
+    body.dark-mode .book-chip-btn {
+      background-color: rgba(15, 23, 42, 0.72);
+      border-color: rgba(148, 163, 184, 0.26);
+      color: #cbd5e1;
+    }
+    body.dark-mode .book-chip-btn:hover {
+      border-color: rgba(52, 211, 153, 0.55);
+      color: #a7f3d0;
+    }
+    body.dark-mode .book-chip-btn.is-active-filter {
+      background-color: #10b981;
+      border-color: #10b981;
+      color: #052e16;
+    }
+    .book-audio-bar {
+      background-color: #f0fdf4;
+      border-color: #bbf7d0;
+    }
+    body.dark-mode .book-audio-bar {
+      background-color: rgba(6, 78, 59, 0.28);
+      border-color: rgba(52, 211, 153, 0.28);
+    }
+    .book-illus-fig {
+      background-color: #f8fafc;
+      border: 1px solid #e2e8f0;
+      padding: 0.5rem;
+    }
+    body.dark-mode .book-illus-fig {
+      background-color: rgba(15, 23, 42, 0.6);
+      border-color: rgba(148, 163, 184, 0.18);
+    }
+    .book-illus-fig.is-img-failed {
+      display: none;
+    }
+    .book-sent-row.is-reading-active {
+      background-color: rgba(16, 185, 129, 0.14);
+      box-shadow: inset 3px 0 0 #10b981;
+    }
+    body.dark-mode .book-sent-row.is-reading-active {
+      background-color: rgba(52, 211, 153, 0.18);
+      box-shadow: inset 3px 0 0 #34d399;
+    }
+    .book-en-box {
+      background-color: #f8fafc;
+      border-color: #e2e8f0;
+    }
+    body.dark-mode .book-en-box {
+      background-color: rgba(15, 23, 42, 0.55);
+      border-color: rgba(148, 163, 184, 0.22);
+    }
+
     body.dark-mode .wolff-conj-box {
       background-color: rgba(15, 23, 42, 0.65);
       border-color: rgba(148, 163, 184, 0.22);
@@ -6107,6 +6187,102 @@
     </section>
 
     <!-- VIEW 3B: WOLFF CEBUANO DICTIONARY -->
+    <!-- VIEW: CEBUANO BOOKS (BLOOM LIBRARY INTERACTIVE READER) -->
+    <section id="view-books" class="hidden space-y-4 fade-in min-w-0">
+      <div id="booksShelfWrap" class="space-y-4 min-w-0">
+        <div class="surface-card bg-white rounded-3xl border-2 border-slate-200 p-4 sm:p-5 space-y-3.5">
+          <div class="min-w-0">
+            <h2 class="word-headword text-xl sm:text-2xl font-black tracking-tight leading-tight">Cebuano Books</h2>
+            <p id="booksHeaderMeta" class="word-sub text-xs sm:text-sm mt-0.5 leading-snug">Creative Commons Cebuano stories from SIL Bloom Library &middot; Tap any word for Wolff (1972) definitions</p>
+          </div>
+
+          <search class="block">
+            <div class="relative min-w-0">
+              <i data-lucide="search" aria-hidden="true" class="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none"></i>
+              <input id="booksSearchInput" type="text" inputmode="search" enterkeyhint="search" autocomplete="off" spellcheck="false"
+                aria-label="Search Cebuano books by title, topic, or author"
+                placeholder="Search title, topic, or author (e.g. sudlay, baki, animal)..."
+                class="input-field w-full pl-10 pr-10 py-3 rounded-2xl border-2 border-slate-200 focus:border-[#58cc02] focus:outline-none text-sm font-medium" />
+              <button id="booksClearSearchBtn" type="button" aria-label="Clear book search"
+                class="hidden absolute right-2 top-1/2 -translate-y-1/2 p-1.5 rounded-xl word-sub hover:text-slate-700 min-w-[34px] min-h-[34px] flex items-center justify-center">
+                <i data-lucide="x" class="w-4 h-4"></i>
+              </button>
+            </div>
+          </search>
+
+          <!-- Level, Talking Book Audio & Topic Filters -->
+          <div class="flex flex-wrap items-center gap-1.5">
+            <button type="button" data-book-level="all" aria-pressed="true"
+              class="book-chip-btn is-active-filter px-3 py-1.5 rounded-xl text-xs font-extrabold min-h-[36px] transition">
+              All
+            </button>
+            <button type="button" data-book-level="1" aria-pressed="false"
+              class="book-chip-btn px-3 py-1.5 rounded-xl text-xs font-extrabold min-h-[36px] transition">
+              Level 1
+            </button>
+            <button type="button" data-book-level="2" aria-pressed="false"
+              class="book-chip-btn px-3 py-1.5 rounded-xl text-xs font-extrabold min-h-[36px] transition">
+              Level 2
+            </button>
+            <button type="button" data-book-level="3" aria-pressed="false"
+              class="book-chip-btn px-3 py-1.5 rounded-xl text-xs font-extrabold min-h-[36px] transition">
+              Level 3
+            </button>
+            <button type="button" data-book-level="4" aria-pressed="false"
+              class="book-chip-btn px-3 py-1.5 rounded-xl text-xs font-extrabold min-h-[36px] transition">
+              Level 4
+            </button>
+            <button type="button" id="booksAudioFilterBtn" aria-pressed="false"
+              class="book-chip-btn inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-extrabold min-h-[36px] transition">
+              <i data-lucide="volume-2" class="w-3.5 h-3.5 shrink-0"></i>
+              <span>Talking Books</span>
+            </button>
+            <button type="button" id="booksReadingFilterBtn" aria-pressed="false"
+              class="hidden book-chip-btn inline-flex items-center gap-1 px-3 py-1.5 rounded-xl text-xs font-extrabold min-h-[36px] transition">
+              <i data-lucide="bookmark" class="w-3.5 h-3.5 shrink-0"></i>
+              <span>In Progress</span>
+            </button>
+            <button type="button" id="booksDoneFilterBtn" aria-pressed="false"
+              class="hidden book-chip-btn inline-flex items-center gap-1 px-3 py-1.5 rounded-xl text-xs font-extrabold min-h-[36px] transition">
+              <i data-lucide="check-circle-2" class="w-3.5 h-3.5 shrink-0"></i>
+              <span>Finished</span>
+            </button>
+            <select id="booksTopicSelect" aria-label="Filter books by topic"
+              class="input-field px-3 py-1.5 rounded-xl border-2 border-slate-200 text-xs font-bold min-h-[36px] focus:border-[#58cc02] focus:outline-none">
+              <option value="all">All Topics</option>
+            </select>
+          </div>
+
+          <div id="booksCatalogStatus" class="text-xs font-semibold word-sub">Loading Cebuano books library&hellip;</div>
+        </div>
+
+        <div id="booksCatalogGrid" class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-3 sm:gap-4 min-w-0"></div>
+
+        <div id="booksLoadMoreWrap" class="hidden text-center pt-1">
+          <button id="booksLoadMoreBtn" type="button" class="surface-card px-5 py-3 rounded-2xl border-2 border-slate-200 hover:border-emerald-400 text-xs sm:text-sm font-extrabold word-headword min-h-[44px] transition">
+            Show more books
+          </button>
+        </div>
+
+        <footer id="booksCatalogFooter" class="surface-card bg-white rounded-2xl border border-slate-200/90 px-4 py-3 text-[11px] word-sub leading-relaxed space-y-1.5">
+          <div class="font-extrabold uppercase tracking-wider text-[10px] word-headword">Bloom Library Attribution &amp; Non-Commercial Notice</div>
+          <p>
+            Cebuano books, illustrations, and Talking Book narrations are curated from
+            <a href="https://bloomlibrary.org/language:ceb" target="_blank" rel="noopener noreferrer" class="attribution-link">SIL Bloom Library</a>
+            under their respective Creative Commons licenses (CC BY, CC BY-SA, CC BY-NC, CC BY-NC-SA, and verbatim CC BY-NC-ND) for <strong>personal, non-commercial educational use</strong>.
+          </p>
+          <p>
+            Full author, illustrator, translator, copyright, license, and source citations are included inside every book. Contextual pop-up definitions are grounded in John U. Wolff&rsquo;s <em>A Dictionary of Cebuano Visayan</em> (1972, Public Domain). Inclusion does not imply endorsement by any author, illustrator, or SIL International.
+          </p>
+        </footer>
+      </div>
+
+      <!-- Native Interactive Reader Container -->
+      <div id="booksReaderWrap" class="hidden min-w-0">
+        <div id="booksReaderStage" class="max-w-3xl mx-auto min-w-0"></div>
+      </div>
+    </section>
+
     <section id="view-lexicon" class="hidden space-y-4 fade-in min-w-0">
       <div class="surface-card bg-white rounded-3xl border-2 border-slate-200 p-4 sm:p-5 space-y-3.5">
         <div class="flex items-start justify-between gap-3 flex-wrap">
@@ -6600,24 +6776,28 @@
 
   </main>
 
-  <!-- FLOATING iOS LIQUID GLASS BOTTOM NAVIGATION BAR (Learn, Games, Cards, Dictionary) -->
+  <!-- FLOATING iOS LIQUID GLASS BOTTOM NAVIGATION BAR (Learn, Books, Games, Cards, Dictionary) -->
   <nav id="appBottomNav" aria-label="Primary navigation"
-       class="hidden fixed inset-x-0 z-30 flex justify-center px-2.5 sm:px-3 pointer-events-none"
+       class="hidden fixed inset-x-0 z-30 flex justify-center px-2 sm:px-3 pointer-events-none"
        style="bottom: calc(env(safe-area-inset-bottom, 0px) + 0.75rem);">
-    <div class="pointer-events-auto liquid-glass-field rounded-full p-1.5 grid grid-cols-4 items-center gap-0.5 sm:gap-1 max-w-full">
-      <button type="button" data-nav-tab="learn" class="bottom-nav-tab flex items-center justify-center gap-1 sm:gap-1.5 px-2.5 sm:px-4 py-2 rounded-full text-[11px] sm:text-xs font-extrabold whitespace-nowrap min-h-[40px]">
+    <div class="pointer-events-auto liquid-glass-field rounded-full p-1 sm:p-1.5 grid grid-cols-5 items-center gap-0.5 sm:gap-1 max-w-full">
+      <button type="button" data-nav-tab="learn" class="bottom-nav-tab flex flex-col sm:flex-row items-center justify-center gap-0.5 sm:gap-1.5 px-2 sm:px-3.5 py-1.5 sm:py-2 rounded-full text-[10px] sm:text-xs font-extrabold whitespace-nowrap min-h-[42px] sm:min-h-[40px]">
         <i data-lucide="map" class="w-4 h-4 shrink-0"></i>
         <span>Learn</span>
       </button>
-      <button type="button" data-nav-tab="games" class="bottom-nav-tab flex items-center justify-center gap-1 sm:gap-1.5 px-2.5 sm:px-4 py-2 rounded-full text-[11px] sm:text-xs font-extrabold whitespace-nowrap min-h-[40px]">
+      <button type="button" data-nav-tab="books" class="bottom-nav-tab flex flex-col sm:flex-row items-center justify-center gap-0.5 sm:gap-1.5 px-2 sm:px-3.5 py-1.5 sm:py-2 rounded-full text-[10px] sm:text-xs font-extrabold whitespace-nowrap min-h-[42px] sm:min-h-[40px]">
+        <i data-lucide="book-text" class="w-4 h-4 shrink-0"></i>
+        <span>Books</span>
+      </button>
+      <button type="button" data-nav-tab="games" class="bottom-nav-tab flex flex-col sm:flex-row items-center justify-center gap-0.5 sm:gap-1.5 px-2 sm:px-3.5 py-1.5 sm:py-2 rounded-full text-[10px] sm:text-xs font-extrabold whitespace-nowrap min-h-[42px] sm:min-h-[40px]">
         <i data-lucide="gamepad-2" class="w-4 h-4 shrink-0"></i>
         <span>Games</span>
       </button>
-      <button type="button" data-nav-tab="dictionary" class="bottom-nav-tab flex items-center justify-center gap-1 sm:gap-1.5 px-2.5 sm:px-4 py-2 rounded-full text-[11px] sm:text-xs font-extrabold whitespace-nowrap min-h-[40px]">
+      <button type="button" data-nav-tab="dictionary" class="bottom-nav-tab flex flex-col sm:flex-row items-center justify-center gap-0.5 sm:gap-1.5 px-2 sm:px-3.5 py-1.5 sm:py-2 rounded-full text-[10px] sm:text-xs font-extrabold whitespace-nowrap min-h-[42px] sm:min-h-[40px]">
         <i data-lucide="library" class="w-4 h-4 shrink-0"></i>
         <span>Cards</span>
       </button>
-      <button type="button" data-nav-tab="lexicon" class="bottom-nav-tab flex items-center justify-center gap-1 sm:gap-1.5 px-2.5 sm:px-4 py-2 rounded-full text-[11px] sm:text-xs font-extrabold whitespace-nowrap min-h-[40px]">
+      <button type="button" data-nav-tab="lexicon" class="bottom-nav-tab flex flex-col sm:flex-row items-center justify-center gap-0.5 sm:gap-1.5 px-2 sm:px-3.5 py-1.5 sm:py-2 rounded-full text-[10px] sm:text-xs font-extrabold whitespace-nowrap min-h-[42px] sm:min-h-[40px]">
         <i data-lucide="book-open" class="w-4 h-4 shrink-0"></i>
         <span>Dictionary</span>
       </button>
@@ -6957,8 +7137,9 @@
   <script src="/archipelago-data.js?v=20"></script>
   <script src="/archipelago-map.js?v=50"></script>
   <script src="/games-engine.js?v=36"></script>
-  <script src="/sentence-gloss.js?v=20"></script>
+  <script src="/sentence-gloss.js?v=21"></script>
   <script src="/wolff-dictionary.js?v=23"></script>
+  <script src="/bloom-books.js?v=1"></script>
   <script>
     // =========================================================================
     // EMBEDDED GZIPPED BASE64 DATABASE (5,000 REAL CEBUANO WORDS, 500 LESSONS)
@@ -9503,7 +9684,8 @@
     function syncMobileBottomNavVisibility() {
       const nav = document.getElementById("appBottomNav");
       if (!nav) return;
-      const shouldShow = appEntered && state.activeTab !== "session" && !isMiniGamePlaying;
+      const isReadingBook = Boolean(window.SugboBooks && typeof window.SugboBooks.isReading === "function" && window.SugboBooks.isReading());
+      const shouldShow = appEntered && state.activeTab !== "session" && !isMiniGamePlaying && !isReadingBook;
       nav.classList.toggle("hidden", !shouldShow);
       nav.querySelectorAll("[data-nav-tab]").forEach((btn) => {
         const isActive = btn.dataset.navTab === state.activeTab;
@@ -9521,7 +9703,7 @@
       syncMapTarsierMoodLoop();
     }
 
-    const MAIN_BGM_TABS = new Set(["learn", "review", "games", "dictionary", "lexicon", "account"]);
+    const MAIN_BGM_TABS = new Set(["learn", "books", "review", "games", "dictionary", "lexicon", "account"]);
 
     function syncAppBackgroundAudio() {
       if (!window.SugboFX) return;
@@ -9544,6 +9726,10 @@
           fx.stopOceanAmbience({ keepMusic: true });
         }
         if (tab === "games" && isMiniGamePlaying) return;
+        if (tab === "books" && window.SugboBooks && typeof window.SugboBooks.isAudioPlaying === "function" && window.SugboBooks.isAudioPlaying()) {
+          if (typeof fx.stopMusic === "function") fx.stopMusic();
+          return;
+        }
         if (typeof fx.startMusic === "function") {
           fx.startMusic("archipelago_voyage");
         }
@@ -9553,6 +9739,9 @@
         }
       }
     }
+
+    window.syncSugboBottomNav = syncMobileBottomNavVisibility;
+    window.syncSugboAudio = syncAppBackgroundAudio;
 
     function refreshLucideIcons(rootEl) {
       if (!window.lucide) return;
@@ -10504,9 +10693,18 @@
         teardownSessionOrGame(leavingSession);
       }
 
+      if (prevTab === "books" && normalizedTab !== "books" && window.SugboBooks) {
+        if (typeof window.SugboBooks.stopAudio === "function") {
+          window.SugboBooks.stopAudio();
+        }
+        if (typeof window.SugboBooks.isReading === "function" && window.SugboBooks.isReading()) {
+          window.SugboBooks.closeReader({ skipSync: true });
+        }
+      }
+
       state.activeTab = normalizedTab;
       document.body.classList.toggle("on-learn-map", normalizedTab === "learn");
-      ["learn", "review", "games", "dictionary", "lexicon", "account", "session"].forEach(v => {
+      ["learn", "books", "review", "games", "dictionary", "lexicon", "account", "session"].forEach(v => {
         const el = document.getElementById(`view-${v}`);
         if (el) el.classList.toggle("hidden", v !== normalizedTab);
       });
@@ -10528,6 +10726,7 @@
           playMapTarsierEntrance();
         }
       }
+      if (normalizedTab === "books" && window.SugboBooks) window.SugboBooks.renderView();
       if (normalizedTab === "review") renderReviewView();
       if (normalizedTab === "games" && window.SugboGames) window.SugboGames.renderHub();
       if (normalizedTab === "dictionary") {

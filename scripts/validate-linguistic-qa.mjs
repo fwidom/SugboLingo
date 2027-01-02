@@ -995,6 +995,55 @@ for (let i = 0; i < vocab.length; i++) {
 }
 
 // ---------------------------------------------------------------------------
+// 15. Bloom Reader Cebuano Books Legal License, Citation & Integrity Gate
+// ---------------------------------------------------------------------------
+const BLOOM_BIN_PATH = 'public/bloom-books.bin';
+let bloomBookCount = 0;
+let bloomAudioCount = 0;
+if (!fs.existsSync(BLOOM_BIN_PATH)) {
+  fail('BLOOM_BIN', 'public/bloom-books.bin is missing');
+} else {
+  const bloomData = JSON.parse(zlib.gunzipSync(fs.readFileSync(BLOOM_BIN_PATH)).toString('utf8'));
+  const books = Array.isArray(bloomData?.books) ? bloomData.books : [];
+  bloomBookCount = books.length;
+  if (bloomBookCount < 400) {
+    fail('BLOOM_COUNT', `Expected >= 400 curated Cebuano books, found ${bloomBookCount}`);
+  }
+  const ALLOWED_BLOOM_LICENSES = new Set([
+    'cc0', 'cc-by', 'cc-by-sa', 'cc-by-nc', 'cc-by-nc-sa', 'cc-by-nd', 'cc-by-nc-nd',
+  ]);
+  const seenBookIds = new Set();
+  for (const b of books) {
+    if (!b.id || seenBookIds.has(b.id)) {
+      fail('BLOOM_ID', `Missing or duplicate book id: ${b.id}`);
+    }
+    seenBookIds.add(b.id);
+    if (!b.ct || !ALLOWED_BLOOM_LICENSES.has(b.ct.lic)) {
+      fail('BLOOM_LICENSE', `Book ${b.id} (${b.t}) has disallowed license: ${b.ct?.lic}`);
+    }
+    if (!b.ct?.licCode || !/^https:\/\/creativecommons\.org\//.test(b.ct?.licUrl || '')) {
+      fail('BLOOM_CIT_LIC', `Book ${b.id} (${b.t}) missing CC license code or URL`);
+    }
+    if (!/^https:\/\/bloomlibrary\.org\/book\//.test(b.ct?.src || '')) {
+      fail('BLOOM_CIT_SRC', `Book ${b.id} (${b.t}) missing Bloom Library source URL`);
+    }
+    if (!String(b.ct?.copy || '').trim() && !String(b.ct?.cred || '').trim()) {
+      fail('BLOOM_CIT_CRED', `Book ${b.id} (${b.t}) missing both copyright and author credits`);
+    }
+    if (!Array.isArray(b.pg) || b.pg.length === 0 || (b.wc || 0) < 3) {
+      fail('BLOOM_CONTENT', `Book ${b.id} (${b.t}) has empty story pages or word count`);
+    }
+    if ((b.im || 0) < 1) {
+      fail('BLOOM_ILLUS', `Book ${b.id} (${b.t}) has zero illustrations`);
+    }
+    if (b.au) bloomAudioCount++;
+  }
+  if (bloomAudioCount < 40) {
+    fail('BLOOM_AUDIO', `Expected >= 40 Cebuano Talking Books with audio, found ${bloomAudioCount}`);
+  }
+}
+
+// ---------------------------------------------------------------------------
 // Summary
 // ---------------------------------------------------------------------------
 if (failures.length > 0) {
@@ -1004,6 +1053,4 @@ if (failures.length > 0) {
   process.exit(1);
 }
 
-console.log(`✅ LINGUISTIC QA GATE PASSED (0 failures across 5,000 cards, 15,000 sentences, 50 grammar units, ${totalArchLandmarks} archipelago cultural markers, sentence-gloss.js, ${groupVcCount.toLocaleString()} per-verb-group conjugations, and wolff-dict.bin).`);
-
-
+console.log(`✅ LINGUISTIC QA GATE PASSED (0 failures across 5,000 cards, 15,000 sentences, 50 grammar units, ${totalArchLandmarks} archipelago cultural markers, sentence-gloss.js, ${groupVcCount.toLocaleString()} per-verb-group conjugations, wolff-dict.bin, and ${bloomBookCount} Bloom books [${bloomAudioCount} Talking Books]).`);
