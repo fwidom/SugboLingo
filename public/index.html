@@ -6206,7 +6206,7 @@
         <div class="surface-card bg-white rounded-3xl border-2 border-slate-200 p-4 sm:p-5 space-y-3.5">
           <div class="min-w-0">
             <h2 class="word-headword text-xl sm:text-2xl font-black tracking-tight leading-tight">Cebuano Books</h2>
-            <p id="booksHeaderMeta" class="word-sub text-xs sm:text-sm mt-0.5 leading-snug">Creative Commons Cebuano stories from SIL Bloom Library &middot; Tap any word for Wolff (1972) definitions</p>
+            <p id="booksHeaderMeta" class="word-sub text-xs sm:text-sm mt-0.5 leading-snug">Cebuano stories from SIL Bloom Library &amp; Public Domain classics &middot; Tap any word for Wolff (1972) definitions</p>
           </div>
 
           <search class="block">
@@ -6278,14 +6278,18 @@
         </div>
 
         <footer id="booksCatalogFooter" class="surface-card bg-white rounded-2xl border border-slate-200/90 px-4 py-3 text-[11px] word-sub leading-relaxed space-y-1.5">
-          <div class="font-extrabold uppercase tracking-wider text-[10px] word-headword">Bloom Library Attribution &amp; Non-Commercial Notice</div>
+          <div class="font-extrabold uppercase tracking-wider text-[10px] word-headword">Books Attribution &amp; Public Domain Notice</div>
           <p>
-            Cebuano books, illustrations, and Talking Book narrations are curated from
+            Illustrated stories and Talking Books are curated from
             <a href="https://bloomlibrary.org/language:ceb" target="_blank" rel="noopener noreferrer" class="attribution-link">SIL Bloom Library</a>
-            under their respective Creative Commons licenses (CC BY, CC BY-SA, CC BY-NC, CC BY-NC-SA, and verbatim CC BY-NC-ND) for <strong>personal, non-commercial educational use</strong>.
+            under their respective Creative Commons licenses (CC BY, CC BY-SA, CC BY-NC, CC BY-NC-SA, and verbatim CC BY-NC-ND). Extended classic Cebuano readings are sourced from verified <strong>Public Domain</strong> editions via
+            <a href="https://wikisource.org/" target="_blank" rel="noopener noreferrer" class="attribution-link">Multilingual Wikisource</a>,
+            <a href="https://www.gutenberg.org/" target="_blank" rel="noopener noreferrer" class="attribution-link">Project Gutenberg</a>, and
+            <a href="https://ccel.org/ccel/b/bible/ceb_b" target="_blank" rel="noopener noreferrer" class="attribution-link">CCEL (Ang Biblia, 1917)</a>
+            for <strong>personal, non-commercial educational use</strong>.
           </p>
           <p>
-            Full author, illustrator, translator, copyright, license, and source citations are included inside every book. Contextual pop-up definitions are grounded in John U. Wolff&rsquo;s <em>A Dictionary of Cebuano Visayan</em> (1972, Public Domain). Inclusion does not imply endorsement by any author, illustrator, or SIL International.
+            Full author, illustrator, translator, copyright/public-domain status, license, and source citations are included inside every book. Contextual pop-up definitions are grounded in John U. Wolff&rsquo;s <em>A Dictionary of Cebuano Visayan</em> (1972, Public Domain). Inclusion does not imply endorsement by any author, illustrator, or archive.
           </p>
         </footer>
       </div>
@@ -7155,7 +7159,7 @@
   <script src="/games-engine.js?v=36"></script>
   <script src="/sentence-gloss.js?v=24"></script>
   <script src="/wolff-dictionary.js?v=23"></script>
-  <script src="/bloom-books.js?v=8"></script>
+  <script src="/bloom-books.js?v=9"></script>
   <script>
     // =========================================================================
     // EMBEDDED GZIPPED BASE64 DATABASE (5,000 REAL CEBUANO WORDS, 500 LESSONS)
@@ -11533,6 +11537,7 @@
         grammarCount: Number(sess.grammarCount || 0),
         lessonFinaleDone: Boolean(sess.lessonFinaleDone),
         lessonBookDone: Boolean(sess.lessonBookDone),
+        lessonBookStep: Math.max(0, Number(sess.lessonBookStep || 0)),
         activeFinalBook: Boolean(sess.activeFinalBook),
         queue: queueForSave.map(serializeLessonStep).filter(Boolean),
         retryQueue: retryForSave.map(serializeLessonStep).filter(Boolean),
@@ -11674,6 +11679,7 @@
         grammarCount: Number(snap.grammarCount || rawGrammarQs.length),
         lessonFinaleDone: Boolean(snap.lessonFinaleDone),
         lessonBookDone: Boolean(snap.lessonBookDone),
+        lessonBookStep: Math.max(0, Number(snap.lessonBookStep || 0)),
         activeFinalBook: Boolean(snap.activeFinalBook),
         queue,
         retryQueue,
@@ -11783,6 +11789,7 @@
         grammarCount: rawGrammarQs.length,
         lessonFinaleDone: false,
         lessonBookDone: false,
+        lessonBookStep: 0,
         activeFinalBook: false,
         queue: initialQueue,
         retryQueue: [],
@@ -12156,7 +12163,7 @@
             if (session.grammarByCheckpoint && session.grammarByCheckpoint[7] && !session.grammarByCheckpoint[7].injected) {
               session.grammarByCheckpoint[7].injected = true;
               session.queue.push(session.grammarByCheckpoint[7].step);
-            } else if (session.lessonNum >= 1 && session.lessonNum <= 415 && !session.lessonBookDone) {
+            } else if (session.lessonNum >= 1 && session.lessonNum <= 500 && !session.lessonBookDone) {
               if (triggerLessonFinalBook()) return;
               session.lessonBookDone = true;
               finishSession();
@@ -12170,7 +12177,7 @@
           if (session.grammarByCheckpoint && session.grammarByCheckpoint[7] && !session.grammarByCheckpoint[7].injected) {
             session.grammarByCheckpoint[7].injected = true;
             session.queue.push(session.grammarByCheckpoint[7].step);
-          } else if (session.lessonNum >= 1 && session.lessonNum <= 415 && !session.lessonBookDone) {
+          } else if (session.lessonNum >= 1 && session.lessonNum <= 500 && !session.lessonBookDone) {
             if (triggerLessonFinalBook()) return;
             session.lessonBookDone = true;
             finishSession();
@@ -13086,7 +13093,7 @@
         session.type !== "lesson" ||
         !session.lessonNum ||
         session.lessonNum < 1 ||
-        session.lessonNum > 415 ||
+        session.lessonNum > 500 ||
         session.lessonBookDone ||
         !window.SugboBooks ||
         typeof window.SugboBooks.mountLessonBook !== "function"
@@ -13096,6 +13103,16 @@
       const stageEl = document.getElementById("lessonBookStage");
       if (!stageEl) return false;
 
+      const bookIndices =
+        typeof window.SugboBooks.getLessonBookIndices === "function"
+          ? window.SugboBooks.getLessonBookIndices(session.lessonNum)
+          : session.lessonNum <= 204
+            ? [(session.lessonNum - 1) * 2, (session.lessonNum - 1) * 2 + 1]
+            : [408 + (session.lessonNum - 205)];
+      if (!bookIndices || !bookIndices.length) return false;
+
+      const initialStep = Math.max(0, Math.min(bookIndices.length - 1, Number(session.lessonBookStep || 0)));
+      session.lessonBookStep = initialStep;
       session.activeFinalBook = true;
       session.activeCheckpoint = null;
       delete document.body.dataset.checkpointGame;
@@ -13105,8 +13122,19 @@
         window.SugboFX.stopMusic();
       }
 
-      document.getElementById("sessionProgressBar").style.width = "96%";
-      document.getElementById("sessionCounter").textContent = "Final Story";
+      const updateBookHeaderProgress = (stepIdx, totalSteps) => {
+        const barEl = document.getElementById("sessionProgressBar");
+        const cntEl = document.getElementById("sessionCounter");
+        if (totalSteps > 1) {
+          if (barEl) barEl.style.width = stepIdx > 0 ? "98%" : "95%";
+          if (cntEl) cntEl.textContent = `Final Stories (${stepIdx + 1}/${totalSteps})`;
+        } else {
+          if (barEl) barEl.style.width = "96%";
+          if (cntEl) cntEl.textContent = "Final Story";
+        }
+      };
+
+      updateBookHeaderProgress(initialStep, bookIndices.length);
       const grIntro = document.getElementById("lessonGrammarIntroCard");
       if (grIntro) grIntro.classList.add("hidden");
       document.getElementById("sessionPromptCard").classList.add("hidden");
@@ -13122,12 +13150,20 @@
       persistActiveLessonProgress(true);
       window.SugboBooks.mountLessonBook({
         containerEl: stageEl,
-        bookIndex: session.lessonNum - 1,
+        bookIndices,
+        initialStep,
         lessonNum: session.lessonNum,
         lessonCode: formatLessonCode(session.lessonNum),
+        onStepChange: (nextStep, totalSteps) => {
+          if (!session) return;
+          session.lessonBookStep = nextStep;
+          updateBookHeaderProgress(nextStep, totalSteps);
+          persistActiveLessonProgress(true);
+        },
         onFinish: () => {
           if (!session) return;
           session.activeFinalBook = false;
+          session.lessonBookStep = 0;
           session.lessonBookDone = true;
           stageEl.classList.add("hidden");
           stageEl.innerHTML = "";

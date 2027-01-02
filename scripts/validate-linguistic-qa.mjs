@@ -995,10 +995,12 @@ for (let i = 0; i < vocab.length; i++) {
 }
 
 // ---------------------------------------------------------------------------
-// 15. Bloom Reader Cebuano Books Legal License, Citation & Integrity Gate
+// 15. Cebuano Books Catalog Legal License, Citation, Sorting & Pairing Gate
 // ---------------------------------------------------------------------------
 const BLOOM_BIN_PATH = 'public/bloom-books.bin';
 let bloomBookCount = 0;
+let bloomCcCount = 0;
+let pdBookCount = 0;
 let bloomAudioCount = 0;
 if (!fs.existsSync(BLOOM_BIN_PATH)) {
   fail('BLOOM_BIN', 'public/bloom-books.bin is missing');
@@ -1006,26 +1008,69 @@ if (!fs.existsSync(BLOOM_BIN_PATH)) {
   const bloomData = JSON.parse(zlib.gunzipSync(fs.readFileSync(BLOOM_BIN_PATH)).toString('utf8'));
   const books = Array.isArray(bloomData?.books) ? bloomData.books : [];
   bloomBookCount = books.length;
-  if (bloomBookCount < 400) {
-    fail('BLOOM_COUNT', `Expected >= 400 curated Cebuano books, found ${bloomBookCount}`);
+  if (bloomBookCount !== 704) {
+    fail('BLOOM_COUNT', `Expected exactly 704 curated Cebuano books (415 Bloom CC + 289 Public Domain), found ${bloomBookCount}`);
   }
   const ALLOWED_BLOOM_LICENSES = new Set([
-    'cc0', 'cc-by', 'cc-by-sa', 'cc-by-nc', 'cc-by-nc-sa', 'cc-by-nd', 'cc-by-nc-nd',
+    'cc0', 'cc-by', 'cc-by-sa', 'cc-by-nc', 'cc-by-nc-sa', 'cc-by-nd', 'cc-by-nc-nd', 'public-domain',
   ]);
+  const ALLOWED_PD_SRC_RE = /^https:\/\/(?:www\.)?(?:wikisource\.org|gutenberg\.org|ccel\.org)\//;
   const seenBookIds = new Set();
-  for (const b of books) {
+  const bloomTitleSet = new Set();
+  const pdTitleSet = new Set();
+  const normBookTitle = (t) =>
+    String(t || '')
+      .normalize('NFD')
+      .replace(/[\u0300-\u036f]/g, '')
+      .toLowerCase()
+      .replace(/[^a-z0-9\s]/g, ' ')
+      .replace(/\s+/g, ' ')
+      .trim();
+
+  for (let i = 0; i < books.length; i++) {
+    const b = books[i];
     if (!b.id || seenBookIds.has(b.id)) {
       fail('BLOOM_ID', `Missing or duplicate book id: ${b.id}`);
     }
     seenBookIds.add(b.id);
+    if (i > 0 && (books[i - 1].wc || 0) > (b.wc || 0)) {
+      fail('BLOOM_SORT', `Books not sorted ascending by word count at #${i + 1}: ${books[i - 1].wc}w > ${b.wc}w`);
+    }
     if (!b.ct || !ALLOWED_BLOOM_LICENSES.has(b.ct.lic)) {
       fail('BLOOM_LICENSE', `Book ${b.id} (${b.t}) has disallowed license: ${b.ct?.lic}`);
     }
-    if (!b.ct?.licCode || !/^https:\/\/creativecommons\.org\//.test(b.ct?.licUrl || '')) {
-      fail('BLOOM_CIT_LIC', `Book ${b.id} (${b.t}) missing CC license code or URL`);
-    }
-    if (!/^https:\/\/bloomlibrary\.org\/book\//.test(b.ct?.src || '')) {
-      fail('BLOOM_CIT_SRC', `Book ${b.id} (${b.t}) missing Bloom Library source URL`);
+    const isPd = b.ct?.lic === 'public-domain';
+    if (isPd) {
+      pdBookCount++;
+      if (!b.ct?.licCode || !/^https:\/\/creativecommons\.org\/publicdomain\//.test(b.ct?.licUrl || '')) {
+        fail('PD_CIT_LIC', `PD Book ${b.id} (${b.t}) missing Public Domain license code or URL`);
+      }
+      if (!ALLOWED_PD_SRC_RE.test(b.ct?.src || '')) {
+        fail('PD_CIT_SRC', `PD Book ${b.id} (${b.t}) has unverified source URL: ${b.ct?.src}`);
+      }
+      if ((b.wc || 0) < 1100 || (b.wc || 0) > 2000) {
+        fail('PD_WC_RANGE', `PD Book ${b.id} (${b.t}) word count ${b.wc} outside [1100, 2000]`);
+      }
+      if ((b.im || 0) !== 0 || (b.au || 0) !== 0) {
+        fail('PD_TEXT_ONLY', `PD Book ${b.id} (${b.t}) expected text-only (im=0, au=0), got im=${b.im}, au=${b.au}`);
+      }
+      const nt = normBookTitle(b.t);
+      if (bloomTitleSet.has(nt) || pdTitleSet.has(nt)) {
+        fail('PD_DUP_TITLE', `PD Book ${b.id} (${b.t}) duplicates an existing book title`);
+      }
+      pdTitleSet.add(nt);
+    } else {
+      bloomCcCount++;
+      if (!b.ct?.licCode || !/^https:\/\/creativecommons\.org\//.test(b.ct?.licUrl || '')) {
+        fail('BLOOM_CIT_LIC', `Book ${b.id} (${b.t}) missing CC license code or URL`);
+      }
+      if (!/^https:\/\/bloomlibrary\.org\/book\//.test(b.ct?.src || '')) {
+        fail('BLOOM_CIT_SRC', `Book ${b.id} (${b.t}) missing Bloom Library source URL`);
+      }
+      if ((b.im || 0) < 1) {
+        fail('BLOOM_ILLUS', `Book ${b.id} (${b.t}) has zero illustrations`);
+      }
+      bloomTitleSet.add(normBookTitle(b.t));
     }
     if (!String(b.ct?.copy || '').trim() && !String(b.ct?.cred || '').trim()) {
       fail('BLOOM_CIT_CRED', `Book ${b.id} (${b.t}) missing both copyright and author credits`);
@@ -1033,16 +1078,36 @@ if (!fs.existsSync(BLOOM_BIN_PATH)) {
     if (!Array.isArray(b.pg) || b.pg.length === 0 || (b.wc || 0) < 3) {
       fail('BLOOM_CONTENT', `Book ${b.id} (${b.t}) has empty story pages or word count`);
     }
-    if ((b.im || 0) < 1) {
-      fail('BLOOM_ILLUS', `Book ${b.id} (${b.t}) has zero illustrations`);
-    }
     if (b.au) bloomAudioCount++;
+  }
+  if (bloomCcCount !== 415) {
+    fail('BLOOM_CC_COUNT', `Expected 415 Bloom CC books, found ${bloomCcCount}`);
+  }
+  if (pdBookCount !== 289) {
+    fail('PD_COUNT', `Expected 289 Public Domain readings, found ${pdBookCount}`);
   }
   if (bloomAudioCount < 40) {
     fail('BLOOM_AUDIO', `Expected >= 40 Cebuano Talking Books with audio, found ${bloomAudioCount}`);
   }
+  // Exact lesson-pairing anchor checks (#1, #2, #408, #409, #415)
+  const expectedAnchors = [
+    [0, 'Kakà'],
+    [1, 'Máma sa Káma'],
+    [407, 'Sa Luyo sa Kaláyo'],
+    [408, '03 Si Noe ug ang Dakong Lúnop'],
+    [414, '54 Ang Únang Pagkabanhaw'],
+  ];
+  for (const [idx, expectedTitle] of expectedAnchors) {
+    const actual = books[idx]?.t || '';
+    if (actual !== expectedTitle) {
+      fail('BOOK_ANCHOR', `Book #${idx + 1} is "${actual}", expected "${expectedTitle}"`);
+    }
+  }
+  if (books[415]?.ct?.lic !== 'public-domain' || books[703]?.ct?.lic !== 'public-domain') {
+    fail('BOOK_ANCHOR', 'Expected books #416..#704 to be Public Domain readings');
+  }
 
-  // Gate 15b: Wolff Diacritic Purity & Contextual Pop-Up Gloss Accuracy Across All 415 Books
+  // Gate 15b: Wolff Diacritic Purity & Contextual Pop-Up Gloss Accuracy Across All 704 Books
   const HAS_WOLFF_BOOK_ACC = /[áéíóúàèìòùÁÉÍÓÚÀÈÌÒÙ]/;
   let bloomAccentedBooks = 0;
   for (const b of books) {
@@ -1059,8 +1124,8 @@ if (!fs.existsSync(BLOOM_BIN_PATH)) {
     }
     if (bookHasAcc) bloomAccentedBooks++;
   }
-  if (bloomAccentedBooks < 410) {
-    fail('BLOOM_DIACRITIC', `Expected >= 410 books with Wolff diacritics, found ${bloomAccentedBooks}/${bloomBookCount}`);
+  if (bloomAccentedBooks < 699) {
+    fail('BLOOM_DIACRITIC', `Expected >= 699 books with Wolff diacritics, found ${bloomAccentedBooks}/${bloomBookCount}`);
   }
   const momayBook = books.find((b) => b.id === 'z8PSqamVSR');
   const momayP4 = momayBook?.pg?.[4]?.s?.[0]?.t || '';
@@ -1083,4 +1148,4 @@ if (failures.length > 0) {
   process.exit(1);
 }
 
-console.log(`✅ LINGUISTIC QA GATE PASSED (0 failures across 5,000 cards, 15,000 sentences, 50 grammar units, ${totalArchLandmarks} archipelago cultural markers, sentence-gloss.js, ${groupVcCount.toLocaleString()} per-verb-group conjugations, wolff-dict.bin, and ${bloomBookCount} Bloom books [${bloomAudioCount} Talking Books]).`);
+console.log(`✅ LINGUISTIC QA GATE PASSED (0 failures across 5,000 cards, 15,000 sentences, 50 grammar units, ${totalArchLandmarks} archipelago cultural markers, sentence-gloss.js, ${groupVcCount.toLocaleString()} per-verb-group conjugations, wolff-dict.bin, and ${bloomBookCount} books [${bloomCcCount} Bloom CC + ${pdBookCount} Public Domain, ${bloomAudioCount} Talking Books]).`);

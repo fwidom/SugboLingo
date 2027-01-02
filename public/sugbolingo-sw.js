@@ -1,4 +1,4 @@
-const SHELL_CACHE = 'sugbolingo-shell-v145';
+const SHELL_CACHE = 'sugbolingo-shell-v146';
 const ASSETS_CACHE = 'sugbolingo-assets-v1';
 
 const PRECACHE_URLS = [
@@ -10,7 +10,7 @@ const PRECACHE_URLS = [
   '/games-engine.js?v=36',
   '/sentence-gloss.js?v=24',
   '/wolff-dictionary.js?v=23',
-  '/bloom-books.js?v=8',
+  '/bloom-books.js?v=9',
   '/manifest.webmanifest',
   '/favicon.ico?v=17',
   '/sugbolingo-logo.png?v=17',

@@ -1,7 +1,8 @@
 /* ============================================================================
  * SugboLingo Native Interactive Cebuano Books Reader (window.SugboBooks)
- * - Curated catalog of legally available Creative Commons Cebuano books from
- *   SIL Bloom Library (non-commercial, personal educational reading).
+ * - Curated catalog of 415 Creative Commons Cebuano books from SIL Bloom
+ *   Library plus 289 verified Public-Domain Cebuano literary readings
+ *   (704 total, strictly sorted by word count ascending).
  * - Loads /bloom-books.bin via native DecompressionStream("gzip").
  * - Single-Page Continuous Reader with:
  *     * All story sections & illustrations flowing on one seamless scrollable page
@@ -9,16 +10,21 @@
  *       (automatically pauses SugboLingo BGM while narrating)
  *     * Contextual pop-up word definitions grounded in story context & Wolff (1972)
  *       via window.SugboSentenceGloss (preferWolff: true, NO dictionary redirect)
- *     * Full Creative Commons TASL citations, license links, and Bloom Library
- *       source links for every single book (verbatim preservation for ND works)
+ *     * Full Creative Commons TASL & Public Domain citations and source links
+ * - Lesson Final Reading Mapping:
+ *     * Lessons 1..204 (1-1 to 21-4): pairs of books #1..#408 (2 books/lesson)
+ *     * Lessons 205..500 (21-5 to 50-10): single books #409..#704 (1 book/lesson)
  * ============================================================================ */
 (function () {
   "use strict";
 
-  const ARCHIVE_URL = "/bloom-books.bin?v=6";
+  const ARCHIVE_URL = "/bloom-books.bin?v=7";
   const PROGRESS_STORAGE_KEY = "sugbolingo_books_progress_v1";
   const PREFS_STORAGE_KEY = "sugbolingo_books_prefs_v1";
   const PAGE_SIZE = 24;
+  const PAIRED_BOOK_END_INDEX = 407; // 0-based index of #408 ("Sa Luyo sa Kaláyo")
+  const PAIRED_LESSON_COUNT = 204;   // Lessons 1-1..21-4 get 2 books each (#1..#408)
+  const MAX_BOOK_LESSON = 500;       // Lessons 1-1..50-10 (all 500 lessons covered)
 
   const LEVEL_META = {
     1: { label: "Level 1", desc: "First words & short phrases", badge: "bg-emerald-100 text-emerald-800 border-emerald-200" },
@@ -26,6 +32,16 @@
     3: { label: "Level 3", desc: "Short paragraphs", badge: "bg-amber-100 text-amber-800 border-amber-200" },
     4: { label: "Level 4", desc: "Longer stories", badge: "bg-violet-100 text-violet-800 border-violet-200" },
   };
+
+  function getLessonBookIndices(lessonNum) {
+    const n = Number(lessonNum);
+    if (!Number.isInteger(n) || n < 1 || n > MAX_BOOK_LESSON) return [];
+    if (n <= PAIRED_LESSON_COUNT) {
+      const first = (n - 1) * 2;
+      return [first, first + 1];
+    }
+    return [PAIRED_BOOK_END_INDEX + 1 + (n - PAIRED_LESSON_COUNT - 1)];
+  }
 
   let loadPromise = null;
   let catalogData = null; // { v, generatedAt, cdnBase, books }
@@ -50,7 +66,7 @@
   let fontScale = 1; // 0 = compact, 1 = comfortable, 2 = large
 
   // Embedded Lesson Final Reading Task state
-  let lessonBookState = null; // { containerEl, book, bookIndex, lessonNum, lessonCode, onFinish, mountToken, clickHandler }
+  let lessonBookState = null; // { containerEl, books, bookIndices, stepIdx, book, bookIndex, lessonNum, lessonCode, onStepChange, onFinish, clickHandler }
 
   // Continuous scroll tracking state
   let scrollRafId = null;
@@ -501,6 +517,34 @@
     sel.innerHTML = opts.join("");
   }
 
+  function isPublicDomainBook(book) {
+    return Boolean(book && book.ct && book.ct.lic === "public-domain");
+  }
+
+  function getSourceLinkLabel(srcUrl) {
+    const s = String(srcUrl || "").toLowerCase();
+    if (s.includes("wikisource.org")) return "Original on Wikisource";
+    if (s.includes("gutenberg.org")) return "Original on Project Gutenberg";
+    if (s.includes("ccel.org")) return "Original on CCEL";
+    return "Original on Bloom Library";
+  }
+
+  function getShortEditorialMeta(book) {
+    const id = String((book && book.id) || "");
+    if (id.startsWith("pd_noli_")) return { author: "José Rizal · 1962", grad: "from-emerald-900 via-teal-800 to-slate-900", accent: "text-emerald-200" };
+    if (id.startsWith("pd_fili_")) return { author: "José Rizal · 1963", grad: "from-indigo-950 via-slate-800 to-emerald-950", accent: "text-sky-200" };
+    if (id.startsWith("pd_balak_")) return { author: "José Rizal · 1961", grad: "from-violet-950 via-indigo-900 to-slate-900", accent: "text-violet-200" };
+    if (id.startsWith("pd_larawan_")) return { author: "Vicente Rama · 1921", grad: "from-amber-900 via-orange-900 to-stone-900", accent: "text-amber-200" };
+    if (id.startsWith("pd_walay_")) return { author: "Juan Villagonzalo · 1912", grad: "from-teal-900 via-cyan-950 to-slate-900", accent: "text-teal-200" };
+    if (id.startsWith("pd_pulahan_")) return { author: "Enarem · 1919", grad: "from-rose-950 via-red-900 to-stone-900", accent: "text-rose-200" };
+    if (id.startsWith("pd_kasing_")) return { author: "Jose J. Sanchez · 1900", grad: "from-fuchsia-950 via-purple-900 to-slate-900", accent: "text-fuchsia-200" };
+    if (id.startsWith("pd_awit_")) return { author: "Fernando Buyser · 1911", grad: "from-emerald-950 via-green-900 to-stone-900", accent: "text-lime-200" };
+    if (id.startsWith("pd_rueda_")) return { author: "Fernando Buyser · 1922", grad: "from-cyan-950 via-sky-900 to-slate-900", accent: "text-cyan-200" };
+    if (id.startsWith("pd_halayo_")) return { author: "Pantaleon Kardenas · 1919", grad: "from-rose-900 via-amber-950 to-slate-900", accent: "text-amber-200" };
+    if (id.startsWith("pd_biblia_")) return { author: "Ang Biblia · 1917", grad: "from-slate-900 via-amber-950 to-stone-900", accent: "text-amber-200" };
+    return { author: "Cebuano Classic", grad: "from-slate-800 via-slate-900 to-emerald-950", accent: "text-emerald-200" };
+  }
+
   function renderShelfCard(book) {
     const prog = progressMap[book.id];
     const totalPages = (book.pg && book.pg.length) || 1;
@@ -519,11 +563,11 @@
     const lvlInfo = LEVEL_META[book.lv] || LEVEL_META[1];
     const hasEnTitle = Boolean(book.en && normalizeText(book.en) !== normalizeText(book.t));
     const hasTlTitle = Boolean(book.tl && normalizeText(book.tl) !== normalizeText(book.t) && normalizeText(book.tl) !== normalizeText(book.en || ""));
+    const isPd = isPublicDomainBook(book);
+    const ed = !thumbUrl ? getShortEditorialMeta(book) : null;
 
-    return `
-      <button type="button" data-open-book="${escapeHtml(book.id)}"
-        class="book-shelf-card surface-card bg-white rounded-2xl border-2 border-slate-200 hover:border-emerald-400 text-left overflow-hidden flex flex-col transition group focus:outline-none focus:ring-2 focus:ring-emerald-400">
-        <div class="book-cover-frame relative w-full aspect-[4/5] overflow-hidden flex items-center justify-center">
+    const coverInnerHtml = thumbUrl
+      ? `
           <img
             src="${escapeHtml(thumbUrl)}"
             data-fallback="${escapeHtml(fallbackUrl)}"
@@ -536,7 +580,23 @@
           <div class="hidden absolute inset-0 flex flex-col items-center justify-center p-3 text-center bg-gradient-to-br from-emerald-50 to-sky-50 dark:from-slate-800 dark:to-slate-900">
             <i data-lucide="book-text" class="w-8 h-8 text-emerald-500/70 mb-1.5"></i>
             <span class="text-[11px] font-bold word-sub line-clamp-3">${escapeHtml(book.t)}</span>
-          </div>
+          </div>`
+      : `
+          <div class="absolute inset-0 flex flex-col items-center justify-between p-3.5 pt-9 pb-3 text-center bg-gradient-to-br ${ed.grad} text-white group-hover:scale-[1.02] transition-transform duration-300">
+            <div class="w-9 h-9 rounded-xl bg-white/10 border border-white/15 flex items-center justify-center shrink-0">
+              <i data-lucide="book-open-text" class="w-4.5 h-4.5 ${ed.accent}"></i>
+            </div>
+            <div class="space-y-1 my-auto px-1">
+              <div class="text-[12px] sm:text-[13px] font-black leading-snug line-clamp-4 text-white drop-shadow-sm">${escapeHtml(book.t)}</div>
+            </div>
+            <div class="text-[9.5px] font-bold tracking-wide uppercase ${ed.accent} opacity-90 truncate max-w-full">${escapeHtml(ed.author)}</div>
+          </div>`;
+
+    return `
+      <button type="button" data-open-book="${escapeHtml(book.id)}"
+        class="book-shelf-card surface-card bg-white rounded-2xl border-2 border-slate-200 hover:border-emerald-400 text-left overflow-hidden flex flex-col transition group focus:outline-none focus:ring-2 focus:ring-emerald-400">
+        <div class="book-cover-frame relative w-full aspect-[4/5] overflow-hidden flex items-center justify-center">
+          ${coverInnerHtml}
           <span class="absolute top-2 left-2 px-2 py-0.5 rounded-full text-[10px] font-extrabold border shadow-sm ${lvlInfo.badge}">
             L${book.lv}
           </span>
@@ -545,7 +605,11 @@
                  <i data-lucide="volume-2" class="w-3 h-3 shrink-0"></i>
                  <span>Audio</span>
                </span>`
-            : ""}
+            : isPd
+              ? `<span class="absolute top-2 right-2 inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[9.5px] font-extrabold bg-white/90 text-slate-800 border border-white/60 shadow-sm" title="Public Domain Classic Cebuano Text">
+                   <span>PD</span>
+                 </span>`
+              : ""}
           ${prog && prog.done
             ? `<span class="absolute bottom-2 right-2 inline-flex items-center gap-0.5 px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-emerald-500 text-white shadow-sm">
                  <i data-lucide="check" class="w-3 h-3 shrink-0"></i>
@@ -613,9 +677,13 @@
     syncShelfFilterButtons();
 
     const totalBooks = catalogData ? catalogData.books.length : 0;
+    const totalPd = catalogData ? catalogData.books.filter((b) => isPublicDomainBook(b)).length : 0;
+    const totalBloom = totalBooks - totalPd;
     const totalAudio = catalogData ? catalogData.books.filter((b) => b.au).length : 0;
     if (headerMeta && totalBooks) {
-      headerMeta.textContent = `${totalBooks} Creative Commons Cebuano books · ${totalAudio} Talking Books with audio`;
+      headerMeta.textContent = totalPd > 0
+        ? `${totalBooks} Cebuano books (${totalBloom} Bloom CC · ${totalPd} Public Domain) · ${totalAudio} Talking Books`
+        : `${totalBooks} Creative Commons Cebuano books · ${totalAudio} Talking Books with audio`;
     }
 
     const filtered = getFilteredBooks();
@@ -761,6 +829,7 @@
 
   function renderCitationsBody(book) {
     const ct = book.ct || {};
+    const isPd = isPublicDomainBook(book);
     const credLines = String(ct.cred || "")
       .split(/\n+/)
       .map((s) => s.trim())
@@ -780,19 +849,19 @@
 
         ${ct.copy ? `
           <div class="space-y-0.5">
-            <div class="text-[10px] font-extrabold uppercase tracking-wider word-sub">Copyright</div>
+            <div class="text-[10px] font-extrabold uppercase tracking-wider word-sub">${isPd ? "Public Domain Status" : "Copyright"}</div>
             <div class="word-body font-semibold">${escapeHtml(ct.copy)}</div>
           </div>` : ""}
 
         ${credLines.length ? `
           <div class="space-y-1">
-            <div class="text-[10px] font-extrabold uppercase tracking-wider word-sub">Authors, Illustrators &amp; Translators</div>
+            <div class="text-[10px] font-extrabold uppercase tracking-wider word-sub">${isPd ? "Author &amp; Edition Credits" : "Authors, Illustrators &amp; Translators"}</div>
             <div class="word-body space-y-1">${credLines.map((l) => `<p>${escapeHtml(l)}</p>`).join("")}</div>
           </div>` : ""}
 
         ${(ct.pub || ct.fund) ? `
           <div class="space-y-0.5">
-            <div class="text-[10px] font-extrabold uppercase tracking-wider word-sub">Publisher &amp; Support</div>
+            <div class="text-[10px] font-extrabold uppercase tracking-wider word-sub">${isPd ? "Edition &amp; Archive" : "Publisher &amp; Support"}</div>
             <div class="word-body">${escapeHtml([ct.pub, ct.fund].filter(Boolean).join(" · "))}</div>
           </div>` : ""}
 
@@ -812,14 +881,14 @@
           <a href="${escapeHtml(ct.licUrl || "https://creativecommons.org/licenses/")}" target="_blank" rel="noopener noreferrer"
             class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-emerald-50 text-emerald-800 border border-emerald-200 font-extrabold text-[11px] hover:bg-emerald-100 transition">
             <i data-lucide="scale" class="w-3.5 h-3.5 shrink-0"></i>
-            <span>${escapeHtml(ct.licCode || "Creative Commons")}</span>
+            <span>${escapeHtml(ct.licCode || (isPd ? "Public Domain" : "Creative Commons"))}</span>
             <i data-lucide="external-link" class="w-3 h-3 shrink-0"></i>
           </a>
           ${ct.src ? `
             <a href="${escapeHtml(ct.src)}" target="_blank" rel="noopener noreferrer"
               class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-sky-50 text-sky-800 border border-sky-200 font-extrabold text-[11px] hover:bg-sky-100 transition">
               <i data-lucide="globe" class="w-3.5 h-3.5 shrink-0"></i>
-              <span>Original on Bloom Library</span>
+              <span>${escapeHtml(getSourceLinkLabel(ct.src))}</span>
               <i data-lucide="external-link" class="w-3 h-3 shrink-0"></i>
             </a>` : ""}
         </div>
@@ -830,7 +899,9 @@
           </div>` : ""}
 
         <p class="text-[11px] word-sub">
-          Displayed for non-commercial, personal Cebuano reading practice via SIL Bloom Library. Word pop-ups are powered locally by John U. Wolff&rsquo;s <em>A Dictionary of Cebuano Visayan</em> (1972, Public Domain). Inclusion does not imply endorsement by the book&rsquo;s authors, illustrators, or SIL International.
+          ${isPd
+            ? "Public domain Cebuano literary text formatted for non-commercial, personal reading practice. Word pop-ups are powered locally by John U. Wolff&rsquo;s <em>A Dictionary of Cebuano Visayan</em> (1972, Public Domain)."
+            : "Displayed for non-commercial, personal Cebuano reading practice via SIL Bloom Library. Word pop-ups are powered locally by John U. Wolff&rsquo;s <em>A Dictionary of Cebuano Visayan</em> (1972, Public Domain). Inclusion does not imply endorsement by the book&rsquo;s authors, illustrators, or SIL International."}
         </p>
       </div>
     `;
@@ -1044,7 +1115,7 @@
                              <i data-lucide="volume-2" class="w-4 h-4"></i>
                            </button>`
                         : ""}
-                      <p class="word-headword font-semibold flex-1 min-w-0 break-words ${fontClasses}">${renderedText}</p>
+                      <p class="word-headword font-semibold flex-1 min-w-0 break-words ${seg.t && seg.t.includes("\n") ? "whitespace-pre-line " : ""}${fontClasses}">${renderedText}</p>
                     </div>`;
                 })
                 .join("")}
@@ -1108,6 +1179,7 @@
       </div>`;
 
     const ct = activeBook.ct || {};
+    const isPdActive = isPublicDomainBook(activeBook);
 
     stageEl.innerHTML = `
       <div class="book-reader-layout space-y-3.5">
@@ -1184,7 +1256,7 @@
 
         <!-- Compact Always-Present Attribution Strip -->
         <div class="flex flex-wrap items-center justify-between gap-2 px-2 pb-2 text-[11px] word-sub">
-          <span class="truncate">${escapeHtml(ct.copy || "SIL Bloom Library")} &middot; <a href="${escapeHtml(ct.licUrl || "https://creativecommons.org/licenses/")}" target="_blank" rel="noopener noreferrer" class="attribution-link">${escapeHtml(ct.licCode || "Creative Commons")}</a></span>
+          <span class="truncate">${escapeHtml(ct.copy || (isPdActive ? "Public Domain" : "SIL Bloom Library"))} &middot; <a href="${escapeHtml(ct.licUrl || "https://creativecommons.org/licenses/")}" target="_blank" rel="noopener noreferrer" class="attribution-link">${escapeHtml(ct.licCode || (isPdActive ? "Public Domain" : "Creative Commons"))}</a></span>
           <button type="button" data-open-credits-modal="1" class="font-bold text-emerald-600 dark:text-emerald-400 hover:underline shrink-0">Full Credits &amp; Source</button>
         </div>
       </div>
@@ -1523,13 +1595,20 @@
   }
 
   // ---------------------------------------------------------------------------
-  // Embedded Final Reading Task for Lessons 1 to 415
+  // Embedded Final Reading Task for Lessons 1 to 500
+  //   - Lessons 1..204 (1-1 to 21-4): pairs of books #1..#408 (2 books/lesson)
+  //   - Lessons 205..500 (21-5 to 50-10): single books #409..#704 (1 book/lesson)
   // ---------------------------------------------------------------------------
   let lessonMountSeq = 0;
 
   function renderEmbeddedLessonBook() {
     if (!lessonBookState || !lessonBookState.containerEl || !lessonBookState.book) return;
-    const { containerEl, book, lessonNum, lessonCode } = lessonBookState;
+    const { containerEl, book, books, stepIdx, lessonNum, lessonCode } = lessonBookState;
+    const totalBooksInLesson = Array.isArray(books) && books.length ? books.length : 1;
+    const curStep = Math.max(0, Math.min(totalBooksInLesson - 1, Number(stepIdx || 0)));
+    const hasNextBook = curStep + 1 < totalBooksInLesson;
+    const nextBook = hasNextBook ? books[curStep + 1] : null;
+    const isPd = isPublicDomainBook(book);
 
     if (window.SugboSentenceGloss && typeof window.SugboSentenceGloss.closePopover === "function") {
       window.SugboSentenceGloss.closePopover();
@@ -1627,7 +1706,7 @@
                              <i data-lucide="volume-2" class="w-4 h-4"></i>
                            </button>`
                         : ""}
-                      <p class="word-headword font-semibold flex-1 min-w-0 break-words ${fontClasses}">${renderedText}</p>
+                      <p class="word-headword font-semibold flex-1 min-w-0 break-words ${seg.t && seg.t.includes("\n") ? "whitespace-pre-line " : ""}${fontClasses}">${renderedText}</p>
                     </div>`;
                 })
                 .join("")}
@@ -1684,6 +1763,56 @@
         </div>`
       : "";
 
+    const pairStepperHtml = totalBooksInLesson > 1
+      ? `
+        <div class="grid grid-cols-2 gap-2 pt-1.5" role="list" aria-label="Lesson reading pair progress">
+          ${books
+            .map((bItem, i) => {
+              const isDone = i < curStep;
+              const isCurrent = i === curStep;
+              return `
+                <div role="listitem" class="rounded-xl border px-2.5 py-1.5 flex items-center gap-2 min-w-0 ${
+                  isCurrent
+                    ? "bg-emerald-50 dark:bg-emerald-950/40 border-emerald-400 text-emerald-900 dark:text-emerald-100"
+                    : isDone
+                      ? "bg-slate-50 dark:bg-slate-800/60 border-emerald-200 dark:border-emerald-800/60 word-sub"
+                      : "bg-slate-50/70 dark:bg-slate-800/40 border-slate-200 dark:border-slate-700/60 word-sub opacity-80"
+                }">
+                  <span class="w-5 h-5 rounded-full text-[10px] font-black flex items-center justify-center shrink-0 ${
+                    isDone
+                      ? "bg-emerald-500 text-white"
+                      : isCurrent
+                        ? "bg-emerald-600 text-white"
+                        : "bg-slate-200 dark:bg-slate-700 text-slate-600 dark:text-slate-300"
+                  }">${isDone ? "✓" : i + 1}</span>
+                  <span class="text-[11px] font-bold truncate">${escapeHtml(bItem.t)}</span>
+                </div>`;
+            })
+            .join("")}
+        </div>`
+      : "";
+
+    const footerActionHtml = hasNextBook
+      ? `
+        <div class="pt-3 border-t border-slate-200/80 dark-divider space-y-2">
+          <button type="button" id="lessonBookNextBtn"
+            class="duo-btn w-full px-6 py-4 rounded-2xl bg-[#1cb0f6] hover:bg-[#149de0] text-white font-extrabold text-sm sm:text-base uppercase tracking-wide border-b-4 border-[#1899d6] min-h-[52px] inline-flex items-center justify-center gap-2 shadow-sm">
+            <span>Next Story (${curStep + 2} of ${totalBooksInLesson})</span>
+            <i data-lucide="arrow-right" class="w-5 h-5 shrink-0"></i>
+          </button>
+          ${nextBook
+            ? `<div class="text-center text-[11px] font-semibold word-sub truncate">Up next: <span class="word-headword font-bold">${escapeHtml(nextBook.t)}</span></div>`
+            : ""}
+        </div>`
+      : `
+        <div class="pt-3 border-t border-slate-200/80 dark-divider">
+          <button type="button" id="lessonBookFinishBtn"
+            class="duo-btn w-full px-6 py-4 rounded-2xl bg-[#58cc02] hover:bg-[#4ec000] text-white font-extrabold text-sm sm:text-base uppercase tracking-wide border-b-4 border-[#46a302] min-h-[52px] inline-flex items-center justify-center gap-2 shadow-sm">
+            <i data-lucide="check-circle-2" class="w-5 h-5 shrink-0"></i>
+            <span>Finish Lesson</span>
+          </button>
+        </div>`;
+
     containerEl.innerHTML = `
       <div class="book-reader-layout space-y-3.5 fade-in">
         <!-- Lesson Final Reading Task Header -->
@@ -1692,7 +1821,7 @@
             <div class="flex items-center gap-2 min-w-0">
               <span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-extrabold uppercase tracking-wider bg-emerald-100 text-emerald-800 border border-emerald-200 shrink-0">
                 <i data-lucide="book-open" class="w-3 h-3 shrink-0"></i>
-                <span>Final Reading Task</span>
+                <span>${totalBooksInLesson > 1 ? `Story ${curStep + 1} of ${totalBooksInLesson}` : "Final Reading Task"}</span>
               </span>
               <span class="text-[11px] font-bold word-sub truncate">Lesson ${escapeHtml(lessonCode || String(lessonNum || ""))}</span>
             </div>
@@ -1713,7 +1842,9 @@
             <span>&middot;</span>
             <span>${totalStoryPages} ${totalStoryPages === 1 ? "page" : "pages"}</span>
             ${bookHasAudio ? `<span>&middot;</span><span class="text-emerald-600 dark:text-emerald-400">Talking Book</span>` : ""}
+            ${isPd ? `<span>&middot;</span><span class="text-amber-700 dark:text-amber-400">Public Domain</span>` : ""}
           </div>
+          ${pairStepperHtml}
         </div>
 
         <!-- Continuous Story Card -->
@@ -1727,25 +1858,19 @@
             ${sectionsHtml}
           </div>
 
-          <!-- Credits & Finish Lesson Button -->
+          <!-- Credits & Next Story / Finish Lesson Button -->
           <section class="book-story-section pt-6 sm:pt-8 space-y-5" data-book-sec="credits">
             <div class="flex items-center gap-3">
               <div class="w-11 h-11 rounded-2xl bg-emerald-100 text-emerald-700 flex items-center justify-center shrink-0">
                 <i data-lucide="book-check" class="w-5 h-5"></i>
               </div>
               <div class="min-w-0">
-                <div class="text-[11px] font-extrabold uppercase tracking-wider text-emerald-600">End of Story</div>
+                <div class="text-[11px] font-extrabold uppercase tracking-wider text-emerald-600">${hasNextBook ? `End of Story ${curStep + 1} of ${totalBooksInLesson}` : "End of Story"}</div>
                 <h3 class="word-headword text-base sm:text-lg font-black leading-tight break-words">Credits &amp; License</h3>
               </div>
             </div>
             ${renderCitationsBody(book)}
-            <div class="pt-3 border-t border-slate-200/80 dark-divider">
-              <button type="button" id="lessonBookFinishBtn"
-                class="duo-btn w-full px-6 py-4 rounded-2xl bg-[#58cc02] hover:bg-[#4ec000] text-white font-extrabold text-sm sm:text-base uppercase tracking-wide border-b-4 border-[#46a302] min-h-[52px] inline-flex items-center justify-center gap-2 shadow-sm">
-                <i data-lucide="check-circle-2" class="w-5 h-5 shrink-0"></i>
-                <span>Finish Lesson</span>
-              </button>
-            </div>
+            ${footerActionHtml}
           </section>
         </article>
       </div>
@@ -1777,7 +1902,16 @@
     }
   }
 
-  async function mountLessonBook({ containerEl, bookIndex, lessonNum, lessonCode, onFinish }) {
+  async function mountLessonBook({
+    containerEl,
+    bookIndex,
+    bookIndices,
+    initialStep = 0,
+    lessonNum,
+    lessonCode,
+    onStepChange,
+    onFinish,
+  }) {
     if (!containerEl) return false;
     unmountLessonBook();
     const mySeq = ++lessonMountSeq;
@@ -1818,13 +1952,32 @@
     }
 
     if (mySeq !== lessonMountSeq) return false;
-    const books = (catalogData && catalogData.books) || [];
-    const idx = Math.max(0, Math.min(books.length - 1, Number(bookIndex || 0)));
-    const book = books[idx];
-    if (!book) {
+    const allBooks = (catalogData && catalogData.books) || [];
+    let rawIndices = [];
+    if (Array.isArray(bookIndices) && bookIndices.length) {
+      rawIndices = bookIndices;
+    } else if (typeof bookIndex === "number" && Number.isFinite(bookIndex)) {
+      rawIndices = [bookIndex];
+    } else if (lessonNum) {
+      rawIndices = getLessonBookIndices(lessonNum);
+    }
+
+    const resolvedIndices = [];
+    const resolvedBooks = [];
+    for (const rawIdx of rawIndices) {
+      const idx = Math.floor(Number(rawIdx));
+      if (Number.isInteger(idx) && idx >= 0 && idx < allBooks.length && allBooks[idx]) {
+        resolvedIndices.push(idx);
+        resolvedBooks.push(allBooks[idx]);
+      }
+    }
+
+    if (!resolvedBooks.length) {
       if (typeof onFinish === "function") onFinish(null);
       return false;
     }
+
+    const startStep = Math.max(0, Math.min(resolvedBooks.length - 1, Math.floor(Number(initialStep || 0))));
 
     const clickHandler = (e) => {
       if (!lessonBookState) return;
@@ -1851,26 +2004,51 @@
         }
         return;
       }
+      if (e.target.closest("#lessonBookNextBtn")) {
+        if (window.SugboFX && typeof window.SugboFX.click === "function") window.SugboFX.click();
+        stopAudio({ silent: true });
+        const curBook = lessonBookState.book;
+        if (curBook) {
+          recordBookProgress(curBook, (curBook.pg && curBook.pg.length) || 1, 1);
+        }
+        const nextStep = lessonBookState.stepIdx + 1;
+        if (nextStep < lessonBookState.books.length) {
+          lessonBookState.stepIdx = nextStep;
+          lessonBookState.book = lessonBookState.books[nextStep];
+          lessonBookState.bookIndex = lessonBookState.bookIndices[nextStep];
+          if (typeof lessonBookState.onStepChange === "function") {
+            lessonBookState.onStepChange(nextStep, lessonBookState.books.length, lessonBookState.book);
+          }
+          renderEmbeddedLessonBook();
+          window.scrollTo(0, 0);
+        }
+        return;
+      }
       if (e.target.closest("#lessonBookFinishBtn")) {
         if (window.SugboFX && typeof window.SugboFX.click === "function") window.SugboFX.click();
         const finishedBook = lessonBookState.book;
+        const finishedBooks = lessonBookState.books.slice();
         const finishCb = lessonBookState.onFinish;
         if (finishedBook) {
           recordBookProgress(finishedBook, (finishedBook.pg && finishedBook.pg.length) || 1, 1);
         }
         unmountLessonBook();
         if (typeof finishCb === "function") {
-          finishCb(finishedBook);
+          finishCb(finishedBook, finishedBooks);
         }
       }
     };
 
     lessonBookState = {
       containerEl,
-      book,
-      bookIndex: idx,
+      books: resolvedBooks,
+      bookIndices: resolvedIndices,
+      stepIdx: startStep,
+      book: resolvedBooks[startStep],
+      bookIndex: resolvedIndices[startStep],
       lessonNum,
       lessonCode,
+      onStepChange,
       onFinish,
       clickHandler,
     };
@@ -1888,6 +2066,7 @@
     stopAudio,
     mountLessonBook,
     unmountLessonBook,
+    getLessonBookIndices,
     isLessonBookActive: () => Boolean(lessonBookState),
     isReading: () => Boolean(activeBook),
     isAudioPlaying: () => Boolean(isAudioPlayingFlag),

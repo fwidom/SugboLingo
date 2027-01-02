@@ -18,6 +18,7 @@
  */
 import fs from 'fs';
 import zlib from 'zlib';
+import { pathToFileURL } from 'url';
 
 const BOOKS_BIN_PATH = 'public/bloom-books.bin';
 const WOLFF_PARSED_PATH = 'scripts/data/wolff-parsed.json';
@@ -1171,4 +1172,8 @@ function main() {
   }
 }
 
-main();
+export { loadResources, createBookAccentuator, detectBookCharacterNames, stripDiacritics };
+
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+  main();
+}
