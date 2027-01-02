@@ -412,6 +412,7 @@
     ispanya: { en: "Spain", tl: "Espanya", pills: ["country"] },
     murus: { en: "Moro (Muslim peoples of the southern Philippines)", tl: "Moro", pills: ["people"] },
     manubu: { en: "Manobo (indigenous people of Mindanao)", tl: "Manobo", pills: ["indigenous people"] },
+    ata: { en: "Ata (indigenous Manobo people of Mindanao)", tl: "Ata", pills: ["indigenous people"] },
     bitkung: { en: "Viet Cong (historical Vietnamese guerrilla force)", pills: ["historical name"] },
     magiliw: { en: "Magiliw (in Bayang Magiliw, Philippine national anthem)", tl: "Magiliw", pills: ["proper title"] },
     bayang: { en: "Bayang (in Bayang Magiliw, Philippine national anthem)", tl: "Bayang", pills: ["proper title"] },
@@ -608,7 +609,7 @@
 
   // Words that can also be ordinary capitalized sentence-initial Cebuano words
   const AMBIGUOUS_WHEN_INITIAL = new Set([
-    "ana", "hapun", "palu", "anda", "baybay", "bantayan", "sugud", "mayu", "abril", "nina", "mati",
+    "ana", "ata", "hapun", "palu", "anda", "baybay", "bantayan", "sugud", "mayu", "abril", "nina", "mati",
   ]);
 
   function resolveProperNoun(rawTok, foldTok, wordIdx, wordTokens, ctx) {
@@ -618,6 +619,25 @@
     const prevFold = foldWolff(prevRaw);
     const nextFold = foldWolff(nextRaw);
     const enLower = String(ctx.en || "").toLowerCase();
+    const rawCleanLow = stripDiacritics(rawTok).toLowerCase();
+    const sentStarts = ctx && Array.isArray(ctx.sentStarts) ? ctx.sentStarts : null;
+    const isSentStart = wordIdx === 0 || (sentStarts && sentStarts.includes(wordIdx));
+
+    // 0a. Dynamic character names detected in the active book (e.g. Betty, Momay, Katkat, Koko, Pila, Pito, Oli, Luna, Maya)
+    if (ctx && Array.isArray(ctx.chars) && ctx.chars.length && (cap || PERSON_MARKERS.has(prevFold))) {
+      if (ctx.chars.includes(rawCleanLow)) {
+        const hasAccent = /[\u0300\u0301]/.test(String(rawTok || "").normalize("NFD"));
+        if (!hasAccent) {
+          return {
+            word: rawTok,
+            pos: POS_INFO.proper,
+            en: `${rawTok} (character’s name)`,
+            tl: "",
+            pills: ["character’s name"],
+          };
+        }
+      }
+    }
 
     // 0. Origin prefix "taga-<Place>" (e.g. "taga-Davao", "taga-Sugbo", "taga-Manila")
     if (foldTok.startsWith("taga-") && foldTok.length > 6) {
@@ -645,7 +665,7 @@
     }
 
     // 1. Capitalized token immediately after a personal marker (si / ni / kang / sina / silas / Don / Santa / Manang...)
-    if (cap && PERSON_MARKERS.has(prevFold)) {
+    if (cap && !isSentStart && PERSON_MARKERS.has(prevFold)) {
       const gaz = PROPER_NOUN_GAZETTEER[foldTok];
       if (gaz) {
         return {
@@ -656,18 +676,46 @@
           pills: [...gaz.pills],
         };
       }
-      // Kinship/title tokens after si/ni like "Si Manang Maria" -> Manang is a respectful title
+      // Kinship/title tokens after si/ni like "Si Manang Maria", "ni Lólo", "si Lóla"
       if (foldTok === "manang" || foldTok === "nang") {
         return { word: rawTok, pos: POS_INFO.noun, en: "older sister / respectful title for a woman", tl: "Ate / Aling", pills: ["title"] };
       }
-      if (foldTok === "manung" || foldTok === "nung") {
+      if (foldTok === "manung" || foldTok === "nung" || foldTok === "manuy" || foldTok === "nuy") {
         return { word: rawTok, pos: POS_INFO.noun, en: "older brother / respectful title for a man", tl: "Kuya / Mang", pills: ["title"] };
       }
       if (foldTok === "tatay" || foldTok === "papa") {
         return { word: rawTok, pos: POS_INFO.noun, en: "father / dad", tl: "Tatay", pills: ["kinship"] };
       }
-      if (foldTok === "nanay" || foldTok === "mama") {
+      if (foldTok === "nanay" || foldTok === "mama" || foldTok === "ina" || foldTok === "inahan") {
         return { word: rawTok, pos: POS_INFO.noun, en: "mother / mom", tl: "Nanay", pills: ["kinship"] };
+      }
+      if (foldTok === "lulu" || rawCleanLow === "lolo") {
+        return { word: rawTok, pos: POS_INFO.noun, en: "grandfather / grandpa", tl: "lolo", pills: ["kinship"] };
+      }
+      if (foldTok === "lula" || rawCleanLow === "lola") {
+        return { word: rawTok, pos: POS_INFO.noun, en: "grandmother / grandma", tl: "lola", pills: ["kinship"] };
+      }
+      if (foldTok === "tiyu") {
+        return { word: rawTok, pos: POS_INFO.noun, en: "uncle", tl: "tiyo", pills: ["kinship"] };
+      }
+      if (foldTok === "tiya") {
+        return { word: rawTok, pos: POS_INFO.noun, en: "aunt", tl: "tiya", pills: ["kinship"] };
+      }
+      if (foldTok === "dudung") {
+        return { word: rawTok, pos: POS_INFO.noun, en: "young boy / son (affectionate term of address)", tl: "Totoy", pills: ["term of address"] };
+      }
+      if (foldTok === "inday") {
+        return { word: rawTok, pos: POS_INFO.noun, en: "young girl / daughter (affectionate term of address)", tl: "Nene", pills: ["term of address"] };
+      }
+      if (foldTok === "amigu" || foldTok === "migu") {
+        return { word: rawTok, pos: POS_INFO.noun, en: "friend / pal", tl: "kaibigan", pills: ["noun"] };
+      }
+      if (foldTok === "sir") {
+        return { word: rawTok, pos: POS_INFO.noun, en: "Sir (respectful title for a teacher or man)", tl: "Sir / Ginoo", pills: ["title"] };
+      }
+      // Personified animal storybook characters (e.g. "Si Manok", "Si Báboy", "Si Ilagà", "Si Bakì", "Si Kakà")
+      if (/^(manuk|babuy|ilaga|kunihu|kaba-kaba|labud|kaka|iru|iring|baki|langgam|isda|bau|kabaw|kalabaw|baka|kanding|unggu?y|halas|tuku|tiki|hulmigas|ulmigas|alibangbang|buyug|lamuk|langaw|patu|itik|kabayu|karniru|liun|tigri|ilipanti|usu|lubu|uwak|agila|banug|salampati|uk-uk)$/.test(foldTok)) {
+        return null; // Let Wolff / cards resolve the real animal noun!
       }
       const isPlaceTitle = prevFold === "santa" || prevFold === "santu" || prevFold === "san";
       return {
@@ -679,14 +727,23 @@
       };
     }
 
-    // 1b. Surname / second token of a multi-word proper name (e.g. "Si Áyik Lusáda", "G. Purtunátu Búut", "Al Kapun")
+    // 1b. Surname / second token of a multi-word proper name (NEVER across sentence boundaries, on verb/noun-affixed words, or on common Cebuano words!)
+    const prevIsSentStart = sentStarts && sentStarts.includes(wordIdx - 1);
+    const looksCebuanoInflected =
+      /^(?:nag|mag|gi|ni|mi|mo|mu|ma|na|pa|pag|ka|naka|maka|nang|mang|gipa|ipa|makig|nakig|pinaka|manag|nanag|gipang)/i.test(rawCleanLow) &&
+      rawCleanLow.length >= 6;
     if (
       cap &&
+      !isSentStart &&
+      !looksCebuanoInflected &&
+      rawCleanLow.length >= 2 &&
       wordIdx >= 2 &&
       isCapitalized(prevRaw) &&
       !PROPER_NOUN_GAZETTEER[foldTok] &&
-      (PERSON_MARKERS.has(foldWolff(wordTokens[wordIdx - 2])) ||
-        (wordIdx >= 3 && PERSON_MARKERS.has(foldWolff(wordTokens[wordIdx - 3]))))
+      !STATIC_FUNCTION_WORDS[foldTok] &&
+      !/^(ang|sa|si|ni|ug|og|mga|dili|wala|naa|anaa|ania|tua|usa|duha|tulo|upat|lima|pito|kini|kana|kadto|siya|sila|ako|ikaw|kami|kita|kamo|apan|pero|kay|kung|kun|ayaw|mao|may|duna|aduna|kaka|bata|saya|sapa|tubig|balay|kamot|mata|bag|manok|baboy|iro|iring|baki|isda|ilaga|lingaw|lipay|buotan|buotana|taasa|malipayon|gihuwat|pahuwaman|pahuwami|pinangga|natabangan|dios|diyos|manluluwas|city|terminal|sir|mrs|mr|ms)$/.test(rawCleanLow) &&
+      ((!prevIsSentStart && PERSON_MARKERS.has(foldWolff(wordTokens[wordIdx - 2]))) ||
+        (wordIdx >= 3 && !prevIsSentStart && !(sentStarts && sentStarts.includes(wordIdx - 2)) && PERSON_MARKERS.has(foldWolff(wordTokens[wordIdx - 3]))))
     ) {
       return {
         word: rawTok,
@@ -742,6 +799,8 @@
         if (foldTok === "hapun" && !/\bjapan/i.test(enLower)) return null;
         // For "Ana" with grave accent (ánà = "like that")
         if (foldTok === "ana" && String(rawTok).normalize("NFD").includes("\u0300")) return null;
+        // For "Ata" with diacritics (átà = ink/stain, NOT the Ata indigenous people)
+        if (foldTok === "ata" && /[\u0300\u0301]/.test(String(rawTok).normalize("NFD"))) return null;
         // For "Baybay" when EN says "beach/shore" and not "Baybay"
         if (foldTok === "baybay" && !/\bbaybay\b/i.test(enLower)) return null;
         // For "Bantayan" when EN says "watch/guard" and not "Bantayan"
@@ -776,6 +835,7 @@
     // 6. Capitalized non-initial word appearing verbatim in the English translation (strong signal for proper name!)
     if (cap && wordIdx > 0) {
       const plain = foldPlain(rawTok);
+      if (plain === "bag" && prevFold === "gu") return null;
       if (plain.length >= 3 && new RegExp(`\\b${plain}\\b`, "i").test(enLower)) {
         // Make sure it's actually capitalized in the English sentence too (not a common English loanword like "taxi" or "radio")
         const enRaw = String(ctx.en || "");
@@ -1065,10 +1125,18 @@
     nay: { word: "na’y", pos: "contraction", en: "already (+ focus marker)", tl: "na’y", pills: ["na + -y"] },
     // Linked high-frequency function words
     karung: { word: "karung", pos: "adverb", en: "this / now", tl: "ngayong", pills: ["karun + -ng"] },
-    tanang: { word: "tanang", pos: "determiner", en: "all / every", tl: "lahat ng", pills: ["tanan + -ng"] },
+    tanan: { word: "tanán", pos: "determiner", en: "all / everyone / everything", tl: "lahat", pills: ["quantifier"] },
+    tanang: { word: "tanang", pos: "determiner", en: "all / every", tl: "lahat ng", pills: ["tanán + -ng"] },
     ubang: { word: "ubang", pos: "determiner", en: "other / some", tl: "ibang", pills: ["uban + -ng"] },
     maung: { word: "maung", pos: "conjunction", en: "that is why / the said", tl: "kaya / ang nasabing", pills: ["mau + -ng"] },
     mauy: { word: "mauy", pos: "contraction", en: "is the one that / is what", tl: "ang siyang", pills: ["mau + -y"] },
+    sad: { word: "sad", pos: "particle", en: "also / too / as well", tl: "din / rin", pills: ["variant of sab / usab"] },
+    siyang: { word: "siyang", pos: "pronoun", en: "he / she (+ linker)", tl: "siyang", pills: ["siya + -ng"] },
+    silang: { word: "silang", pos: "pronoun", en: "they (+ linker)", tl: "silang", pills: ["sila + -ng"] },
+    kitang: { word: "kitang", pos: "pronoun", en: "we (inclusive, + linker)", tl: "tayong", pills: ["kita + -ng"] },
+    kaming: { word: "kaming", pos: "pronoun", en: "we (exclusive, + linker)", tl: "kaming", pills: ["kami + -ng"] },
+    kamung: { word: "kamung", pos: "pronoun", en: "you (plural, + linker)", tl: "kayong", pills: ["kamu + -ng"] },
+    usahay: { word: "usáhay", pos: "adverb", en: "sometimes", tl: "minsan", pills: ["frequency"] },
     // Numerals (native + Spanish loans used in Wolff & cards)
     usa: { word: "usa", pos: "numeral", en: "one / a", tl: "isa", pills: ["number"] },
     duha: { word: "duha", pos: "numeral", en: "two", tl: "dalawa", pills: ["number"] },
@@ -1108,7 +1176,39 @@
     maistra: { word: "maistra", pos: "noun", en: "female teacher", tl: "guro", pills: ["profession"] },
     sir: { word: "sir", pos: "noun", en: "sir / respectful address for a man or teacher", tl: "sir", pills: ["term of address"] },
     mam: { word: "mam", pos: "noun", en: "ma’am / respectful address for a woman or teacher", tl: "ma’am", pills: ["term of address"] },
-    // High-frequency verbs/nouns prone to Wolff homograph collisions
+    maam: { word: "ma’am", pos: "noun", en: "ma’am / respectful address for a woman or teacher", tl: "ma’am", pills: ["term of address"] },
+    mrs: { word: "Mrs.", pos: "noun", en: "Mrs. (courtesy title for a married woman)", tl: "Gng.", pills: ["title"] },
+    mr: { word: "Mr.", pos: "noun", en: "Mr. (courtesy title for a man)", tl: "G.", pills: ["title"] },
+    ms: { word: "Ms.", pos: "noun", en: "Ms. (courtesy title for a woman)", tl: "Bb.", pills: ["title"] },
+    dius: { word: "Dios", pos: "noun", en: "God", tl: "Diyos", pills: ["noun"] },
+    diyus: { word: "Diyos", pos: "noun", en: "God", tl: "Diyos", pills: ["noun"] },
+    manluluwas: { word: "Manluluwas", pos: "noun", en: "Savior / Redeemer", tl: "Tagapagligtas", pills: ["root: luwás"] },
+    // High-frequency verbs/nouns/pronouns prone to Wolff homograph collisions
+    niyang: { word: "níyang", pos: "pronoun", en: "his / her / by him or her (+ linker)", tl: "niyang", pills: ["níya + -ng"] },
+    yang: { word: "’yang", pos: "pronoun", en: "his / her (short for íyang)", tl: "kanyang", pills: ["short for íyang"] },
+    ilaha: { word: "iláha", pos: "pronoun", en: "theirs / their place", tl: "kanila", pills: ["possessive", "plural"] },
+    ilahang: { word: "iláhang", pos: "pronoun", en: "their (+ linker)", tl: "kanilang", pills: ["iláha + -ng"] },
+    iyaha: { word: "iyáha", pos: "pronoun", en: "his / hers / his or her place", tl: "kanya", pills: ["possessive"] },
+    iyahang: { word: "iyáhang", pos: "pronoun", en: "his / her (+ linker)", tl: "kanyang", pills: ["iyáha + -ng"] },
+    akua: { word: "akúa", pos: "pronoun", en: "mine / my place", tl: "akin", pills: ["possessive"] },
+    akuang: { word: "akúang", pos: "pronoun", en: "my (+ linker)", tl: "aking", pills: ["akúa + -ng"] },
+    imua: { word: "imúa", pos: "pronoun", en: "yours / your place", tl: "iyo", pills: ["possessive"] },
+    imuha: { word: "imúha", pos: "pronoun", en: "yours / your place", tl: "iyo", pills: ["possessive"] },
+    imuhang: { word: "imúhang", pos: "pronoun", en: "your (+ linker)", tl: "iyong", pills: ["imúha + -ng"] },
+    amuha: { word: "amúha", pos: "pronoun", en: "ours / our place (exclusive)", tl: "amin", pills: ["possessive", "exclusive"] },
+    amuhang: { word: "amúhang", pos: "pronoun", en: "our (exclusive, + linker)", tl: "aming", pills: ["amúha + -ng"] },
+    atuha: { word: "atúha", pos: "pronoun", en: "ours / our place (inclusive)", tl: "atin", pills: ["possessive", "inclusive"] },
+    atuhang: { word: "atúhang", pos: "pronoun", en: "our (inclusive, + linker)", tl: "ating", pills: ["atúha + -ng"] },
+    matag: { word: "matag", pos: "determiner", en: "every / each", tl: "bawat", pills: ["quantifier"] },
+    "pag-ayu": { word: "pag-áyu", pos: "adverb", en: "well / thoroughly / very much", tl: "nang mabuti", pills: ["adverbial"] },
+    nangayu: { word: "nangáyù", pos: "verb", en: "asked for / requested", tl: "humingi", pills: ["doer focus", "past", "root: pangáyù"] },
+    mangayu: { word: "mangáyù", pos: "verb", en: "ask for / request", tl: "humingi", pills: ["doer focus", "future", "root: pangáyù"] },
+    pangayu: { word: "pangáyù", pos: "verb", en: "ask for / request", tl: "hingi", pills: ["root: pangáyù"] },
+    gitagaan: { word: "gitagáan", pos: "verb", en: "was given to / received", tl: "binigyan", pills: ["recipient focus", "past", "root: hátag"] },
+    tagaan: { word: "tagáan", pos: "verb", en: "will be given to / give to", tl: "bibigyan", pills: ["recipient focus", "future", "root: hátag"] },
+    "taga-an": { word: "tagá-an", pos: "verb", en: "will be given to / give to", tl: "bibigyan", pills: ["recipient focus", "future", "root: hátag"] },
+    tagai: { word: "tagái", pos: "verb", en: "give to (command)", tl: "bigyan", pills: ["command", "root: hátag"] },
+    lula: { word: "lúla", pos: "noun", en: "grandmother / grandma", tl: "lola", pills: ["kinship"] },
     maminaw: { word: "mamínaw", pos: "verb", en: "listen / pay attention", tl: "makinig", pills: ["doer focus", "future", "root: pamínaw"] },
     naminaw: { word: "namínaw", pos: "verb", en: "listened / is listening", tl: "nakinig / nakikinig", pills: ["doer focus", "ongoing / past", "root: pamínaw"] },
     paminaw: { word: "pamínaw", pos: "verb", en: "listen / feel / perception", tl: "makinig / pakiramdam", pills: ["root: pamínaw"] },
@@ -1116,6 +1216,61 @@
     panghitabu: { word: "panghitabò", pos: "noun", en: "event / happening / incident", tl: "pangyayari", pills: ["root: hitabò"] },
     panghitabug: { word: "panghitabò’g", pos: "noun", en: "event / incident (+ marker)", tl: "pangyayaring", pills: ["panghitabò + ug"] },
     panghitabung: { word: "panghitabong", pos: "noun", en: "event / incident (+ linker)", tl: "pangyayaring", pills: ["panghitabò + -ng"] },
+    kalipay: { word: "kalípay", pos: "noun", en: "joy / happiness / gladness", tl: "kaligayahan", pills: ["ka- + lípay", "root: lípay"] },
+    buutan: { word: "buótan", pos: "adjective", en: "kind / good-hearted / well-behaved", tl: "mabait", pills: ["root: búut"] },
+    buutang: { word: "buótang", pos: "adjective", en: "kind / well-behaved (+ linker)", tl: "mabait na", pills: ["buótan + -ng"] },
+    amahan: { word: "amahan", pos: "noun", en: "father", tl: "ama", pills: ["kinship"] },
+    pagkatawu: { word: "pagkatáwo", pos: "noun", en: "birth / being born; character / personhood", tl: "kapanganakan / pagkatao", pills: ["root: táwu"] },
+    natawu: { word: "natáwo", pos: "verb", en: "was born", tl: "ipinanganak", pills: ["past", "root: táwu"] },
+    utanun: { word: "utanon", pos: "noun", en: "vegetables", tl: "gulay", pills: ["root: útan"] },
+    tinuud: { word: "tinúod", pos: "adjective", en: "true / real / truth", tl: "totoo", pills: ["adjective / noun"] },
+    mahilig: { word: "mahílig", pos: "adjective", en: "fond of / inclined to / enjoys", tl: "mahilig", pills: ["root: hílig"] },
+    pahiyum: { word: "pahiyom", pos: "noun", en: "smile", tl: "ngiti", pills: ["noun / verb"] },
+    babaw: { word: "babaw", pos: "noun", en: "top / upper surface / above", tl: "ibabaw", pills: ["location"] },
+    iring: { word: "iring", pos: "noun", en: "cat", tl: "pusa", pills: ["animal"] },
+    tua: { word: "túa", pos: "adverb", en: "over there (far away)", tl: "naroon", pills: ["locative"] },
+    panahun: { word: "panahon", pos: "noun", en: "time / weather / season", tl: "panahon", pills: ["noun"] },
+    higala: { word: "higála", pos: "noun", en: "friend", tl: "kaibigan", pills: ["noun"] },
+    sulti: { word: "sulti", pos: "verb", en: "speak / say / talk / word", tl: "magsalita / sabi", pills: ["verb / noun"] },
+    bahin: { word: "báhin", pos: "preposition", en: "about / regarding / part / share", tl: "tungkol sa / bahagi", pills: ["preposition / noun"] },
+    unsaun: { word: "unsáon", pos: "pronoun", en: "how / what to do with", tl: "paano / aanuhin", pills: ["interrogative"] },
+    bugtung: { word: "bugtong", pos: "adjective", en: "only / sole / lone", tl: "bugtong / nag-iisa", pills: ["adjective"] },
+    ginuu: { word: "Ginóo", pos: "noun", en: "Lord / God", tl: "Panginoon", pills: ["noun"] },
+    tawu: { word: "táwo", pos: "noun", en: "person / human / people", tl: "tao", pills: ["noun"] },
+    tawung: { word: "táwong", pos: "noun", en: "person / human (+ linker -ng)", tl: "taong", pills: ["táwo + -ng"] },
+    nawung: { word: "nawong", pos: "noun", en: "face", tl: "mukha", pills: ["body part"] },
+    mawung: { word: "máwong", pos: "noun", en: "face (spoken variant of nawong)", tl: "mukha", pills: ["colloquial for nawong"] },
+    bisita: { word: "bisíta", pos: "noun", en: "visitor / guest / visit", tl: "bisita", pills: ["noun / verb"] },
+    hardin: { word: "hardin", pos: "noun", en: "garden / flower garden", tl: "hardin", pills: ["Spanish loanword"] },
+    pirmi: { word: "pirmi", pos: "adverb", en: "always / constantly", tl: "palagi", pills: ["adverb"] },
+    sinina: { word: "sinínà", pos: "noun", en: "dress / shirt / clothes", tl: "damit", pills: ["noun"] },
+    gamay: { word: "gamay", pos: "adjective", en: "small / little / few", tl: "maliit / kaunti", pills: ["adjective"] },
+    gamayng: { word: "gamayng", pos: "adjective", en: "small / little (+ linker -ng)", tl: "maliit na", pills: ["gamay + -ng"] },
+    unlan: { word: "unlan", pos: "noun", en: "pillow", tl: "unan", pills: ["noun"] },
+    sir: { word: "Sír", pos: "noun", en: "Sir (respectful title for a teacher or man)", tl: "Sir / Ginoo", pills: ["title"] },
+    pinangga: { word: "pinanggà", pos: "adjective", en: "beloved / dearly loved / cherished", tl: "minamahal", pills: ["-in- + panggà", "root: panggà"] },
+    binuhi: { word: "binuhì", pos: "noun", en: "pet / livestock / animal raised or kept", tl: "alagang hayop", pills: ["-in- + búhì", "root: búhì"] },
+    kwarta: { word: "kwarta", pos: "noun", en: "money", tl: "pera", pills: ["noun"] },
+    nakwarta: { word: "nakwarta", pos: "verb", en: "earned money / made money", tl: "kumita ng pera", pills: ["na- + kwarta"] },
+    maguwang: { word: "maguwang", pos: "noun", en: "older sibling / elder", tl: "nakatatandang kapatid", pills: ["spoken l→w", "root: magúlang"] },
+    kamagwangan: { word: "kamagwángan", pos: "noun", en: "eldest child / oldest sibling", tl: "panganay", pills: ["spoken l-deletion", "root: gúlang"] },
+    "pag-abut": { word: "pag-abot", pos: "noun", en: "arrival / upon arriving / when reaching", tl: "pagdating", pills: ["pag- + abót", "root: abót"] },
+    pagtawag: { word: "pagtáwag", pos: "noun", en: "calling / act of calling", tl: "pagtawag", pills: ["pag- + táwag", "root: táwag"] },
+    manawag: { word: "manáwag", pos: "verb", en: "call / will call", tl: "tatawag", pills: ["maN- + táwag", "root: táwag"] },
+    daghay: { word: "daghay", pos: "adjective", en: "many / a lot (+ marker -y)", tl: "maraming", pills: ["daghan + -y"] },
+    masayran: { word: "masayran", pos: "verb", en: "can be known / found out", tl: "malalaman", pills: ["syncope", "root: sayúd"] },
+    taasa: { word: "taása", pos: "adjective", en: "how tall! / so tall!", tl: "ang tangkad!", pills: ["exclamative -a", "root: taas"] },
+    buutana: { word: "buotána", pos: "adjective", en: "how kind! / so kind!", tl: "ang bait!", pills: ["exclamative -a", "root: buótan"] },
+    natabangan: { word: "natabángan", pos: "verb", en: "was helped / assisted", tl: "natulungan", pills: ["past", "root: tábang"] },
+    pangutana: { word: "pangutána", pos: "noun", en: "question / ask a question", tl: "tanong", pills: ["root: kutána"] },
+    tubig: { word: "túbig", pos: "noun", en: "water", tl: "tubig", pills: ["noun"] },
+    gatas: { word: "gátas", pos: "noun", en: "milk", tl: "gatas", pills: ["noun"] },
+    itik: { word: "ítik", pos: "noun", en: "duck", tl: "itik / pato", pills: ["animal"] },
+    balay: { word: "balay", pos: "noun", en: "house / home", tl: "bahay", pills: ["noun"] },
+    bata: { word: "bátà", pos: "noun", en: "child / kid / young", tl: "bata", pills: ["noun / adjective"] },
+    miingun: { word: "miingon", pos: "verb", en: "said / told", tl: "nagsabi / sinabi", pills: ["past", "root: ingón"] },
+    niingun: { word: "niingon", pos: "verb", en: "said / told", tl: "nagsabi / sinabi", pills: ["past", "root: ingón"] },
+    muingun: { word: "moingon", pos: "verb", en: "will say / says", tl: "magsasabi", pills: ["future", "root: ingón"] },
     // English/Spanish loanword traps where Wolff homographs would otherwise mislead
     lati: null, // handled contextually below (late vs calf)
   };
@@ -1127,7 +1282,31 @@
     const nextFold = foldWolff(nextRaw);
     const enLower = String(ctx.en || "").toLowerCase();
     const rawCleanLow = stripDiacritics(rawTok).toLowerCase();
+    const rawNfd = String(rawTok || "").normalize("NFD");
 
+    // ALL-CAPS health/general acronyms (prevent "TB" -> "tíbi" TV!)
+    if (rawTok === "TB") {
+      return { word: rawTok, pos: POS_INFO.noun, en: "tuberculosis (TB)", tl: "tuberkulosis", pills: ["medical acronym"] };
+    }
+    // Single-letter conjunction "o" ("or") vs "oo" ("yes")
+    if (rawCleanLow === "o" && rawTok.length === 1) {
+      return { word: rawTok, pos: POS_INFO.conjunction, en: "or", tl: "o", pills: ["conjunction"] };
+    }
+    if (rawCleanLow === "oo") {
+      return { word: rawTok, pos: POS_INFO.particle, en: "yes", tl: "oo", pills: ["affirmative"] };
+    }
+    // Kinship "lolo" / "lólo" (grandfather) — protect against Wolff lùlù!
+    if (foldTok === "lulu" && !rawNfd.includes("\u0300")) {
+      return { word: rawTok, pos: POS_INFO.noun, en: "grandfather / grandpa", tl: "lolo", pills: ["kinship"], wolffHw: "lúlu", fromWolff: Boolean(ctx.preferWolff) };
+    }
+    // Linked "bátang" (young child, bátà + -ng) vs Wolff batang ("lie prostrate")
+    if (foldTok === "batang" && (rawNfd.includes("\u0301") || /^(ang|sa|mga|usa|kining|kanang|kadtung|si|ni|maayung|gamayng|buutang|batang)$/.test(prevFold) || /^(lalaki|babayi|gamay|buutan|maayu|isug|abtik|bata|puya|masusu|iskwila)$/.test(nextFold))) {
+      return { word: rawTok, pos: POS_INFO.noun, en: "child / young (+ linker -ng)", tl: "batang", pills: ["bátà + -ng"], wolffHw: "bátà", fromWolff: Boolean(ctx.preferWolff) };
+    }
+    // Contraction "sákong" = sa ákong ("in / on my")
+    if (foldTok === "sakung" && /^(mga|kamut|balay|lawas|kasingkasing|kinabuhi|nawung|tiil|ulu|higala|pamilya|inahan|amahan|nanay|tatay|mama|papa)$/.test(nextFold)) {
+      return { word: rawTok, pos: POS_INFO.contraction, en: "in / on my (sa + ákong)", tl: "sa aking", pills: ["sa + ákong"] };
+    }
     // Context-aware trap: English "late" / "malate" vs Wolff "lati" (calf)
     if (rawCleanLow === "late" && /\blate\b/.test(enLower)) {
       return { word: rawTok, pos: POS_INFO.adjective, en: "late / tardy", tl: "huli", pills: ["English loanword"] };
@@ -1238,9 +1417,894 @@
       }
     }
 
+    // Context-aware kinship guards: máma (mother, NOT mute!), nánay (mother, NOT "voc"), pápa (father, NOT "voc")
+    if (foldTok === "mama" && !rawNfd.includes("\u0300") && !/\b(mute|speechless|betel)\b/i.test(enLower)) {
+      return { word: rawTok, pos: POS_INFO.noun, en: "mother / mom", tl: "nanay / mama", pills: ["kinship"], wolffHw: "máma₁", fromWolff: Boolean(ctx.preferWolff) };
+    }
+    if (foldTok === "nanay" && !/\bcall\b.*\bmother\b/i.test(enLower)) {
+      return { word: rawTok, pos: POS_INFO.noun, en: "mother / mom", tl: "nanay", pills: ["kinship"], wolffHw: "nánay", fromWolff: Boolean(ctx.preferWolff) };
+    }
+    if (foldTok === "papa" && !rawNfd.includes("\u0300") && !/\b(pope|bite|chew)\b/i.test(enLower)) {
+      return { word: rawTok, pos: POS_INFO.noun, en: "father / dad", tl: "tatay / papa", pills: ["kinship"], wolffHw: "pápa₁", fromWolff: Boolean(ctx.preferWolff) };
+    }
+
+    // Context-aware "kong" = ko + -ng ("I / my + linker", e.g. "Pinanggà kong pisò", "Gusto kong magdúlà") vs "kon/kung" ("if / when")
+    if (rawCleanLow === "kong") {
+      const sentStarts = ctx && Array.isArray(ctx.sentStarts) ? ctx.sentStarts : null;
+      const isClauseInit = wordIdx === 0 || (sentStarts && sentStarts.includes(wordIdx));
+      const prevTakesKoNg =
+        /^(gustu|ganahan|kabalu|kahibalu|hibalu|mahibalu|nahibalu|pinangga|suud|amigu|amiga|higala|inahan|amahan|anak|bata|gyud|jud|gayud|tinuud|unta|sigi|pirmi|kanunay|angay|kinahanglan|lisud|sayun|dili|wala|wa|na|pa|man|ra|lang|bitaw|usab|sab|pud|sad|labi|daku|gamay|nindut|maayu|buutan)$/.test(prevFold) ||
+        /^(nag|mag|na|ma|ni|mi|mu|naka|maka|gi)/.test(prevFold);
+      const nextIsIfClause = /^(hilaw|hinug|ulahi|sayu|dili|wala|wa|may|naa|aduna|duna|ugaling|pananglitan)$/.test(nextFold) && !prevTakesKoNg;
+      if (!isClauseInit && !nextIsIfClause && (prevTakesKoNg || (prevFold && !/^(ug|og|kay|apan|piru|bisan|nga|sa|ang|si|ni|o)$/.test(prevFold)))) {
+        return {
+          word: rawTok,
+          pos: POS_INFO.pronoun,
+          en: "I / my (+ linker -ng)",
+          tl: "kong / aking",
+          pills: ["ku + -ng"],
+        };
+      }
+    }
+
+    // Context-aware spoken Cebuano l<->w & l-deletion forms (story context prioritized over rare typographic Wolff homonyms!)
+    const fullStoryCtx = `${enLower} ${wordTokens.join(" ").toLowerCase()} ${String(ctx.bookCtx || "").toLowerCase()} ${String(ctx.bookCeb || "").toLowerCase()} ${String(ctx.pageCeb || "").toLowerCase()}`;
+
+    // 1. lálug <-> láwug / lawgan ("feed animals", NOT láwug "warp or bend" or lawig "pasture"!)
+    if (/^(lawgan|gilawgan|lawgi|lawga|ilawug|gilawug|maglawug|naglawug|mulawug|nilawug|milawug|paglawug|makalawug|nakalawug|lawug)$/.test(foldTok) && !/\b(warp|bend|stiff|curve)\b/i.test(enLower)) {
+      const isPast = /^(gi|nag|ni|mi|naka)/.test(foldTok);
+      const isNoun = foldTok.startsWith("pag");
+      const isCmd = /i$|a$/.test(foldTok) && !isPast;
+      return {
+        word: rawTok,
+        pos: isNoun ? POS_INFO.noun : POS_INFO.verb,
+        en: isNoun ? "feeding animals" : isPast ? "fed (animals)" : "feed (animals)",
+        tl: isNoun ? "pagpapakain ng hayop" : isPast ? "pinakain (hayop)" : "pakainin (hayop)",
+        pills: [
+          ...(isCmd ? ["command"] : isPast ? ["past"] : !isNoun ? ["future / habitual"] : ["action noun"]),
+          "root: lálug (spoken láwug)",
+        ],
+        wolffHw: "lálug",
+        fromWolff: Boolean(ctx.preferWolff),
+      };
+    }
+
+    // 2. Causative paimnon / gipainom / painom ("give to drink / let drink", root: inúm)
+    if (/^(paimnun|paimna|paimni|gipaimnun|gipainum|ipainum|nagpainum|magpainum|mupainum|nipainum|mipainum|pagpainum|painum)$/.test(foldTok)) {
+      const isPast = /^(gi|nag|ni|mi)/.test(foldTok);
+      const isNoun = foldTok.startsWith("pag");
+      return {
+        word: rawTok,
+        pos: isNoun ? POS_INFO.noun : POS_INFO.verb,
+        en: isNoun ? "giving something to drink" : isPast ? "gave to drink / watered" : "give to drink / let drink",
+        tl: isNoun ? "pagpapainom" : isPast ? "pinainom" : "painumin",
+        pills: ["causative", isPast ? "past" : !isNoun ? "future" : "action noun", "root: inúm"],
+        wolffHw: "inúm",
+        fromWolff: Boolean(ctx.preferWolff),
+      };
+    }
+
+    // 3. sulát <-> suwát ("write / letter", NOT Wolff suwat₁ "sneeze remark"!)
+    if (/^(suwat|suwatan|suwati|suwata|gisuwat|gisuwatan|isuwat|nagsuwat|magsuwat|musuwat|nisuwat|misuwat|pagsuwat|makasuwat|nakasuwat)$/.test(foldTok) && !/\bsneez/i.test(enLower)) {
+      const isPast = /^(gi|nag|ni|mi|naka)/.test(foldTok);
+      const isNoun = foldTok.startsWith("pag") || (foldTok === "suwat" && /^(ang|sa|mga|ug|og|usa|iyang|akung|imung|ilang)$/.test(prevFold));
+      return {
+        word: rawTok,
+        pos: isNoun ? POS_INFO.noun : POS_INFO.verb,
+        en: foldTok === "pagsuwat" ? "writing" : isNoun ? "letter / writing" : isPast ? "wrote / was written" : "write",
+        tl: foldTok === "pagsuwat" ? "pagsulat" : isNoun ? "sulat" : isPast ? "sumulat / isinulat" : "magsulat / isulat",
+        pills: ["spoken l→w", "root: sulát"],
+        wolffHw: "sulát",
+        fromWolff: Boolean(ctx.preferWolff),
+      };
+    }
+
+    // 4. hulát <-> huwát ("wait / await", NOT Wolff huwat "whoa draft animal"!)
+    if (/^(huwat|huwatan|huwati|huwata|gihuwat|gihuwatan|naghuwat|maghuwat|muhuwat|nihuwat|mihuwat|paghuwat|makahuwat|nakahuwat)$/.test(foldTok) && !/\b(whoa|draft animal|halt)\b/i.test(enLower)) {
+      const isPast = /^(gi|nag|ni|mi|naka)/.test(foldTok);
+      const isNoun = foldTok.startsWith("pag");
+      return {
+        word: rawTok,
+        pos: isNoun ? POS_INFO.noun : POS_INFO.verb,
+        en: isNoun ? "waiting" : isPast ? "waited / was waited for" : "wait / await",
+        tl: isNoun ? "paghihintay" : isPast ? "naghintay / hinintay" : "maghintay / hintayin",
+        pills: ["spoken l→w", "root: hulát"],
+        wolffHw: "hulát",
+        fromWolff: Boolean(ctx.preferWolff),
+      };
+    }
+
+    // 5. tigúlang <-> tigúwang ("old person / elder / elderly", NOT tígul "nipa palm tobacco leaf" or ulang "separate"!)
+    if (foldTok === "tiguwang" || foldTok === "tiguwanga" || foldTok === "tiguwangun") {
+      return {
+        word: rawTok,
+        pos: POS_INFO.noun,
+        en: "old person / elder / elderly",
+        tl: "matanda",
+        pills: ["spoken l→w", "root: tigúlang"],
+        wolffHw: "tigúlang",
+        fromWolff: Boolean(ctx.preferWolff),
+      };
+    }
+
+    // 6. búlan <-> búwan ("moon / month", NOT Wolff búwan = ílis "replacement"!)
+    if (foldTok === "buwan" || foldTok === "buwana" || foldTok === "buwanun") {
+      const isMonth = /\b(month|january|february|march|april|may|june|july|august|september|october|november|december|usa ka|duha ka|tulu ka|matag|sunud|miagi|karung)\b/i.test(`${prevFold} ${enLower} ${String(ctx.pageCeb || "").toLowerCase()}`);
+      return {
+        word: rawTok,
+        pos: POS_INFO.noun,
+        en: isMonth ? "month / moon" : "moon / month",
+        tl: "buwan",
+        pills: ["spoken l→w", "root: búlan"],
+        wolffHw: "búlan",
+        fromWolff: Boolean(ctx.preferWolff),
+      };
+    }
+
+    // 7. pálung <-> páwung / pawng ("turn off / extinguish / go out / stall")
+    if (/^(pawng|pawnga|pawngi|pawngun|pawngan|napawng|mapawng|gipawng|ipawng|nagpawng|magpawng|pagpawng|pawung|napawung|mapawung|gipawung)$/.test(foldTok)) {
+      const isPast = /^(na|gi|nag)/.test(foldTok);
+      const isNoun = foldTok.startsWith("pag");
+      return {
+        word: rawTok,
+        pos: isNoun ? POS_INFO.noun : POS_INFO.verb,
+        en: isNoun ? "turning off / extinguishing" : isPast ? "turned off / went out / stalled" : "turn off / extinguish",
+        tl: isNoun ? "pagpatay ng ilaw" : isPast ? "namatay / pinatay" : "patayin",
+        pills: ["spoken l→w", "root: pálung"],
+        wolffHw: "pálung",
+        fromWolff: Boolean(ctx.preferWolff),
+      };
+    }
+
+    // 8. hibaló <-> hibaw- / pahibaw ("know / find out / inform", NOT "I don't know" or báwì "take back"!)
+    if (/^(nahibalu|nahibaw-an|nahibal-an|nahibaluan|mahibalu|mahibaw-an|mahibal-an|mahibaluan|kahibalu|kahibaw|kabalu|kabaw)$/.test(foldTok)) {
+      // Protect "kábaw" (carabao / water buffalo) from "kabáw" (colloquial for kahibalo "know")!
+      if (foldTok === "kabaw") {
+        const isKnow = /^(dili|di|wala|wa|aku|ku|ka|ikaw|siya|kami|kita|sila|ba|na|pa|bisan)$/.test(prevFold) && !/^(ang|sa|mga|usa|ka|si|ni|kining|kanang|iyang|akung)$/.test(prevFold);
+        if (!isKnow) {
+          // fall through to carabao
+        } else {
+          return { word: rawTok, pos: POS_INFO.verb, en: "know / know how to", tl: "alam / marunong", pills: ["colloquial for kahibaló", "root: hibaló"] };
+        }
+      } else {
+        const isPast = foldTok.startsWith("na");
+        return {
+          word: rawTok,
+          pos: POS_INFO.verb,
+          en: isPast ? "knew / found out / learned" : "know / find out / learn",
+          tl: isPast ? "nalaman" : "malaman / alam",
+          pills: [isPast ? "past" : "potential / state", "root: hibaló"],
+          wolffHw: "hibaló",
+          fromWolff: Boolean(ctx.preferWolff),
+        };
+      }
+    }
+    if (/^(pahibalu|pahibaw|ipahibalu|ipahibaw|gipahibalu|gipahibaw|nagpahibalu|nagpahibaw|magpahibalu|magpahibaw|mapahibaw-i|napahibaw-i|pahibaw-i|pahibaw-a|pahibaw-un|pahibaw-an|gipahibaw-an|mapahibal-an|napahibal-an)$/.test(foldTok)) {
+      const isPast = /^(gi|nag|na)/.test(foldTok);
+      return {
+        word: rawTok,
+        pos: POS_INFO.verb,
+        en: isPast ? "informed / notified / announced" : "inform / notify / let know",
+        tl: isPast ? "ipinaalam / binalitaan" : "ipaalam / abisuhan",
+        pills: ["causative", "root: hibaló"],
+        wolffHw: "hibaló",
+        fromWolff: Boolean(ctx.preferWolff),
+      };
+    }
+
+    // 9. hulám <-> huwám ("borrow") & pahulám <-> pahuwám ("lend / allow to borrow")
+    if (/^(pahuwam|pahuwaman|pahuwami|pahuwama|gipahuwam|gipahuwaman|ipahuwam|nagpahuwam|magpahuwam|mupahuwam|nipahuwam|mipahuwam|pagpahuwam|pahulam|pahulaman|pahulami|gipahulaman|gipahulam|ipahulam|nagpahulam|magpahulam)$/.test(foldTok)) {
+      const isPast = /^(gi|nag|ni|mi)/.test(foldTok);
+      const isNoun = foldTok.startsWith("pag");
+      return {
+        word: rawTok,
+        pos: isNoun ? POS_INFO.noun : POS_INFO.verb,
+        en: isNoun ? "lending" : isPast ? "lent / allowed to borrow" : "lend / allow to borrow",
+        tl: isNoun ? "pagpapahiram" : isPast ? "pinahiram" : "ipahiram / magpahiram",
+        pills: ["causative", "root: hulám"],
+        wolffHw: "hulám",
+        fromWolff: Boolean(ctx.preferWolff),
+      };
+    }
+
+    // 10. bálus <-> báwos / baws ("reciprocate / repay / get back at / reply", NOT báwas "deduct"!)
+    if (/^(baws|bawus|mibaws|nibaws|mubaws|magbaws|nagbaws|gibawsan|bawsan|bawsi|pagbaws|makabaws|nakabaws)$/.test(foldTok) && !/\b(deduct|subtract|reduce)\b/i.test(enLower)) {
+      const isPast = /^(mi|ni|nag|gi|naka)/.test(foldTok);
+      const isNoun = foldTok.startsWith("pag");
+      return {
+        word: rawTok,
+        pos: isNoun ? POS_INFO.noun : POS_INFO.verb,
+        en: isNoun ? "repayment / reciprocating" : isPast ? "reciprocated / repaid / replied" : "reciprocate / repay / reply",
+        tl: isNoun ? "pagganti / pagbawi" : isPast ? "gumanti / bumawi" : "gumanti / bumawi",
+        pills: ["spoken l→w", "root: bálus"],
+        wolffHw: "bálus",
+        fromWolff: Boolean(ctx.preferWolff),
+      };
+    }
+
+    // 11. balángaw <-> bángaw ("rainbow", NOT bangaw "party with lots of food"!)
+    if (foldTok === "bangaw" && !/\b(party|feast|banquet)\b/i.test(enLower)) {
+      return {
+        word: rawTok,
+        pos: POS_INFO.noun,
+        en: "rainbow",
+        tl: "bahaghari",
+        pills: ["spoken l-elision", "root: balángaw"],
+        wolffHw: "balángaw",
+        fromWolff: Boolean(ctx.preferWolff),
+      };
+    }
+
+    // 12. halúk <-> hawúk / hawkan ("kiss", NOT háwak "having influence"!)
+    if (/^(gihawkan|hawkan|hawki|hawka|gihawukan|nihawuk|mihawuk|muhawuk|naghawuk|maghawuk|hawuk)$/.test(foldTok) && !/\b(influence|pull|waist)\b/i.test(enLower)) {
+      const isPast = /^(gi|ni|mi|nag)/.test(foldTok);
+      return {
+        word: rawTok,
+        pos: POS_INFO.verb,
+        en: isPast ? "kissed / was kissed" : "kiss",
+        tl: isPast ? "hinalikan / humalik" : "halikan / humalik",
+        pills: ["spoken l→w", "root: halúk"],
+        wolffHw: "halúk",
+        fromWolff: Boolean(ctx.preferWolff),
+      };
+    }
+
+    // 13. túlug <-> tuwug / tug ("sleep", NOT nátù "we, us" or tu "carabao command"!)
+    if (/^(natug|matug|katug|nagtug|magtug|pagtug|natuwug|matuwug|katuwug|tuwug)$/.test(foldTok)) {
+      const isPast = foldTok.startsWith("na");
+      const isNoun = foldTok.startsWith("pag") || foldTok === "katug";
+      return {
+        word: rawTok,
+        pos: isNoun ? POS_INFO.noun : POS_INFO.verb,
+        en: isNoun ? "sleep / sleeping" : isPast ? "slept / is asleep" : "sleep / go to sleep",
+        tl: isNoun ? "pagtulog / antok" : isPast ? "natulog / tulog" : "matulog",
+        pills: ["colloquial for túlug", "root: túlug"],
+        wolffHw: "túlug",
+        fromWolff: Boolean(ctx.preferWolff),
+      };
+    }
+
+    // 14. húlug <-> huwug / hug ("fall / drop", NOT "whoa horse" or hulu "strong in character"!)
+    if (/^(nahug|mahug|gihug|ihug|nahuwug|mahuwug|gihuwug|ihuwug|huwug)$/.test(foldTok) && !/\b(whoa|horse|strong in character)\b/i.test(enLower)) {
+      const isPast = /^(na|gi)/.test(foldTok);
+      return {
+        word: rawTok,
+        pos: POS_INFO.verb,
+        en: isPast ? "fell / dropped" : "fall / drop",
+        tl: isPast ? "nahulog / inihulog" : "mahulog / ihulog",
+        pills: ["colloquial for húlug", "root: húlug"],
+        wolffHw: "húlug",
+        fromWolff: Boolean(ctx.preferWolff),
+      };
+    }
+
+    // 15. búlag <-> búwag ("separate / part ways", NOT búla "ball"!)
+    if (/^(buwag|nagbuwag|magbuwag|nibuwag|mibuwag|mubuwag|gibuwagan|buwagan|buwagi|pagbuwag)$/.test(foldTok)) {
+      const isPast = /^(nag|ni|mi|gi)/.test(foldTok);
+      const isNoun = foldTok.startsWith("pag");
+      return {
+        word: rawTok,
+        pos: isNoun ? POS_INFO.noun : POS_INFO.verb,
+        en: isNoun ? "separating / parting ways" : isPast ? "separated / parted ways" : "separate / part ways",
+        tl: isNoun ? "paghihiwalay" : isPast ? "naghiwalay" : "maghiwalay",
+        pills: ["spoken l→w", "root: búlag"],
+        wolffHw: "búlag",
+        fromWolff: Boolean(ctx.preferWolff),
+      };
+    }
+
+    // 16. huwás ("relieved / subside / sober up", NOT hulas "feel uneasy"!)
+    if (/^(huwas|nahuwasan|mahuwasan|huwasan)$/.test(foldTok)) {
+      const isPast = foldTok.startsWith("na");
+      return {
+        word: rawTok,
+        pos: POS_INFO.verb,
+        en: isPast ? "was relieved / subsided" : "be relieved / subside / recover",
+        tl: isPast ? "nahimasmasan / gumaan" : "mahimasmasan / gumaan",
+        pills: ["root: huwás"],
+        wolffHw: "huwás",
+        fromWolff: Boolean(ctx.preferWolff),
+      };
+    }
+
+    // 17. dalá <-> da ("bring / carry" in nagda, magda, gida, gada, pagda)
+    if (/^(nagda|magda|gida|gada|pagda|nada|mada)$/.test(foldTok)) {
+      const isPast = /^(nag|gi|ga|na)/.test(foldTok);
+      const isNoun = foldTok.startsWith("pag");
+      return {
+        word: rawTok,
+        pos: isNoun ? POS_INFO.noun : POS_INFO.verb,
+        en: isNoun ? "bringing / carrying" : isPast ? "brought / is carrying" : "bring / carry",
+        tl: isNoun ? "pagdadala" : isPast ? "nagdala / dinala" : "magdala",
+        pills: ["colloquial for dalá", "root: dalá"],
+        wolffHw: "dalá",
+        fromWolff: Boolean(ctx.preferWolff),
+      };
+    }
+
+    // 18. kaláyu <-> kayu ("fire"), dálan <-> dan ("road"), púlung <-> pung ("word"), dúlù <-> duwò ("tip/end"), súlà <-> súwa ("viand"), káwus <-> kawo ("fetch water")
+    if (foldTok === "kayu" && !/\b(very|much|wood|tree)\b/i.test(enLower)) {
+      return { word: rawTok, pos: POS_INFO.noun, en: "fire", tl: "apoy", pills: ["colloquial for kaláyu", "root: kaláyu"], wolffHw: "kaláyu", fromWolff: Boolean(ctx.preferWolff) };
+    }
+    if (foldTok === "dan" && /^(sa|ang|mga|niining|kanang|kadtung|gamayng|dakung|taas|lapad)$/.test(prevFold)) {
+      return { word: rawTok, pos: POS_INFO.noun, en: "road / street / path", tl: "daan / kalsada", pills: ["colloquial for dálan", "root: dálan"], wolffHw: "dálan", fromWolff: Boolean(ctx.preferWolff) };
+    }
+    if (foldTok === "pung" && !/\bmahjong\b/i.test(enLower) && /^(iyang|akung|imung|ilang|atung|amung|ang|sa|mga|matud)$/.test(prevFold)) {
+      return { word: rawTok, pos: POS_INFO.noun, en: "word / saying / remark", tl: "salita / sabi", pills: ["colloquial for púlung", "root: púlung"], wolffHw: "púlung", fromWolff: Boolean(ctx.preferWolff) };
+    }
+    if (foldTok === "duwu" && (rawNfd.includes("\u0302") || rawNfd.includes("\u0300"))) {
+      return { word: rawTok, pos: POS_INFO.noun, en: "end / tip / edge", tl: "dulo", pills: ["spoken l→w", "root: dúlù"], wolffHw: "dúlù", fromWolff: Boolean(ctx.preferWolff) };
+    }
+    if (foldTok === "suwa" && !/\b(citrus|lime|pomelo|chicken|terminal stem|cogon)\b/i.test(enLower) && (/\b(lami|kan-un|kan-on|isda|kaun|kaon|pagkaun|sud-an|lutu|luto|sabaw|rice|viand|dish|eat|meal|food|karon)\b/i.test(fullStoryCtx) || prevFold === "ang" || prevFold === "og" || prevFold === "ug")) {
+      return { word: rawTok, pos: POS_INFO.noun, en: "viand / side dish eaten with rice", tl: "ulam", pills: ["spoken l→w", "root: súlà"], wolffHw: "súlà", fromWolff: Boolean(ctx.preferWolff) };
+    }
+    if (/^(nagkawu|magkawu|nikawu|mikawu|mukawu|gikawu|pagkawu|kawu)$/.test(foldTok) && (/\b(tubig|atabay|baldi|balde|sapa|water|well|fetch|draw)\b/i.test(fullStoryCtx) || /^(nag|mag|ni|mi|mu|gi|pag)/.test(foldTok))) {
+      const isPast = /^(nag|ni|mi|gi)/.test(foldTok);
+      return { word: rawTok, pos: POS_INFO.verb, en: isPast ? "fetched / drew water" : "fetch / draw water", tl: isPast ? "nag-igib" : "mag-igib", pills: ["spoken variant", "root: káwus"], wolffHw: "káwus", fromWolff: Boolean(ctx.preferWolff) };
+    }
+    // 18b. Additional contextual guards audited across all 415 books & 5,000 cards
+    if (rawCleanLow === "amen" && !/\b(admit|confess|wrong|mistake)\b/i.test(enLower)) {
+      return { word: rawTok, pos: POS_INFO.interjection, en: "amen / so be it", tl: "amen / siya nawa", pills: ["prayer closing"] };
+    }
+    if (foldTok === "mata" && !/\b(estimate|inspect|measurement)\b/i.test(enLower)) {
+      const isVerb = /^(mu|mi|ni|mag|nag|pag|na|ma|gi|ayaw|dili|wala|sayu)$/.test(prevFold) || /\b(wake|woke|awake)\b/i.test(enLower);
+      return { word: rawTok, pos: isVerb ? POS_INFO.verb : POS_INFO.noun, en: isVerb ? "wake up / awaken" : "eye", tl: isVerb ? "gumising" : "mata", pills: [isVerb ? "verb" : "body part"], wolffHw: "mata", fromWolff: Boolean(ctx.preferWolff) };
+    }
+    if (foldTok === "dahun" && !/^(mu|mi|ni|mag|nag)$/.test(prevFold) && !/\bgrow leaves\b/i.test(enLower)) {
+      return { word: rawTok, pos: POS_INFO.noun, en: "leaf", tl: "dahon", pills: ["plant part"], wolffHw: "dáhun", fromWolff: Boolean(ctx.preferWolff) };
+    }
+    if (foldTok === "langaw" && !/^(mu|mi|ni|mag|nag|gi)$/.test(prevFold) && !/\bswarm\b/i.test(enLower)) {
+      return { word: rawTok, pos: POS_INFO.noun, en: "housefly / fly", tl: "langaw", pills: ["insect"], wolffHw: "lángaw", fromWolff: Boolean(ctx.preferWolff) };
+    }
+    if (foldTok === "init" && !/^(gi|nag|mag)$/.test(prevFold) && !/\bexpose\b/i.test(enLower)) {
+      const isNoun = /^(ug|og|ang|sa)$/.test(prevFold) && !/^(nga|kaayu|pa|na)$/.test(nextFold);
+      return { word: rawTok, pos: isNoun ? POS_INFO.noun : POS_INFO.adjective, en: isNoun ? "heat / warmth" : "hot / warm", tl: isNoun ? "init" : "mainit", pills: [isNoun ? "noun" : "adjective"], wolffHw: "ínit", fromWolff: Boolean(ctx.preferWolff) };
+    }
+    if (foldTok === "laag" && !/\b(roving|aimless)\b/i.test(enLower) && (/^(ug|og|mag|nag|mu|mi|ni|pag)$/.test(prevFold) || /\b(stroll|wander|hang out|go out)\b/i.test(enLower))) {
+      return { word: rawTok, pos: POS_INFO.verb, en: "stroll / wander / go out for leisure", tl: "mamasyal / gumala", pills: ["root: láag"], wolffHw: "láag", fromWolff: Boolean(ctx.preferWolff) };
+    }
+    if (/^(waswas|waswasan|giwaswasan|nagwaswas|magwaswas|pagwaswas)$/.test(foldTok) && !/\brip off\b/i.test(enLower)) {
+      const isPast = /^(gi|nag)/.test(foldTok);
+      return { word: rawTok, pos: POS_INFO.verb, en: isPast ? "rinsed (laundry / clothes)" : "rinse (laundry / clothes)", tl: isPast ? "binanlawan" : "banlawan", pills: ["root: waswas"], wolffHw: "waswas", fromWolff: Boolean(ctx.preferWolff) };
+    }
+    if (/^(nagkawaykaway|magkawaykaway|nagkaway-kaway|mikaway|nikaway|nagkaway)$/.test(foldTok) && !/\btentacle\b/i.test(enLower)) {
+      return { word: rawTok, pos: POS_INFO.verb, en: "waving / swaying back and forth", tl: "kumakaway / sumasayaw sa hangin", pills: ["root: kaway"], wolffHw: "kaway", fromWolff: Boolean(ctx.preferWolff) };
+    }
+    if (/^(mapa-uswag|mapauswag|pag-uswag|paguswag|miuswag|niuswag|muuswag|nauswag|uswag)$/.test(foldTok) && !/\bupstairs\b/i.test(enLower)) {
+      const isNoun = foldTok.startsWith("pag");
+      return { word: rawTok, pos: isNoun ? POS_INFO.noun : POS_INFO.verb, en: isNoun ? "progress / advancement / development" : "progress / advance / improve", tl: isNoun ? "pag-unlad" : "umunlad / paunlarin", pills: ["root: uswag"], wolffHw: "uswag", fromWolff: Boolean(ctx.preferWolff) };
+    }
+    if (/^(naghiwa|gihiwa|maghiwa|hiwaun|hiwaa|paghiwa)$/.test(foldTok) && !/\b(emotion|feelings|heart)\b/i.test(enLower)) {
+      const isPast = /^(nag|gi)/.test(foldTok);
+      const isNoun = foldTok.startsWith("pag");
+      return { word: rawTok, pos: isNoun ? POS_INFO.noun : POS_INFO.verb, en: isNoun ? "slicing / cutting into pieces" : isPast ? "sliced / cut into pieces" : "slice / cut into pieces", tl: isNoun ? "paghiwa" : isPast ? "hiniwa / naghiwa" : "hiwain", pills: ["root: híwà"], wolffHw: "híwà", fromWolff: Boolean(ctx.preferWolff) };
+    }
+    if (foldTok === "bawug" && !/\bwidow\b/i.test(enLower)) {
+      return { word: rawTok, pos: POS_INFO.adjective, en: "curved / bent / arched", tl: "kurba / baluktot", pills: ["root: báwug"], wolffHw: "báwug", fromWolff: Boolean(ctx.preferWolff) };
+    }
+    if ((foldTok === "kaadlaw" || foldTok === "adlawng") && (prevFold === "usa" || /^(duminggu|lunis|martis|mirkulis|huwibis|birnis|sabadu|natawhan)$/.test(nextFold) || /\b(day|birthday)\b/i.test(enLower))) {
+      return { word: rawTok, pos: POS_INFO.noun, en: foldTok === "adlawng" ? "day (+ linker -ng)" : "day (ka + adlaw)", tl: "araw", pills: ["root: adlaw"], wolffHw: "adlaw", fromWolff: Boolean(ctx.preferWolff) };
+    }
+    if (foldTok === "balaw" && /\b(himungaan|manuk|hiniktan|sunuy|hen|rooster|chicken|feather|plumage)\b/i.test(fullStoryCtx)) {
+      return { word: rawTok, pos: POS_INFO.adjective, en: "yellowish-brown / buff-colored (chicken plumage)", tl: "kulay-balaw (manok)", pills: ["fowl color"], wolffHw: "bálaw", fromWolff: Boolean(ctx.preferWolff) };
+    }
+    if (foldTok === "sulud" && !/\bsent into a game\b/i.test(enLower)) {
+      const isVerb = /^(mu|mi|ni|mag|nag|pag|ayaw)$/.test(prevFold) || nextFold === "sa" && wordIdx === 0;
+      return { word: rawTok, pos: isVerb ? POS_INFO.verb : POS_INFO.noun, en: isVerb ? "enter / go inside" : "inside / within / contents", tl: isVerb ? "pumasok" : "loob / laman", pills: [isVerb ? "verb" : "location / noun"], wolffHw: "sulúd", fromWolff: Boolean(ctx.preferWolff) };
+    }
+    if (foldTok === "palibut" && /^(sa|ang|mga|iyang|atung|amung|ilang|nindut|limpyu)$/.test(prevFold)) {
+      return { word: rawTok, pos: POS_INFO.noun, en: "surroundings / environment / neighborhood", tl: "kapaligiran", pills: ["root: líbut"], wolffHw: "líbut", fromWolff: Boolean(ctx.preferWolff) };
+    }
+
+    // 19. High-frequency book & app contextual traps (nalípay, nakítà, nahímò, moadto, nagawas, ulan-úlan, dúwà, sáyaw, láwas, tábang, lámas, salída, dápat, masúta, kawatan, lakaw, sington)
+    if (foldTok === "nalipay" || foldTok === "malipay") {
+      const isPast = foldTok.startsWith("na");
+      return {
+        word: rawTok,
+        pos: POS_INFO.verb,
+        en: isPast ? "felt happy / rejoiced / was glad" : "will be happy / rejoice / be glad",
+        tl: isPast ? "natuwa / nasiyahan" : "matutuwa / masisiyahan",
+        pills: [isPast ? "past / state" : "future / state", "root: lípay"],
+        wolffHw: "lípay",
+        fromWolff: Boolean(ctx.preferWolff),
+      };
+    }
+    if (foldTok === "nakita" || foldTok === "makita") {
+      const isPast = foldTok.startsWith("na");
+      return {
+        word: rawTok,
+        pos: POS_INFO.verb,
+        en: isPast ? "saw / was seen / found" : "can see / will be seen / visible",
+        tl: isPast ? "nakita" : "makikita",
+        pills: [isPast ? "past / potential" : "potential / future", "root: kítà"],
+        wolffHw: "kítà",
+        fromWolff: Boolean(ctx.preferWolff),
+      };
+    }
+    if (foldTok === "nahimu" || foldTok === "mahimu") {
+      const isPast = foldTok.startsWith("na");
+      return {
+        word: rawTok,
+        pos: POS_INFO.verb,
+        en: isPast ? "became / was made / happened" : "can / may / will become / is possible",
+        tl: isPast ? "naging / nagawa" : "maaari / magiging",
+        pills: [isPast ? "past" : "potential / future", "root: hímu"],
+        wolffHw: "hímu",
+        fromWolff: Boolean(ctx.preferWolff),
+      };
+    }
+    if (foldTok === "muadtu" || foldTok === "miadtu" || (foldTok === "niadtu" && !/\b(that|back then|ago|when)\b/i.test(enLower) && (/^(siya|sila|kami|kita|aku|ku|ka|ikaw|si|sa|sila|ang)$/.test(prevFold) || /^(siya|sila|kami|kita|aku|ku|ka|si|sa|didtu|ngadtu)$/.test(nextFold)))) {
+      const isPast = foldTok.startsWith("mi") || foldTok.startsWith("ni");
+      return {
+        word: rawTok,
+        pos: POS_INFO.verb,
+        en: isPast ? "went (to a place)" : "will go / goes (to a place)",
+        tl: isPast ? "pumunta" : "pupunta",
+        pills: ["doer focus", isPast ? "past" : "future", "root: adtu"],
+        wolffHw: "adtu",
+        fromWolff: Boolean(ctx.preferWolff),
+      };
+    }
+    if (foldTok === "nagawas") {
+      return {
+        word: rawTok,
+        pos: POS_INFO.verb,
+        en: "came out / emerged / went out",
+        tl: "lumabas",
+        pills: ["past", "root: gawás"],
+        wolffHw: "gawás",
+        fromWolff: Boolean(ctx.preferWolff),
+      };
+    }
+    if ((foldTok === "ulan-ulan" || foldTok === "uwan-uwan") && !/\bfish\b/i.test(enLower)) {
+      return {
+        word: rawTok,
+        pos: POS_INFO.noun,
+        en: "light rain / drizzle / little rain",
+        tl: "ambon / ulan-ulan",
+        pills: ["reduplicated", "root: ulán"],
+        wolffHw: "ulán",
+        fromWolff: Boolean(ctx.preferWolff),
+      };
+    }
+    if (/^(duwa|dula|nagduwa|magduwa|muduwa|niduwa|miduwa|makigduwa|nakigduwa|nagdula|magdula|mudula|nidula|midula|makigdula|nakigdula)$/.test(foldTok) && !/\b(gambl|shy animal|pull something on)\b/i.test(enLower)) {
+      const isPast = /^(nag|ni|mi|nakig)/.test(foldTok);
+      const isNoun = (foldTok === "duwa" || foldTok === "dula") && /^(ang|sa|mga|ug|og|usa|iyang|akung|imung|atung|amung|ilang)$/.test(prevFold) && !/^(mu|mi|ni|mag|nag|pag|makig|nakig)$/.test(prevFold);
+      return {
+        word: rawTok,
+        pos: isNoun ? POS_INFO.noun : POS_INFO.verb,
+        en: isNoun ? "game / play" : isPast ? "played / is playing" : "play / play a game",
+        tl: isNoun ? "laro" : isPast ? "naglaro / naglalaro" : "maglaro",
+        pills: [foldTok.includes("w") ? "spoken l→w" : isNoun ? "noun" : "verb", "root: dúlà"],
+        wolffHw: "dúlà",
+        fromWolff: Boolean(ctx.preferWolff),
+      };
+    }
+    if (/^(nisayaw|misayaw|musayaw|nagsayaw|magsayaw|isayaw|sayaw)$/.test(foldTok) && !/\b(swift|collocalia|bird)\b/i.test(enLower)) {
+      const isPast = /^(ni|mi|nag)/.test(foldTok);
+      const isNoun = foldTok === "sayaw" && /^(ang|sa|mga|usa|iyang|akung|imung)$/.test(prevFold);
+      return {
+        word: rawTok,
+        pos: isNoun ? POS_INFO.noun : POS_INFO.verb,
+        en: isNoun ? "dance" : isPast ? "danced / is dancing" : "dance",
+        tl: isNoun ? "sayaw" : isPast ? "sumayaw" : "sumayaw",
+        pills: ["root: sayáw"],
+        wolffHw: "sayáw",
+        fromWolff: Boolean(ctx.preferWolff),
+      };
+    }
+    if (foldTok === "lawas" && !/\b(internode|plant stem|node)\b/i.test(enLower)) {
+      return {
+        word: rawTok,
+        pos: POS_INFO.noun,
+        en: "body (of a person or animal)",
+        tl: "katawan",
+        pills: ["noun"],
+        wolffHw: "lawas",
+        fromWolff: Boolean(ctx.preferWolff),
+      };
+    }
+    if (foldTok === "tabang" && !/\b(gaff|fishhook|fishline)\b/i.test(enLower)) {
+      const isNoun = /^(ang|sa|mga|ug|og|daku|dakug|gamay|usa|iyang|akung|imung|walay|way|may|naay)$/.test(prevFold);
+      return {
+        word: rawTok,
+        pos: isNoun ? POS_INFO.noun : POS_INFO.verb,
+        en: isNoun ? "help / assistance / aid" : "help / assist / give a hand",
+        tl: "tulong",
+        pills: [isNoun ? "noun" : "verb / noun"],
+        wolffHw: "tabáng",
+        fromWolff: Boolean(ctx.preferWolff),
+      };
+    }
+    if (foldTok === "lamas" && !/\b(rinse|wash)\b/i.test(enLower)) {
+      return {
+        word: rawTok,
+        pos: POS_INFO.noun,
+        en: "spices / seasoning / ingredients",
+        tl: "pampalasa / rekado",
+        pills: ["cooking"],
+        wolffHw: "lamas",
+        fromWolff: Boolean(ctx.preferWolff),
+      };
+    }
+    if (foldTok === "salida" && !/\b(brisk|sales)\b/i.test(enLower)) {
+      return {
+        word: rawTok,
+        pos: POS_INFO.noun,
+        en: "show / movie / screening / performance",
+        tl: "palabas",
+        pills: ["noun"],
+        wolffHw: "salída₁",
+        fromWolff: Boolean(ctx.preferWolff),
+      };
+    }
+    if (foldTok === "dapat" && !/\b(touch|contact|apply|material|house)\b/i.test(enLower) && (/^(dili|di|ka|ikaw|aku|ku|siya|kami|kita|kamu|sila|nga|ang|kay|nga)$/.test(prevFold) || /^(nga|ma|na|mu|mi|ni|mag|nag|buhat|himu|amping|tuun|kaun|paminaw|dili)$/.test(nextFold) || /\b(should|must|ought)\b/i.test(enLower))) {
+      return {
+        word: rawTok,
+        pos: POS_INFO.adverb,
+        en: "should / ought to / must",
+        tl: "dapat",
+        pills: ["obligation / advice"],
+      };
+    }
+    if (/^(masuta|nasuta|gisuta|sutaun|sutaa|pagsuta)$/.test(foldTok) && !/\bgroom\b/i.test(enLower)) {
+      const isPast = /^(na|gi)/.test(foldTok);
+      const isNoun = foldTok.startsWith("pag");
+      return {
+        word: rawTok,
+        pos: isNoun ? POS_INFO.noun : POS_INFO.verb,
+        en: isNoun ? "verification / finding out" : isPast ? "verified / ascertained / found out" : "ascertain / verify / determine",
+        tl: isNoun ? "pagtiyak / pag-alam" : isPast ? "natiyak / napag-alaman" : "tiyakin / alamin",
+        pills: ["root: sútà"],
+        wolffHw: "sútà",
+        fromWolff: Boolean(ctx.preferWolff),
+      };
+    }
+    if (foldTok === "kawatan" && (/^(ang|mga|sa|ug|og|ka|usa|duha|tulu|walay|way|may|naay|adunay|dunay|kining|kanang|kadtung)$/.test(prevFold) || /\b(thief|thieves|burglar|robber)\b/i.test(enLower))) {
+      return {
+        word: rawTok,
+        pos: POS_INFO.noun,
+        en: "thief / burglar",
+        tl: "magnanakaw",
+        pills: ["root: káwat"],
+        wolffHw: "káwat",
+        fromWolff: Boolean(ctx.preferWolff),
+      };
+    }
+    if (foldTok === "lakaw" && (/^(mu|mi|ni|mag|nag|pag|ayaw|gustu|ganahan|pwidi|puidi|dili|di)$/.test(prevFold) || /\b(walk|leave|go)\b/i.test(enLower))) {
+      return {
+        word: rawTok,
+        pos: POS_INFO.verb,
+        en: "walk / leave / go",
+        tl: "lumakad / umalis",
+        pills: ["t↔w variant of lakát"],
+        wolffHw: "lakaw",
+        fromWolff: Boolean(ctx.preferWolff),
+      };
+    }
+    if (/^(singtun|gisingut|nagsingut|magsingut|pagsingut)$/.test(foldTok)) {
+      const isPast = /^(gi|nag)/.test(foldTok);
+      return {
+        word: rawTok,
+        pos: POS_INFO.verb,
+        en: isPast ? "sweated / is sweating" : "sweat / perspire",
+        tl: isPast ? "pinawisan" : "pawisan",
+        pills: ["root: singút"],
+        wolffHw: "singút",
+        fromWolff: Boolean(ctx.preferWolff),
+      };
+    }
+
+    // 20. Full 415-book contextual & spoken-Cebuano audit fixes
+    // Single-letter multiple-choice quiz labels (a., b., c., d.) must not match random Wolff affixes like pan-
+    if (/^[a-d]$/i.test(rawCleanLow) && /\b(pangutana|question|letter|circle|pilii|tubag|answer|direction)\b/i.test(fullStoryCtx)) {
+      return {
+        word: rawTok,
+        pos: POS_INFO.particle,
+        en: `choice ${rawCleanLow.toUpperCase()} (multiple-choice label)`,
+        tl: `pagpipilian ${rawCleanLow.toUpperCase()}`,
+        pills: ["quiz option"],
+      };
+    }
+    // dágan (spoken l-deletion of dalágan = run)
+    if (/^(dagan|mudagan|midagan|nidagan|nagdagan|magdagan|nadagan|pagdagan|makadagan|nakadagan|dagana|daganan|nagadagan)$/.test(foldTok)) {
+      const isPast = /^(mi|ni|nag|na|naka)/.test(foldTok);
+      const isNoun = foldTok.startsWith("pag");
+      return {
+        word: rawTok,
+        pos: isNoun ? POS_INFO.noun : POS_INFO.verb,
+        en: isNoun ? "running" : isPast ? "ran / is running" : "run / will run",
+        tl: isNoun ? "pagtakbo" : isPast ? "tumakbo / tumatakbo" : "tumakbo / tatakbo",
+        pills: ["spoken l-elision", "root: dalágan"],
+        wolffHw: "dalágan",
+        fromWolff: Boolean(ctx.preferWolff),
+      };
+    }
+    // kaugalíngon / kaugalíngong ("self / oneself / own", NOT ugáling ". = gánì"!)
+    if (foldTok === "kaugalingun" || foldTok === "kaugalingung") {
+      return {
+        word: rawTok,
+        pos: foldTok.endsWith("g") ? POS_INFO.adjective : POS_INFO.noun,
+        en: foldTok.endsWith("g") ? "own / personal (+ linker)" : "self / oneself / own",
+        tl: foldTok.endsWith("g") ? "sariling" : "sarili",
+        pills: [foldTok.endsWith("g") ? "kaugalíngun + -g" : "reflexive / possessive"],
+        wolffHw: "kaugalíngun",
+        fromWolff: Boolean(ctx.preferWolff),
+      };
+    }
+    if (foldTok === "ugaling") {
+      return {
+        word: rawTok,
+        pos: POS_INFO.particle,
+        en: "however / in case / if by chance / indeed",
+        tl: "gayunman / sakali / nga",
+        pills: ["particle"],
+        wolffHw: "ugáling",
+        fromWolff: Boolean(ctx.preferWolff),
+      };
+    }
+    // pamaagi ("way / method / means", NOT báag "become embers"!)
+    if (foldTok === "pamaagi" || foldTok === "pamaaging") {
+      return {
+        word: rawTok,
+        pos: POS_INFO.noun,
+        en: "way / method / means",
+        tl: "paraan",
+        pills: ["root: ági"],
+        wolffHw: "ági",
+        fromWolff: Boolean(ctx.preferWolff),
+      };
+    }
+    // pasaylo ("forgive / pardon", NOT saylu "pass by beyond somewhere"!)
+    if (/^(pasaylu|pasaylua|pasayluun|pasaylui|gipasaylu|nagpasaylu|magpasaylu|pagpasaylu|mapasaylu|napasaylu|makapasaylu|nakapasaylu)$/.test(foldTok)) {
+      const isPast = /^(gi|nag|na)/.test(foldTok);
+      const isNoun = foldTok.startsWith("pag") || (foldTok === "pasaylu" && /^(ang|sa|ug|og|iyang|akung|imung)$/.test(prevFold));
+      return {
+        word: rawTok,
+        pos: isNoun ? POS_INFO.noun : POS_INFO.verb,
+        en: isNoun ? "forgiveness / pardon" : isPast ? "forgave / was forgiven" : "forgive / pardon",
+        tl: isNoun ? "pagpapatawad" : isPast ? "pinatawad / nagpatawad" : "patawarin / magpatawad",
+        pills: ["root: pasaylo"],
+        wolffHw: "pasaylu",
+        fromWolff: Boolean(ctx.preferWolff),
+      };
+    }
+    // pakítà ("show / display / reveal", NOT kita "we, us"!)
+    if (/^(pakita|nagpakita|magpakita|gipakita|ipakita|pagpakita|makapakita|nakapakita|mipakita|nipakita|mupakita|pakit-a|pakit-un|pakit-i|gipakit-an)$/.test(foldTok)) {
+      const isPast = /^(nag|gi|naka|mi|ni)/.test(foldTok);
+      const isNoun = foldTok.startsWith("pag");
+      return {
+        word: rawTok,
+        pos: isNoun ? POS_INFO.noun : POS_INFO.verb,
+        en: isNoun ? "showing / displaying" : isPast ? "showed / displayed / revealed" : "show / display / reveal",
+        tl: isNoun ? "pagpapakita" : isPast ? "ipinakita / nagpakita" : "ipakita / magpakita",
+        pills: ["causative", "root: kítà"],
+        wolffHw: "kítà",
+        fromWolff: Boolean(ctx.preferWolff),
+      };
+    }
+    // panggà ("love dearly / cherish / beloved", NOT ga "short for sangga"!)
+    if (/^(pangga|gipangga|pagpangga|pinangga|nagpangga|magpangga|panggaun|panggaa|mapanggaun)$/.test(foldTok)) {
+      const isNoun = foldTok.startsWith("pag");
+      const isAdj = foldTok === "pinangga" || foldTok === "mapanggaun";
+      return {
+        word: rawTok,
+        pos: isNoun ? POS_INFO.noun : isAdj ? POS_INFO.adjective : POS_INFO.verb,
+        en: isNoun ? "deep love / tender care / affection" : foldTok === "pinangga" ? "beloved / dearly loved / cherished" : foldTok === "mapanggaun" ? "loving / affectionate / caring" : foldTok.startsWith("gi") || foldTok.startsWith("nag") ? "loved dearly / cherished" : "love dearly / cherish",
+        tl: isNoun ? "pagmamahal / pag-aaruga" : foldTok === "pinangga" ? "minamahal" : foldTok === "mapanggaun" ? "mapagmahal" : "mahalin nang labis",
+        pills: ["root: panggà"],
+        wolffHw: "panggà",
+        fromWolff: Boolean(ctx.preferWolff),
+      };
+    }
+    // tan-aw ("look at / watch / see", NOT idiomatic "wait and see what turns out"!)
+    if (/^(tan-aw|tan-awa|tan-awun|tan-awi|gitan-aw|nagtan-aw|magtan-aw|nagatan-aw|mitan-aw|nitan-aw|mutan-aw|pagtan-aw|makatan-aw|nakatan-aw)$/.test(foldTok) && !/\bwait and see\b/i.test(enLower)) {
+      const isPast = /^(gi|nag|mi|ni|naka)/.test(foldTok);
+      const isNoun = foldTok.startsWith("pag");
+      return {
+        word: rawTok,
+        pos: isNoun ? POS_INFO.noun : POS_INFO.verb,
+        en: isNoun ? "looking / watching / view" : isPast ? "looked at / watched / saw" : "look at / watch / see",
+        tl: isNoun ? "pagtingin / panonood" : isPast ? "tumingin / nanood / tiningnan" : "tingnan / manood",
+        pills: ["root: tan-aw"],
+        wolffHw: "tan-aw",
+        fromWolff: Boolean(ctx.preferWolff),
+      };
+    }
+    // unsang / naunsa / maunsa ("what / what happened", NOT bare "interrogative"!)
+    if (foldTok === "unsang" || foldTok === "naunsa" || foldTok === "maunsa") {
+      return {
+        word: rawTok,
+        pos: foldTok === "unsang" ? POS_INFO.pronoun : POS_INFO.verb,
+        en: foldTok === "unsang" ? "what / which (+ linker -ng)" : foldTok === "naunsa" ? "what happened / what became of" : "what will happen to",
+        tl: foldTok === "unsang" ? "anong" : foldTok === "naunsa" ? "anong nangyari" : "anong mangyayari",
+        pills: ["question word", "root: unsa"],
+        wolffHw: "unsa",
+        fromWolff: Boolean(ctx.preferWolff),
+      };
+    }
+    // sakto / saktong ("correct / right / exact / enough", NOT "short for iksaktu"!)
+    if (foldTok === "saktu" || foldTok === "saktung") {
+      return {
+        word: rawTok,
+        pos: POS_INFO.adjective,
+        en: foldTok.endsWith("g") ? "correct / right / proper / exact (+ linker)" : "correct / right / exact / enough",
+        tl: foldTok.endsWith("g") ? "tamang / wastong" : "tama / eksakto / sapat",
+        pills: ["Spanish loanword", "root: iksaktu"],
+        wolffHw: "iksaktu",
+        fromWolff: Boolean(ctx.preferWolff),
+      };
+    }
+    // tika / gud / ron / nata
+    if (foldTok === "tika") {
+      return { word: rawTok, pos: POS_INFO.pronoun, en: "I ... you (subject 'I' + object 'you')", tl: "kita (ako sa iyo)", pills: ["ta + ikaw", "pronoun"] };
+    }
+    if (foldTok === "gud") {
+      return { word: rawTok, pos: POS_INFO.particle, en: "really / indeed / after all (emphatic particle)", tl: "talaga / nga / naman", pills: ["emphatic particle"] };
+    }
+    if (foldTok === "run" && !/\b(run|running)\b/i.test(enLower)) {
+      return { word: rawTok, pos: POS_INFO.adverb, en: "now / today (short for karon)", tl: "ngayon", pills: ["colloquial for karun"], wolffHw: "karun", fromWolff: Boolean(ctx.preferWolff) };
+    }
+    if (foldTok === "nata" && !/\b(wish|hope|coconut gel)\b/i.test(enLower)) {
+      return { word: rawTok, pos: POS_INFO.contraction, en: "already + we / let's ... now (na + ta)", tl: "na tayo", pills: ["na + ta", "contraction"] };
+    }
+    // kabáhin ("about / regarding / concerning")
+    if (foldTok === "kabahin" && !/\b(share|partner|portion|inheritance)\b/i.test(enLower)) {
+      return { word: rawTok, pos: POS_INFO.preposition, en: "about / regarding / concerning", tl: "tungkol sa", pills: ["preposition"], wolffHw: "báhin", fromWolff: Boolean(ctx.preferWolff) };
+    }
+    // pag-usab ("again / once more", NOT "and"!)
+    if (foldTok === "pag-usab" || foldTok === "pagusab") {
+      return { word: rawTok, pos: POS_INFO.adverb, en: "again / once more / changing", tl: "muli / ulit", pills: ["root: usáb"], wolffHw: "usáb", fromWolff: Boolean(ctx.preferWolff) };
+    }
+    // babáye / babáyi / baye ("woman / girl / female", NOT "female animal or plant"!)
+    if (foldTok === "babayi" || foldTok === "babaying" || foldTok === "bayi") {
+      return { word: rawTok, pos: POS_INFO.noun, en: foldTok.endsWith("g") ? "female / woman / girl (+ linker)" : "woman / girl / female", tl: "babae", pills: ["noun"], wolffHw: "babáyi", fromWolff: Boolean(ctx.preferWolff) };
+    }
+    if (foldTok === "gak") {
+      return { word: rawTok, pos: POS_INFO.interjection, en: "croak (sound of a frog)", tl: "kokak (tunog ng palaka)", pills: ["sound effect"] };
+    }
+    if (foldTok === "tukk") {
+      return { word: rawTok, pos: POS_INFO.interjection, en: "knock / cluck / crunch (sound effect)", tl: "tunog ng katok / kagat", pills: ["sound effect"] };
+    }
+    if (foldTok === "rin" && !/\b(reign|rain)\b/i.test(enLower)) {
+      return { word: rawTok, pos: POS_INFO.particle, en: "also / too (Tagalog)", tl: "rin / din", pills: ["Tagalog"] };
+    }
+    // mahadlok / nahadlok ("be afraid / scared", NOT "scare someone"!)
+    if (foldTok === "mahadluk" || foldTok === "nahadluk") {
+      const isPast = foldTok.startsWith("na");
+      return { word: rawTok, pos: POS_INFO.verb, en: isPast ? "was afraid / got scared" : "be afraid / get scared", tl: isPast ? "natakot" : "matakot", pills: [isPast ? "past / state" : "future / state", "root: hadluk"], wolffHw: "hadluk", fromWolff: Boolean(ctx.preferWolff) };
+    }
+    // andam ("ready / prepared / prepare", NOT "preparation for a banquet"!)
+    if (/^(andam|nag-andam|mag-andam|giandam|pag-andam|andama|andamun|naandam|maandam)$/.test(foldTok)) {
+      const isPast = /^(nag|gi|na)/.test(foldTok);
+      const isNoun = foldTok.startsWith("pag");
+      const isAdj = foldTok === "andam" && !/^(mu|mi|ni|mag|nag|pag)$/.test(prevFold);
+      return {
+        word: rawTok,
+        pos: isNoun ? POS_INFO.noun : isAdj ? POS_INFO.adjective : POS_INFO.verb,
+        en: isNoun ? "preparation / preparing" : isAdj ? "ready / prepared" : isPast ? "prepared / got ready" : "prepare / get ready",
+        tl: isNoun ? "paghahanda" : isAdj ? "handa" : isPast ? "naghanda / inihanda" : "maghanda / ihanda",
+        pills: ["root: andam"],
+        wolffHw: "andam",
+        fromWolff: Boolean(ctx.preferWolff),
+      };
+    }
+    // umahan ("farm / field")
+    if (foldTok === "umahan") {
+      return { word: rawTok, pos: POS_INFO.noun, en: "farm / agricultural field", tl: "bukid / sakahan", pills: ["root: umá"], wolffHw: "umá", fromWolff: Boolean(ctx.preferWolff) };
+    }
+    // tabánog, sanínà, parého, amígas, kalsáda, tsinélas, sarado/gisirádo
+    if (foldTok === "tabanug") {
+      return { word: rawTok, pos: POS_INFO.noun, en: "kite", tl: "saranggola", pills: ["toy / noun"], wolffHw: "tabánug", fromWolff: Boolean(ctx.preferWolff) };
+    }
+    if (foldTok === "sanina" || foldTok === "sinina") {
+      return { word: rawTok, pos: POS_INFO.noun, en: "clothes / shirt / dress", tl: "damit", pills: ["noun"], wolffHw: "sinínà", fromWolff: Boolean(ctx.preferWolff) };
+    }
+    if (foldTok === "parihu" || foldTok === "parihas" || foldTok === "pariha") {
+      return { word: rawTok, pos: POS_INFO.adjective, en: "same / alike / equal / both", tl: "pareho / magkatulad", pills: ["Spanish loanword"], wolffHw: "paríhu", fromWolff: Boolean(ctx.preferWolff) };
+    }
+    if (foldTok === "amigas" || foldTok === "ulmigas" || foldTok === "hulmigas") {
+      return { word: rawTok, pos: POS_INFO.noun, en: "ant", tl: "langgam", pills: ["insect"], wolffHw: "hulmígas", fromWolff: Boolean(ctx.preferWolff) };
+    }
+    if (foldTok === "kalsada" || foldTok === "karsada") {
+      return { word: rawTok, pos: POS_INFO.noun, en: "street / road", tl: "kalsada / daan", pills: ["Spanish loanword"], wolffHw: "karsáda", fromWolff: Boolean(ctx.preferWolff) };
+    }
+    if (foldTok === "tsinilas" || foldTok === "sinilas") {
+      return { word: rawTok, pos: POS_INFO.noun, en: "slippers / flip-flops", tl: "tsinelas", pills: ["Spanish loanword"], wolffHw: "sinílas", fromWolff: Boolean(ctx.preferWolff) };
+    }
+    if (/^(saradu|siradu|gisiradu|isiradu|nagsiradu|magsiradu|nasiradu|masiradu)$/.test(foldTok)) {
+      const isPast = /^(gi|nag|na)/.test(foldTok);
+      const isAdj = foldTok === "saradu" || foldTok === "siradu";
+      return { word: rawTok, pos: isAdj ? POS_INFO.adjective : POS_INFO.verb, en: isAdj ? "closed / shut" : isPast ? "closed / shut" : "close / shut", tl: isAdj ? "sarado" : isPast ? "isinara" : "isara", pills: ["Spanish loanword"], wolffHw: "sira", fromWolff: Boolean(ctx.preferWolff) };
+    }
+    // nakapuntos / puntos, karakter, pancit, gipasulod, nasudnon(g), kámay, atubángan, gabíe
+    if ((foldTok === "nakapuntus" || foldTok === "makapuntus" || foldTok === "puntus") && !/\bmahjong\b/i.test(enLower)) {
+      const isVerb = foldTok.startsWith("naka") || foldTok.startsWith("maka");
+      return { word: rawTok, pos: isVerb ? POS_INFO.verb : POS_INFO.noun, en: foldTok === "nakapuntus" ? "scored a point" : foldTok === "makapuntus" ? "can score a point" : "point / score", tl: isVerb ? "nakapuntos / makapuntos" : "puntos", pills: ["sports / game"], wolffHw: "puntus", fromWolff: Boolean(ctx.preferWolff) };
+    }
+    if (foldTok === "karaktir" && !/\bmahjong\b/i.test(enLower)) {
+      return { word: rawTok, pos: POS_INFO.noun, en: "character (in a story) / personal character", tl: "tauhan / karakter", pills: ["noun"] };
+    }
+    if (foldTok === "pancit" || foldTok === "pansit") {
+      return { word: rawTok, pos: POS_INFO.noun, en: "pancit / Filipino stir-fried noodles", tl: "pansit", pills: ["Filipino dish"], wolffHw: "pansit", fromWolff: Boolean(ctx.preferWolff) };
+    }
+    if (/^(gipasulud|ipasulud|pasulud|nasulud|masulud|misulud|nisulud|musulud|nagsulud|magsulud)$/.test(foldTok) && !/\bgame\b/i.test(enLower)) {
+      const isCaus = foldTok.includes("pasulud");
+      const isPast = /^(gi|na|mi|ni|nag)/.test(foldTok);
+      return {
+        word: rawTok,
+        pos: POS_INFO.verb,
+        en: isCaus ? (isPast ? "let in / sent inside / brought inside" : "let in / send inside / put inside") : isPast ? "entered / went inside / fit inside" : "enter / go inside / fit inside",
+        tl: isCaus ? (isPast ? "pinapasok / ipinasok" : "papasukin / ipasok") : isPast ? "pumasok" : "pumasok",
+        pills: [isCaus ? "causative" : "verb", "root: sulúd"],
+        wolffHw: "sulúd",
+        fromWolff: Boolean(ctx.preferWolff),
+      };
+    }
+    if (foldTok === "nasudnun" || foldTok === "nasudnung") {
+      return { word: rawTok, pos: POS_INFO.adjective, en: foldTok.endsWith("g") ? "national (+ linker)" : "national", tl: foldTok.endsWith("g") ? "pambansang" : "pambansa", pills: ["root: násud"], wolffHw: "násud", fromWolff: Boolean(ctx.preferWolff) };
+    }
+    if (foldTok === "kamay" && /\b(sugar|sweet|muscovado|tam-is|tubo|sugarcane|kalamay|coffee|kape|biko)\b/i.test(fullStoryCtx)) {
+      return { word: rawTok, pos: POS_INFO.noun, en: "brown sugar / muscovado sugar", tl: "asukal na pula / maskobado", pills: ["food / ingredient"], wolffHw: "kamay", fromWolff: Boolean(ctx.preferWolff) };
+    }
+    if (foldTok === "atubangan") {
+      return { word: rawTok, pos: POS_INFO.noun, en: "front / in front of / presence", tl: "harapan", pills: ["location", "root: atúbang"], wolffHw: "atúbang", fromWolff: Boolean(ctx.preferWolff) };
+    }
+    if (foldTok === "gabii" && !/\bgood evening\b/i.test(enLower)) {
+      return { word: rawTok, pos: POS_INFO.noun, en: "night / evening", tl: "gabi", pills: ["time of day"], wolffHw: "gabíi", fromWolff: Boolean(ctx.preferWolff) };
+    }
+    // Apostrophe contractions siya'g, níya'g & regional/book words
+    if (rawCleanLow === "siya'g" || rawCleanLow === "siya’g") {
+      return { word: rawTok, pos: POS_INFO.contraction, en: "he / she + a / some (siya + ug)", tl: "siya ng", pills: ["siya + ug"] };
+    }
+    if (rawCleanLow === "niya'g" || rawCleanLow === "niya’g") {
+      return { word: rawTok, pos: POS_INFO.contraction, en: "by him / her + a / some (niya + ug)", tl: "niya ng", pills: ["niya + ug"] };
+    }
+    if (foldTok === "panginabuhian") {
+      return { word: rawTok, pos: POS_INFO.noun, en: "livelihood / means of living", tl: "kabuhayan", pills: ["root: búhì"], wolffHw: "búhì", fromWolff: Boolean(ctx.preferWolff) };
+    }
+    if (foldTok === "katagibarangay") {
+      return { word: rawTok, pos: POS_INFO.noun, en: "fellow barangay residents / neighbors", tl: "kabarangay", pills: ["ka-tagi- + barangay"] };
+    }
+    if (foldTok === "pagpamahulay") {
+      return { word: rawTok, pos: POS_INFO.noun, en: "resting / taking a break", tl: "pagpapahinga", pills: ["root: pahúlay"], wolffHw: "pahúlay", fromWolff: Boolean(ctx.preferWolff) };
+    }
+    if (foldTok === "nag-inatubangay") {
+      return { word: rawTok, pos: POS_INFO.verb, en: "facing each other", tl: "magkaharap / nagkaharapan", pills: ["reciprocal", "root: atúbang"], wolffHw: "atúbang", fromWolff: Boolean(ctx.preferWolff) };
+    }
+    if (foldTok === "magpulihanay" || foldTok === "nagpulihanay") {
+      return { word: rawTok, pos: POS_INFO.verb, en: foldTok.startsWith("nag") ? "took turns" : "take turns", tl: foldTok.startsWith("nag") ? "nagsalitan" : "magsalitan", pills: ["reciprocal", "root: púli"], wolffHw: "púli", fromWolff: Boolean(ctx.preferWolff) };
+    }
+    if (foldTok === "ara" && rawNfd.includes("\u0300")) {
+      return { word: rawTok, pos: POS_INFO.adverb, en: "there (near you) / right there", tl: "diyan / nariyan", pills: ["regional variant of dihà"] };
+    }
+    if (foldTok === "ukbun") {
+      return { word: rawTok, pos: POS_INFO.verb, en: "open / lift open", tl: "buksan", pills: ["root: úkab"], wolffHw: "úkab", fromWolff: Boolean(ctx.preferWolff) };
+    }
+    if (foldTok === "matupngan") {
+      return { word: rawTok, pos: POS_INFO.verb, en: "be matched / be equaled", tl: "mapantayan", pills: ["root: túpung"], wolffHw: "túpung", fromWolff: Boolean(ctx.preferWolff) };
+    }
+    if (rawCleanLow === "galilea") {
+      return { word: rawTok, pos: POS_INFO.proper, en: "Galilee (biblical region in northern Israel)", tl: "Galilea", pills: ["place name"], isProperNoun: true };
+    }
+    if (foldTok === "kahit" && /\b(even if|although|tagalog)\b/i.test(fullStoryCtx)) {
+      return { word: rawTok, pos: POS_INFO.conjunction, en: "even if / although (Tagalog)", tl: "kahit", pills: ["Tagalog"] };
+    }
+    if (foldTok === "hindi" && /\b(not|no|tagalog)\b/i.test(fullStoryCtx)) {
+      return { word: rawTok, pos: POS_INFO.particle, en: "not / no (Tagalog)", tl: "hindi", pills: ["Tagalog"] };
+    }
+    if (foldTok === "tayu" && /\b(we|us|let's|tagalog)\b/i.test(fullStoryCtx)) {
+      return { word: rawTok, pos: POS_INFO.pronoun, en: "we / us (inclusive, Tagalog)", tl: "tayo", pills: ["Tagalog"] };
+    }
+    if (foldTok === "pang" && wordIdx < wordTokens.length - 1) {
+      return { word: rawTok, pos: POS_INFO.preposition, en: "for / used for (prefix/marker)", tl: "pang-", pills: ["prefix / marker"] };
+    }
+
+
     // Context-aware: "bay" / "ba'y" (colloquial "balay" house vs question particle ba + -y vs vocative "buddy / pal")
     if (foldTok === "bay" || rawCleanLow === "ba'y" || rawCleanLow === "ba’y") {
-      if (!rawCleanLow.includes("'") && !rawCleanLow.includes("’") && /\b(house|home)\b/i.test(enLower)) {
+      const prevIsPossOrLoc = /^(ilang|akung|imung|atung|amung|inyung|iyang|sa|ang|ning|nang|tung|kining|kanang|kadtung)$/.test(prevFold);
+      if (!rawCleanLow.includes("'") && !rawCleanLow.includes("’") && (/\b(house|home)\b/i.test(enLower) || prevIsPossOrLoc)) {
         return {
           word: rawTok,
           pos: POS_INFO.noun,
@@ -1579,7 +2643,9 @@
           prev2Fold === "kilid" ||
           nextFold === "" ||
           /^(nga|ug|tuu|kamut|tiil|mata|kilid|bahin|dapit|sa|ni|ang)$/.test(nextFold));
+      const diacritizedLeft = Boolean(ctx && ctx.diacritized) && !nfd.includes("\u0300");
       const isLeft =
+        diacritizedLeft ||
         (nfd.includes("\u0301") && !nfd.includes("\u0300")) ||
         (/\bleft\b/.test(enLower) && spatialPrev) ||
         monolingualLeft;
@@ -1589,15 +2655,16 @@
           pos: POS_INFO.noun,
           en: "left hand / left side",
           tl: "kaliwa",
-          pills: ["direction", "penultimate stress"],
+          pills: ["direction", "final stress"],
           wolffHw: "wala",
           fromWolff: Boolean(ctx.preferWolff),
         };
       }
     }
 
-    // Disambiguate unaccented "kita" (pronoun "we" vs Wolff kítà "see / find / visible / earnings")
+    // Diacritic-aware deferrals: let Wolff handle accented minimal-pair nouns/verbs instead of static function words!
     if (foldTok === "kita") {
+      if (rawNfd.includes("\u0301") || rawNfd.includes("\u0300")) return null; // kítà = see / visible / earnings
       const prev2Fold = wordIdx >= 2 ? foldWolff(wordTokens[wordIdx - 2]) : "";
       const isNominalKita = /^(ang|sa|ug|og|walay|way|dakung|gamayng|akung|imung|iyang|atung|amung|inyung|ilang|maayung|daghang)$/.test(prevFold);
       const isNegVerbKita =
@@ -1608,6 +2675,46 @@
       if (isNominalKita || isNegVerbKita || isAdjKita || enSuggestsSee) {
         return null; // Let Wolff kítà handle it contextually!
       }
+    }
+    if (foldTok === "amu" && rawNfd.includes("\u0301") && !rawNfd.includes("\u0300")) {
+      return null; // ámo = master / owner / boss (NOT ámò = our/ours!)
+    }
+    if (foldTok === "pitu" && rawNfd.includes("\u0301")) {
+      return null; // pítu = whistle (NOT pito = seven!)
+    }
+    if (foldTok === "tulu" && (rawNfd.includes("\u0301") || rawNfd.includes("\u0300"))) {
+      return null; // túlò = drip / leak (NOT tulo = three!)
+    }
+    if (foldTok === "pila" && rawNfd.includes("\u0301")) {
+      return null; // píla = line / queue (NOT pila = how many!)
+    }
+    if (foldTok === "usa" && rawNfd.includes("\u0300")) {
+      return { word: rawTok, pos: POS_INFO.adverb, en: "first / for a moment / before", tl: "muna", pills: ["adverb / particle"], wolffHw: "úsà", fromWolff: Boolean(ctx.preferWolff) };
+    }
+    if (foldTok === "ana" && Boolean(ctx && ctx.diacritized) && !rawNfd.includes("\u0300") && !rawNfd.includes("\u0301") && /^(si|ni)$/.test(nextFold)) {
+      return { word: rawTok, pos: POS_INFO.verb, en: "said / says (colloquial)", tl: "sabi", pills: ["colloquial verb"] };
+    }
+    if (foldTok === "aku" && (rawNfd.includes("\u0301") || rawNfd.includes("\u0300"))) {
+      return { word: rawTok, pos: POS_INFO.pronoun, en: "mine / my (possessive)", tl: "akin", pills: ["possessive"], wolffHw: "ákù", fromWolff: Boolean(ctx.preferWolff) };
+    }
+    if (foldTok === "paku" && Boolean(ctx && ctx.diacritized) && !rawNfd.includes("\u0300") && !rawNfd.includes("\u0301")) {
+      return { word: rawTok, pos: POS_INFO.contraction, en: "still I (colloquial for pa ko)", tl: "pa ako", pills: ["pa + ko"], wolffHw: "pa ku", fromWolff: Boolean(ctx.preferWolff) };
+    }
+    if (foldTok === "pulu" && nextFold === "ka") {
+      return { word: rawTok, pos: POS_INFO.numeral, en: "ten", tl: "sampu", pills: ["numeral"], wolffHw: "púlù", fromWolff: Boolean(ctx.preferWolff) };
+    }
+    if (foldTok === "bag" && prevFold === "gu") {
+      return { word: rawTok, pos: POS_INFO.noun, en: "bag / emergency kit (Go Bag)", tl: "bag", pills: ["English loanword"], wolffHw: "bág", fromWolff: Boolean(ctx.preferWolff) };
+    }
+    if (foldTok === "bag" && nextFold === "u") {
+      return { word: rawTok, pos: POS_INFO.adjective, en: "new (split spelling of bag-o)", tl: "bago", pills: ["bag-o"], wolffHw: "bag-u", fromWolff: Boolean(ctx.preferWolff) };
+    }
+    if (foldTok === "nagkalayu" || foldTok === "magkalayu") {
+      return { word: rawTok, pos: POS_INFO.verb, en: "burning / flaming / on fire", tl: "nagliliyab", pills: ["nag- + kaláyo", "root: kaláyu"], wolffHw: "kaláyu", fromWolff: Boolean(ctx.preferWolff) };
+    }
+    if (foldTok === "nanguli" || foldTok === "manguli" || foldTok === "panguli") {
+      const isPast = foldTok.startsWith("nang");
+      return { word: rawTok, pos: POS_INFO.verb, en: isPast ? "went home / returned home (plural)" : "go home / return home (plural)", tl: isPast ? "umuwi" : "uuwi", pills: ["plural", "root: úlì"], wolffHw: "úlì", fromWolff: Boolean(ctx.preferWolff) };
     }
 
     const hit = STATIC_FUNCTION_WORDS[foldTok];
@@ -1752,6 +2859,165 @@
     kustums: { pos: "noun", en: "customs (border / tariff office)", tl: "adwana", pills: ["English loanword"] },
     tagdiyis: { pos: "adverb", en: "ten each / ten centavos or pesos each", tl: "tig-diyes", pills: ["tag- + diyis"] },
     "bat-ana": { pos: "noun", en: "that child", tl: "iyang bata", pills: ["bátà + -ana"] },
+    // Everyday Cebuano book vocabulary & common loanwords audited across all 415 books
+    hulin: { pos: "noun", en: "marbles (glass playing marbles)", tl: "holen", pills: ["toy / game"] },
+    "nakit-an": { pos: "verb", en: "saw / found / spotted", tl: "nakita", pills: ["past", "root: kítà"] },
+    "makit-an": { pos: "verb", en: "can see / visible / will be found", tl: "makikita", pills: ["potential", "root: kítà"] },
+    kiay: { pos: "verb", en: "sway / wiggle / swing gracefully", tl: "kembot / ugoy", pills: ["verb"] },
+    naluluuy: { pos: "verb", en: "felt pity / felt sorry for", tl: "naawa", pills: ["past", "root: lúuy"] },
+    masustansya: { pos: "adjective", en: "nutritious / nourishing", tl: "masustansiya", pills: ["adjective"] },
+    masustansyang: { pos: "adjective", en: "nutritious (+ linker)", tl: "masustansiyang", pills: ["masustánsya + -ng"] },
+    balahibu: { pos: "noun", en: "feathers / fur / body hair", tl: "balahibo", pills: ["noun"] },
+    bandila: { pos: "noun", en: "flag / banner", tl: "bandila / watawat", pills: ["noun"] },
+    puidi: { pos: "adverb", en: "can / may / possible / allowed", tl: "puwede", pills: ["possibility / permission"] },
+    puwidi: { pos: "adverb", en: "can / may / possible / allowed", tl: "puwede", pills: ["possibility / permission"] },
+    bisbisan: { pos: "verb", en: "water (plants) / sprinkle with water", tl: "diligan", pills: ["root: bisbis"] },
+    gihinganlan: { pos: "verb", en: "was named / was called", tl: "pinangalanan", pills: ["past", "root: ngálan"] },
+    panggaun: { pos: "verb", en: "cherish / love dearly / pamper", tl: "mahalin / alagaan", pills: ["root: panggà"] },
+    pasagdaan: { pos: "verb", en: "leave alone / neglect / let be", tl: "pabayaan", pills: ["root: paságad"] },
+    "kangit-ngit": { pos: "noun", en: "darkness / dark", tl: "kadiliman", pills: ["ka- + ngitngit"] },
+    ulmigas: { pos: "noun", en: "ant / ants", tl: "langgam", pills: ["insect"] },
+    hulmigas: { pos: "noun", en: "ant / ants", tl: "langgam", pills: ["insect"] },
+    ingkantada: { pos: "noun", en: "fairy / enchantress", tl: "engkantada / diwata", pills: ["folklore"] },
+    maldita: { pos: "adjective", en: "naughty / bratty / sassy (female)", tl: "maldita", pills: ["Spanish loanword"] },
+    risistinsya: { pos: "noun", en: "resistance / immunity / stamina", tl: "resistensiya", pills: ["Spanish loanword"] },
+    impurtansya: { pos: "noun", en: "importance / value", tl: "kahalagahan", pills: ["Spanish loanword"] },
+    piyanu: { pos: "noun", en: "piano", tl: "piyano", pills: ["musical instrument"] },
+    "sigi'g": { pos: "contraction", en: "keeps on / continuously", tl: "tuloy-tuloy na", pills: ["síge + ug"] },
+    sigig: { pos: "contraction", en: "keeps on / continuously", tl: "tuloy-tuloy na", pills: ["síge + ug"] },
+    "uk-uk": { pos: "noun", en: "cockroach", tl: "ipis", pills: ["insect"] },
+    pangalan: { pos: "noun", en: "name", tl: "pangalan", pills: ["noun"] },
+    pansit: { pos: "noun", en: "stir-fried noodles", tl: "pansit", pills: ["Filipino dish"] },
+    pancit: { pos: "noun", en: "stir-fried noodles", tl: "pansit", pills: ["Filipino dish"] },
+    kantun: { pos: "noun", en: "canton noodles (stir-fried wheat noodles)", tl: "kanton", pills: ["Filipino dish"] },
+    canton: { pos: "noun", en: "canton noodles (stir-fried wheat noodles)", tl: "kanton", pills: ["Filipino dish"] },
+    ixircisi: { pos: "noun", en: "exercise / physical workout", tl: "ehersisyo", pills: ["English loanword"] },
+    exercise: { pos: "noun", en: "exercise / physical workout", tl: "ehersisyo", pills: ["English loanword"] },
+    cumputir: { pos: "noun", en: "computer", tl: "kompyuter", pills: ["English loanword"] },
+    computer: { pos: "noun", en: "computer", tl: "kompyuter", pills: ["English loanword"] },
+    ixtra: { pos: "adjective", en: "extra / additional", tl: "ekstra", pills: ["English loanword"] },
+    extra: { pos: "adjective", en: "extra / additional", tl: "ekstra", pills: ["English loanword"] },
+    rici: { pos: "noun", en: "rice", tl: "kanin / bigas", pills: ["English loanword"] },
+    rice: { pos: "noun", en: "rice", tl: "kanin / bigas", pills: ["English loanword"] },
+    gual: { pos: "noun", en: "goal / aim", tl: "layunin / goal", pills: ["English loanword"] },
+    goal: { pos: "noun", en: "goal / aim", tl: "layunin / goal", pills: ["English loanword"] },
+    cuntist: { pos: "noun", en: "contest / competition", tl: "paligsahan", pills: ["English loanword"] },
+    contest: { pos: "noun", en: "contest / competition", tl: "paligsahan", pills: ["English loanword"] },
+    zuu: { pos: "noun", en: "zoo", tl: "zoo", pills: ["English loanword"] },
+    zoo: { pos: "noun", en: "zoo", tl: "zoo", pills: ["English loanword"] },
+    vasi: { pos: "noun", en: "vase (flower vase)", tl: "plorera", pills: ["English loanword"] },
+    vase: { pos: "noun", en: "vase (flower vase)", tl: "plorera", pills: ["English loanword"] },
+    birthday: { pos: "noun", en: "birthday", tl: "kaarawan", pills: ["English loanword"] },
+    classruum: { pos: "noun", en: "classroom", tl: "silid-aralan", pills: ["English loanword"] },
+    classroom: { pos: "noun", en: "classroom", tl: "silid-aralan", pills: ["English loanword"] },
+    xyluphuni: { pos: "noun", en: "xylophone", tl: "saylopon", pills: ["musical instrument"] },
+    xylophone: { pos: "noun", en: "xylophone", tl: "saylopon", pills: ["musical instrument"] },
+    slugan: { pos: "noun", en: "slogan / motto", tl: "islogan", pills: ["English loanword"] },
+    slogan: { pos: "noun", en: "slogan / motto", tl: "islogan", pills: ["English loanword"] },
+    viulin: { pos: "noun", en: "violin", tl: "biyolin", pills: ["musical instrument"] },
+    violin: { pos: "noun", en: "violin", tl: "biyolin", pills: ["musical instrument"] },
+    tablit: { pos: "noun", en: "tablet (computer or medicine)", tl: "tablet", pills: ["English loanword"] },
+    tablet: { pos: "noun", en: "tablet (computer or medicine)", tl: "tablet", pills: ["English loanword"] },
+    "mag-diit": { pos: "verb", en: "go on a diet", tl: "mag-diyeta", pills: ["mag- + diet"] },
+    "mag-diet": { pos: "verb", en: "go on a diet", tl: "mag-diyeta", pills: ["mag- + diet"] },
+    flashlight: { pos: "noun", en: "flashlight / torch", tl: "plaslayt", pills: ["English loanword"] },
+    riciss: { pos: "noun", en: "recess / school break", tl: "reses", pills: ["English loanword"] },
+    recess: { pos: "noun", en: "recess / school break", tl: "reses", pills: ["English loanword"] },
+    diapirs: { pos: "noun", en: "diapers", tl: "dayaper", pills: ["English loanword"] },
+    diapers: { pos: "noun", en: "diapers", tl: "dayaper", pills: ["English loanword"] },
+    diaper: { pos: "noun", en: "diaper", tl: "dayaper", pills: ["English loanword"] },
+    ixcitid: { pos: "adjective", en: "excited / eager", tl: "sabik", pills: ["English loanword"] },
+    excited: { pos: "adjective", en: "excited / eager", tl: "sabik", pills: ["English loanword"] },
+    nursi: { pos: "noun", en: "nurse", tl: "nars", pills: ["English loanword"] },
+    nurse: { pos: "noun", en: "nurse", tl: "nars", pills: ["English loanword"] },
+    mask: { pos: "noun", en: "face mask", tl: "maskara / face mask", pills: ["English loanword"] },
+    facemask: { pos: "noun", en: "face mask", tl: "face mask", pills: ["English loanword"] },
+    kalamansi: { pos: "noun", en: "calamansi (Philippine lime)", tl: "kalamansi", pills: ["fruit"] },
+    "covid-19": { pos: "noun", en: "COVID-19 (coronavirus disease)", tl: "COVID-19", pills: ["health"] },
+    // Additional modern / everyday book & card vocabulary audited across all 415 books + 5,000 cards
+    city: { pos: "noun", en: "city", tl: "lungsod", pills: ["English loanword"] },
+    terminal: { pos: "noun", en: "terminal / bus or transport station", tl: "terminal", pills: ["transport"] },
+    tirminal: { pos: "noun", en: "terminal / bus or transport station", tl: "terminal", pills: ["transport"] },
+    skwila: { pos: "noun", en: "school / attend school", tl: "eskwela", pills: ["short for eskwela"] },
+    wiri: { pos: "noun", en: "wire", tl: "kawad / alambre", pills: ["English loanword"] },
+    wire: { pos: "noun", en: "wire", tl: "kawad / alambre", pills: ["English loanword"] },
+    bandiritas: { pos: "noun", en: "buntings / festive hanging flags", tl: "banderitas", pills: ["Spanish loanword"] },
+    rabbit: { pos: "noun", en: "rabbit", tl: "koneho", pills: ["English loanword"] },
+    vidiu: { pos: "noun", en: "video", tl: "bidyo", pills: ["English loanword"] },
+    video: { pos: "noun", en: "video", tl: "bidyo", pills: ["English loanword"] },
+    bundpapir: { pos: "noun", en: "bond paper", tl: "bond paper", pills: ["English loanword"] },
+    bondpaper: { pos: "noun", en: "bond paper", tl: "bond paper", pills: ["English loanword"] },
+    karuts: { pos: "noun", en: "carrots", tl: "karots", pills: ["English loanword"] },
+    partisipanti: { pos: "noun", en: "participant", tl: "kalahok", pills: ["Spanish loanword"] },
+    ginasaulug: { pos: "verb", en: "is being celebrated", tl: "ipinagdiriwang", pills: ["gipa-/gina- + saúlog"] },
+    painggun: { pos: "preposition", en: "toward / heading to", tl: "papunta sa", pills: ["variant of paingon"] },
+    tugtugauk: { pos: "interjection", en: "cock-a-doodle-doo (rooster’s crow)", tl: "tiktilaok", pills: ["onomatopoeia"] },
+    twit: { pos: "interjection", en: "tweet / chirp (bird sound)", tl: "twit", pills: ["onomatopoeia"] },
+    natanggung: { pos: "verb", en: "got stuck / stranded / detained", tl: "naipit / natigil", pills: ["root: tanggong"] },
+    natanggug: { pos: "verb", en: "got stuck / stranded / detained", tl: "naipit / natigil", pills: ["root: tanggong"] },
+    tanggung: { pos: "verb", en: "stuck / detained / held up", tl: "naipit / natigil", pills: ["verb"] },
+    istruktura: { pos: "noun", en: "structure", tl: "istruktura", pills: ["Spanish loanword"] },
+    intirisanti: { pos: "adjective", en: "interesting", tl: "interesante", pills: ["Spanish loanword"] },
+    istriktu: { pos: "adjective", en: "strict", tl: "istrikto", pills: ["Spanish loanword"] },
+    striktu: { pos: "adjective", en: "strict", tl: "istrikto", pills: ["Spanish loanword"] },
+    nisupurta: { pos: "verb", en: "supported", tl: "sumuporta", pills: ["ni- + suporta"] },
+    supurtahi: { pos: "verb", en: "support (command)", tl: "suportahan", pills: ["suporta + -hi"] },
+    gisupurtahan: { pos: "verb", en: "was supported", tl: "sinuportahan", pills: ["gi-...-han + suporta"] },
+    kamisadintru: { pos: "noun", en: "long-sleeved dress shirt / barong", tl: "kamisadentro", pills: ["Spanish loanword"] },
+    piniritu: { pos: "adjective", en: "fried", tl: "pinirito", pills: ["root: príto"] },
+    piniritung: { pos: "adjective", en: "fried (+ linker -ng)", tl: "piniritong", pills: ["piniríto + -ng"] },
+    siyintipiku: { pos: "adjective", en: "scientific / scientist", tl: "siyentipiko", pills: ["Spanish loanword"] },
+    kalimtanun: { pos: "adjective", en: "forgetful", tl: "makakalimutin", pills: ["root: kalimot"] },
+    "kinatibuk-ang": { pos: "adjective", en: "total / overall / entire (+ linker)", tl: "kabuuang", pills: ["root: tibúok"] },
+    umabut: { pos: "verb", en: "reach / arrive / come", tl: "umabot", pills: ["root: abót"] },
+    tsitsarun: { pos: "noun", en: "crispy pork cracklings (chicharrón)", tl: "tsitsaron", pills: ["Filipino food"] },
+    trupiyu: { pos: "noun", en: "trophy", tl: "tropeo", pills: ["Spanish loanword"] },
+    upurtunidad: { pos: "noun", en: "opportunity", tl: "oportunidad", pills: ["Spanish loanword"] },
+    bitiis: { pos: "noun", en: "lower leg / calf / shin", tl: "binti", pills: ["body part"] },
+    tilisiryi: { pos: "noun", en: "TV drama series / soap opera", tl: "teleserye", pills: ["media"] },
+    antibiyutiku: { pos: "noun", en: "antibiotic", tl: "antibyotiko", pills: ["medicine"] },
+    antibiutiku: { pos: "noun", en: "antibiotic", tl: "antibyotiko", pills: ["medicine"] },
+    bright: { pos: "adjective", en: "smart / intelligent / bright", tl: "matalino", pills: ["English loanword"] },
+    dukumintaryu: { pos: "noun", en: "documentary", tl: "dokumentaryo", pills: ["media"] },
+    tisyu: { pos: "noun", en: "tissue paper", tl: "tisyu", pills: ["English loanword"] },
+    plaslayt: { pos: "noun", en: "flashlight", tl: "plaslayt", pills: ["English loanword"] },
+    trupikal: { pos: "adjective", en: "tropical", tl: "tropikal", pills: ["climate"] },
+    simintadung: { pos: "adjective", en: "cemented / concrete (+ linker)", tl: "sementadong", pills: ["sementádo + -ng"] },
+    pursyintu: { pos: "noun", en: "percent", tl: "porsiyento", pills: ["Spanish loanword"] },
+    rinta: { pos: "noun", en: "rent", tl: "upa / renta", pills: ["Spanish loanword"] },
+    sufdrinks: { pos: "noun", en: "soft drinks / soda", tl: "softdrinks", pills: ["English loanword"] },
+    suftdrinks: { pos: "noun", en: "soft drinks / soda", tl: "softdrinks", pills: ["English loanword"] },
+    "pag-typi": { pos: "noun", en: "typing", tl: "pag-type", pills: ["pag- + type"] },
+    "naka-tili": { pos: "adjective", en: "tiled / fitted with tiles", tl: "naka-tile", pills: ["naka- + tile"] },
+    "ipa-styli": { pos: "verb", en: "have styled", tl: "ipa-style", pills: ["ipa- + style"] },
+    pagkapahimutang: { pos: "noun", en: "arrangement / placement / condition", tl: "pagkakaayos", pills: ["root: butang"] },
+    makapanghakut: { pos: "verb", en: "can scoop / fetch / haul", tl: "makapanghakot", pills: ["root: hákot"] },
+    "dun't": { pos: "contraction", en: "don’t (English)", tl: "huwag", pills: ["English quote"] },
+    dunt: { pos: "contraction", en: "don’t (English)", tl: "huwag", pills: ["English quote"] },
+    pakwan: { pos: "noun", en: "watermelon", tl: "pakwan", pills: ["fruit"] },
+    asukal: { pos: "noun", en: "sugar", tl: "asukal", pills: ["Spanish loanword"] },
+    hinlu: { pos: "adjective", en: "clean / spotless / tidy", tl: "malinis", pills: ["adjective"] },
+    paghinlu: { pos: "noun", en: "cleaning / tidying up", tl: "paglilinis", pills: ["pag- + hinlò"] },
+    hinlui: { pos: "verb", en: "clean (command)", tl: "linisin", pills: ["command", "root: hinlò"] },
+    gihinluan: { pos: "verb", en: "was cleaned", tl: "nilinis", pills: ["past", "root: hinlò"] },
+    siyiti: { pos: "numeral", en: "seven (time / Spanish number)", tl: "siyete / pito", pills: ["Spanish numeral"] },
+    lamigas: { pos: "noun", en: "grain / kernel (of corn or rice)", tl: "butil", pills: ["noun"] },
+    kwiba: { pos: "noun", en: "cave", tl: "kuweba / yungib", pills: ["Spanish loanword"] },
+    ritwal: { pos: "noun", en: "ritual / ceremony", tl: "ritwal", pills: ["Spanish loanword"] },
+    prutiktahan: { pos: "verb", en: "protect / be protected", tl: "protektahan", pills: ["root: protekta"] },
+    giprutiktahan: { pos: "verb", en: "was protected / protects", tl: "pinoprotektahan", pills: ["past", "root: protekta"] },
+    asaynmint: { pos: "noun", en: "assignment / homework", tl: "takdang-aralin", pills: ["English loanword"] },
+    purmat: { pos: "noun", en: "format", tl: "pormat", pills: ["English loanword"] },
+    pulitikal: { pos: "adjective", en: "political", tl: "pampolitika", pills: ["Spanish loanword"] },
+    turri: { pos: "noun", en: "tower", tl: "tore", pills: ["Spanish loanword"] },
+    tubiru: { pos: "noun", en: "plumber", tl: "tubero", pills: ["Spanish loanword"] },
+    magtutuu: { pos: "noun", en: "believer / faithful person", tl: "mananampalataya", pills: ["root: túo"] },
+    giimbistigahan: { pos: "verb", en: "was investigated", tl: "inimbestigahan", pills: ["past", "root: imbestiga"] },
+    nikabat: { pos: "verb", en: "reached / amounted to", tl: "umabot", pills: ["past", "root: kábat"] },
+    "gamut-pulung": { pos: "noun", en: "root word", tl: "salitang-ugat", pills: ["grammar term"] },
+    "balay-imprintahan": { pos: "noun", en: "printing house / publishing press", tl: "palimbagan", pills: ["compound noun"] },
+    prisintasyun: { pos: "noun", en: "presentation", tl: "presentasyon", pills: ["Spanish loanword"] },
+    hungihung: { pos: "noun", en: "whisper / rumor / hearsay", tl: "bulong / tsismis", pills: ["noun"] },
   };
 
   // ---------------------------------------------------------------------------
@@ -1987,21 +3253,84 @@
     sabw: ["sabaw"],
     bulg: ["bulag"],
     bant: ["bantay"],
+    // Spoken Cebuano l<->w, l-elision, and t<->w stems
+    lawg: ["lalug", "lawug"],
+    lawug: ["lalug"],
+    pawng: ["palung", "pawung"],
+    pawung: ["palung"],
+    tiguwang: ["tigulang"],
+    guwang: ["gulang"],
+    maguwang: ["magulang"],
+    buwan: ["bulan"],
+    buwak: ["bulak"],
+    suwat: ["sulat"],
+    huwat: ["hulat"],
+    kuwang: ["kulang"],
+    puwa: ["pula"],
+    duwa: ["dula"],
+    duwaan: ["dulaan", "dula"],
+    baws: ["balus"],
+    bawus: ["balus"],
+    hawk: ["haluk"],
+    hawuk: ["haluk"],
+    bangaw: ["balangaw"],
+    pahibaw: ["pahibalu", "hibalu"],
+    suwud: ["sulud"],
+    sud: ["sulud"],
+    tuwug: ["tulug"],
+    tug: ["tulug"],
+    huwug: ["hulug"],
+    hug: ["hulug"],
+    tuwud: ["tulud"],
+    sawug: ["salug"],
+    buwag: ["bulag"],
+    bawun: ["balun"],
+    bawud: ["balud"],
+    sawup: ["salup"],
+    kawut: ["kalut"],
+    suwug: ["sulug"],
+    pahuway: ["pahulay"],
+    suway: ["sulay"],
+    tuwa: ["tula"],
+    suwa: ["sula"],
+    duwu: ["dulu"],
+    pung: ["pulung"],
+    kayu: ["kalayu"],
+    dunggan: ["dalunggan"],
+    dan: ["dalan"],
+    singt: ["singut"],
+    lakat: ["lakaw", "lakat"],
+    lakaw: ["lakaw", "lakat"],
   };
 
   function expandSyncopeStems(stem) {
     const clean = String(stem || "").replace(/-+$/g, "");
     const out = [];
+    const pushUnique = (v) => {
+      if (v && v !== clean && !out.includes(v)) out.push(v);
+    };
     if (SYNCOPE_ROOTS[clean]) {
-      out.push(...SYNCOPE_ROOTS[clean]);
+      for (const s of SYNCOPE_ROOTS[clean]) pushUnique(s);
     }
-    // Colloquial Cebuano intervocalic L-deletion recovery (uwan -> ulan, huwam -> hulam, aw -> al)
-    if (clean.includes("uw")) out.push(clean.replace(/uw/g, "ul"));
-    if (clean.includes("aw") && clean.length >= 4) out.push(clean.replace(/aw(?=[aiu]|$)/g, "al"));
-    // Generic C1C2 ending recovery (e.g. sabt -> sabut, hatg -> hatag, dakp -> dakup)
+    // Colloquial Cebuano intervocalic L-vocalization recovery (uw -> ul, aw -> al, iw -> il)
+    // Protect real w-roots (híwà, táwag, táwo, báwug, máwong) from false w->l collisions!
+    const W_ROOT_GUARD = /^(hiwa|tawa|tawag|tawun|tawu|bawu|bawug|mawu|mawun|nawu|nawun|kaway|lawas|dawat|kawat|waswas)$/;
+    const addLRecovery = (form) => {
+      if (W_ROOT_GUARD.test(form)) return;
+      if (form.includes("uw")) pushUnique(form.replace(/uw/g, "ul"));
+      if (form.includes("aw") && form.length >= 4) pushUnique(form.replace(/aw(?=[aiu]|$)/g, "al"));
+      if (form.includes("iw") && form.length >= 4) pushUnique(form.replace(/iw(?=[aiu]|$)/g, "il"));
+    };
+    addLRecovery(clean);
+    // Generic C1C2 ending recovery (e.g. sabt -> sabut, hatg -> hatag, lawg -> lawug -> lalug!)
     const m = clean.match(/^([a-z]+[aiu])([bcdfghklmnprstwy])([bcdfghklmnprstwy])$/);
     if (m && clean.length >= 4 && clean.length <= 7) {
-      out.push(m[1] + m[2] + "u" + m[3], m[1] + m[2] + "a" + m[3], m[1] + m[2] + "i" + m[3]);
+      const expanded = [m[1] + m[2] + "u" + m[3], m[1] + m[2] + "a" + m[3], m[1] + m[2] + "i" + m[3]];
+      for (const ex of expanded) {
+        pushUnique(ex);
+        // Chain syncope expansion with intervocalic l->w recovery (e.g. lawg -> lawug -> lalug, hawk -> hawuk -> haluk, baws -> bawus -> balus!)
+        addLRecovery(ex);
+      }
     }
     return out;
   }
@@ -2056,9 +3385,11 @@
       const w = b.w;
       if (b.extraPills.length) add(w, null, b.extraPills, 0.2);
 
-      // Bare syncope / colloquial Cebuano intervocalic L-deletion (dawunggan -> dalunggan, sundawu -> sundalu, dawu -> dalu)
-      for (const syn of expandSyncopeStems(w)) {
-        if (syn !== w) add(syn, null, ["colloquial form", ...b.extraPills], 0.35);
+      // Bare syncope / colloquial Cebuano intervocalic L-deletion (skip on enclitic-stripped bases to prevent táwong->talun, pagtáwag->tala, báwog->bálu!)
+      if (!b.extraPills.length) {
+        for (const syn of expandSyncopeStems(w)) {
+          if (syn !== w) add(syn, null, ["colloquial form"], 0.35);
+        }
       }
 
       // Demonstrative noun suffix -a / -ha (e.g. karong panahóna -> panahon, kining libroha -> libro)
@@ -2118,8 +3449,8 @@
         }
       }
 
-      // Adjectival circumfix ma-...-on / ma-...-hon (e.g. mabulokon -> bulok, malipayon -> lipay, mahigugmaon -> gugma)
-      if (w.startsWith("ma") && (w.endsWith("un") || w.endsWith("hun")) && w.length >= 6) {
+      // Adjectival circumfix ma-...-on / ma-...-hon (skip maka-/naka- verb prefixes like makakaon!)
+      if (w.startsWith("ma") && !w.startsWith("maka") && (w.endsWith("un") || w.endsWith("hun")) && w.length >= 6) {
         const inner = w.slice(2, w.endsWith("hun") ? -3 : -2).replace(/^-+|-+$/g, "");
         add(inner, "adjective", ["characterized by (ma-...-on)", ...b.extraPills], 0.22);
         if (inner.endsWith("r")) add(inner.slice(0, -1) + "d", "adjective", ["characterized by (ma-...-on)", ...b.extraPills], 0.3);
@@ -2184,8 +3515,9 @@
       ]) {
         if (w.startsWith(pref) && (w.endsWith("an") || w.endsWith("han")) && w.length >= pref.length + 4) {
           const inner = w.slice(pref.length, w.endsWith("han") ? -3 : -2).replace(/^-+|-+$/g, "");
-          add(inner, pPos, [...pPills, ...b.extraPills], 0.35);
-          if (inner.endsWith("r")) add(inner.slice(0, -1) + "d", pPos, [...pPills, ...b.extraPills], 0.45);
+          const shortPen = inner.length <= 3 ? 1.4 : 0.35;
+          add(inner, pPos, [...pPills, ...b.extraPills], shortPen);
+          if (inner.endsWith("r")) add(inner.slice(0, -1) + "d", pPos, [...pPills, ...b.extraPills], shortPen + 0.1);
           for (const syn of expandSyncopeStems(inner)) {
             add(syn, pPos, [...pPills, ...b.extraPills], 0.4);
           }
@@ -2199,7 +3531,8 @@
           if (rem.length < 2) continue;
           const stems = pr.nasal ? expandNasalRoots(rem, pr.nasal) : [rem];
           for (const st of stems) {
-            add(st, pr.pos, [...pr.pills, ...b.extraPills], pr.p.length === 1 ? 1.15 : 0.4);
+            const stemShortPen = st.length <= 3 && pr.p.length <= 2 ? 1.35 : (pr.p.length === 1 ? 1.15 : 0.4);
+            add(st, pr.pos, [...pr.pills, ...b.extraPills], stemShortPen);
             for (const syn of expandSyncopeStems(st)) {
               add(syn, pr.pos, [...pr.pills, ...b.extraPills], 0.45);
             }
@@ -2213,7 +3546,8 @@
             for (const sr of SUFFIX_RULES) {
               if (st.endsWith(sr.s) && st.length >= sr.s.length + 3) {
                 const sRem = st.slice(0, -sr.s.length).replace(/-+$/g, "");
-                add(sRem, pr.pos, [...pr.pills, ...b.extraPills], sr.s.length === 1 ? 0.95 : 0.55);
+                const comboPen = sRem.length <= 3 ? 1.55 : (sr.s.length === 1 ? 0.95 : 0.55);
+                add(sRem, pr.pos, [...pr.pills, ...b.extraPills], comboPen);
                 if (sRem.endsWith("r")) add(sRem.slice(0, -1) + "d", pr.pos, [...pr.pills, ...b.extraPills], 0.65);
                 for (const syn of expandSyncopeStems(sRem)) {
                   add(syn, pr.pos, [...pr.pills, ...b.extraPills], 0.5);
@@ -2316,23 +3650,33 @@
 
   function cleanBriefGloss(rawText) {
     let s = String(rawText || "").trim();
-    if (looksLikeExampleLeak(s)) return { main: "", notes: [] };
+    if (looksLikeExampleLeak(s) || /^\.?\s*=\s*/.test(s) || /^for forms beginning with\b/i.test(s)) return { main: "", notes: [] };
 
-    // Strip dagger symbols, subscripts, and expand Wolff shorthand
+    // Strip dagger symbols, subscripts, bracketed Wolff slot templates, trailing cross-refs, and expand Wolff shorthand
     s = s
       .replace(/[†‡]/g, "")
       .replace(/[₀₁₂₃₄₅₆₇₈₉]/g, "")
-      .replace(/(^|[^\w])s\.o\.(?=$|[\s,.;:!?)])/g, "$1someone")
-      .replace(/(^|[^\w])s\.t\.(?=$|[\s,.;:!?)])/g, "$1something")
-      .replace(/(^|[^\w])k\.o\.(?=$|[\s,.;:!?)])/g, "$1kind of")
-      .replace(/(^|[^\w])s\.w\.(?=$|[\s,.;:!?)])/g, "$1somewhere")
+      .replace(/\[[^\]]{1,48}\]/g, " ")
+      .replace(/^(?:voc|pl|sg|dim|fig|lit|coll|arch|obs|sl|derog|euph)\.\s+/i, "")
+      .replace(/[.;,]?\s*\bsee\s+(?:also\s+)?[a-záéíóúàèìòùñ'’-]+(?:\s+for\s+[^.;]+)?\.?$/i, "")
+      .replace(/(^|[^\w])s\.\s*o\.(?=$|[\s,.;:!?)])/g, "$1someone")
+      .replace(/(^|[^\w])s\.\s*t\.(?=$|[\s,.;:!?)])/g, "$1something")
+      .replace(/(^|[^\w])k\.\s*o\.(?=$|[\s,.;:!?)])/g, "$1kind of")
+      .replace(/(^|[^\w])s\.\s*w\.(?=$|[\s,.;:!?)])/g, "$1somewhere")
       .replace(/(^|[^\w])esp\.(?=$|[\s,.;:!?)])/g, "$1especially")
       .replace(/(^|[^\w])usu\.(?=$|[\s,.;:!?)])/g, "$1usually")
       .replace(/(^|[^\w])lit\.(?=$|[\s,.;:!?)])/g, "$1literally")
-      .replace(/(^|[^\w])coll\.(?=$|[\s,.;:!?)])/g, "$1colloquial");
+      .replace(/(^|[^\w])coll\.(?=$|[\s,.;:!?)])/g, "$1colloquial")
+      .replace(/\bborned on\b/gi, "was born")
+      .replace(/\bborned\b/gi, "born");
 
     const extracted = extractParentheticalNotes(s);
     let main = extracted.main.replace(/\.\s*$/, "").trim();
+    // Strip inline Wolff example sentences leaked after a period (e.g. "peso, the Philippine unit of currency . Un písu, One peso")
+    const inlineExIdx = main.search(/\s*\.\s+[A-ZÁÉÍÓÚÀÈÌÒÙ]/);
+    if (inlineExIdx >= 10) {
+      main = main.slice(0, inlineExIdx).trim();
+    }
 
     if (main.length > 68 && main.includes(";")) {
       main = main.split(";")[0].trim();
@@ -2346,7 +3690,17 @@
       main = acc;
     }
     main = main.replace(/\.\s*$/, "").trim();
-    if (looksLikeExampleLeak(main)) return { main: "", notes: [] };
+    // Reject empty, 1-char, bare grammatical abbreviation ("voc", "pl"), unresolved cross-ref, or punctuation-only artifacts
+    if (
+      main.length < 2 ||
+      !/[a-zA-Z]/.test(main) ||
+      /^\.?\s*=\s*/.test(main) ||
+      /^for forms beginning with\b/i.test(main) ||
+      /^(?:voc|pl|sg|dim|abbr|arch|obs|fig|lit|coll|sl|derog|euph|var|cf|syn|ant|not without l|interrogative)\.?$/i.test(main) ||
+      looksLikeExampleLeak(main)
+    ) {
+      return { main: "", notes: [] };
+    }
     return { main, notes: extracted.notes };
   }
 
@@ -2450,20 +3804,44 @@
     return pills;
   }
 
-  function computeDiacriticBonus(rawTok, candWord) {
+  function extractVowelMarks(word) {
+    const marks = [];
+    const chars = Array.from(String(word || "").normalize("NFC"));
+    for (let i = 0; i < chars.length; i++) {
+      const ch = chars[i];
+      const base = stripDiacritics(ch);
+      if (base.length === 1 && /[aeiouAEIOU]/.test(base)) {
+        const next = chars[i + 1] || "";
+        const nfd = (ch + (next && /[\u0300-\u036f]/.test(next) ? next : "")).normalize("NFD");
+        const m = nfd.slice(1);
+        if (m.includes("\u0301")) marks.push("acute");
+        else if (m.includes("\u0300") || m.includes("\u0302")) marks.push("grave");
+        else marks.push(null);
+        if (next && /[\u0300-\u036f]/.test(next)) i++;
+      }
+    }
+    return marks;
+  }
+
+  function computeDiacriticBonus(rawTok, candWord, diacritized = false) {
     if (!rawTok || !candWord) return 0;
-    const rawLow = String(rawTok).toLowerCase().normalize("NFC");
-    const candLow = String(candWord).toLowerCase().normalize("NFC");
-    const rawHasDiac = stripDiacritics(rawLow) !== rawLow;
-    if (!rawHasDiac) return 0;
-    if (rawLow === candLow) return 26;
-    const rawHasGrave = rawLow.normalize("NFD").includes("\u0300");
-    const candHasGrave = candLow.normalize("NFD").includes("\u0300");
-    if (rawHasGrave && candHasGrave) return 18;
-    if (rawHasGrave && !candHasGrave) return -14;
-    const rawHasAcute = rawLow.normalize("NFD").includes("\u0301");
-    const candHasAcute = candLow.normalize("NFD").includes("\u0301");
-    if (rawHasAcute && candHasAcute) return 8;
+    // Only compare exact vowel-mark patterns when both tokens represent the same folded word
+    if (foldWolff(rawTok) !== foldWolff(candWord)) return 0;
+    const rawMarks = extractVowelMarks(rawTok);
+    const candMarks = extractVowelMarks(candWord);
+    if (!rawMarks.length || rawMarks.length !== candMarks.length) return 0;
+    const rawHasDiac = rawMarks.some((m) => m !== null);
+    const candHasDiac = candMarks.some((m) => m !== null);
+    const exactMatch = rawMarks.every((m, i) => m === candMarks[i]);
+
+    if (rawHasDiac) {
+      return exactMatch ? 26 : -18;
+    }
+    // When reading diacritized Cebuano text (books / audited sentences), an unmarked token
+    // specifically matches an unmarked Wolff headword (wala=left, tuo=right, sulod=inside, butang=thing, tulo=three)
+    if (diacritized) {
+      return !candHasDiac ? 18 : -14;
+    }
     return 0;
   }
 
@@ -2471,7 +3849,8 @@
     const prevFold = wordIdx > 0 ? foldWolff(wordTokens[wordIdx - 1]) : "";
     const nextFold = wordIdx < wordTokens.length - 1 ? foldWolff(wordTokens[wordIdx + 1]) : "";
     const next2Fold = wordIdx < wordTokens.length - 2 ? foldWolff(wordTokens[wordIdx + 2]) : "";
-    if (nextFold === "nga" || foldTok.endsWith("ng")) return "adjective";
+    const nextIsContent = Boolean(nextFold) && !/^(ug|og|sa|ang|nga|kay|apan|piru|kun|kung|na|pa|ba|ra|man|lang|sab|pud|usab|gyud|jud)$/.test(nextFold);
+    if (nextFold === "nga" || (foldTok.endsWith("ng") && nextIsContent && foldTok !== "butang")) return "adjective";
     if (prevFold === "mas" || prevFold === "labing" || nextFold === "kaayu") return "adjective";
 
     // Cebuano predicate-initial bare stative / adjective before focus marker "ang" / "si" / demonstrative
@@ -2577,6 +3956,38 @@
       senseKeys: ["free", "release", "escape"],
       contextKeys: ["cage", "pen", "rope", "tie", "hold", "catch", "bird", "animal", "prison", "let", "hawla", "tangkal", "pisi", "hikut", "kuput", "dakup"],
     },
+    {
+      senseKeys: ["feed", "slop", "fodder", "grain"],
+      contextKeys: ["animal", "chick", "birdling", "chicken", "pig", "dog", "cat", "goat", "cow", "duck", "bird", "carabao", "horse", "pet", "drink", "water", "yard", "farm", "pisu", "manuk", "babuy", "iru", "iring", "kanding", "baka", "patu", "itik", "kabaw", "hayup", "mananap", "paimnun", "inum", "tubig", "tugkaran", "uma", "amigo"],
+    },
+    {
+      senseKeys: ["body", "health", "healthy", "physical"],
+      contextKeys: ["milk", "eat", "food", "exercise", "strong", "healthy", "sick", "wash", "bath", "water", "head", "hand", "foot", "heart", "gatas", "kaun", "himsug", "ligu", "sakit", "kamut", "tiil", "ulu", "tambuk", "niwang", "ehersisyu", "sustansya"],
+    },
+    {
+      senseKeys: ["moon", "month", "rainbow", "rain", "sky", "star", "cloud", "sun"],
+      contextKeys: ["night", "sky", "star", "bright", "light", "dark", "sun", "cloud", "rain", "color", "arch", "gabii", "langit", "kalangitan", "bituun", "hayag", "ngitngit", "adlaw", "panganud", "dag-um", "ulan", "uwan", "kulur", "badlis", "balangaw"],
+    },
+    {
+      senseKeys: ["help", "assist", "aid", "support", "rescue"],
+      contextKeys: ["friend", "family", "mother", "father", "child", "work", "need", "good", "kind", "thank", "people", "community", "higala", "pamilya", "mama", "nanay", "papa", "tatay", "bata", "trabahu", "salamat", "tawu", "daku", "maayu", "buutan"],
+    },
+    {
+      senseKeys: ["play", "game", "toy", "fun", "enjoy", "amuse"],
+      contextKeys: ["child", "friend", "ball", "kite", "doll", "dog", "puppy", "goat", "happy", "laugh", "yard", "park", "run", "bata", "higala", "bula", "tabanug", "munyika", "duwaan", "ituy", "iru", "kanding", "lipay", "lingaw", "katawa", "dagan", "tugkaran"],
+    },
+    {
+      senseKeys: ["write", "letter", "pencil", "paper", "draw"],
+      contextKeys: ["pencil", "pen", "paper", "book", "school", "teacher", "student", "read", "study", "name", "class", "lapis", "papil", "libru", "iskwilahan", "tunghaan", "maistra", "maistru", "istudyanti", "basa", "tuun", "ngalan", "klasi"],
+    },
+    {
+      senseKeys: ["spice", "seasoning", "vegetable", "viand", "dish"],
+      contextKeys: ["rice", "food", "market", "cook", "kitchen", "soup", "fish", "meat", "ginger", "vinegar", "soy", "corn", "plant", "garden", "bugas", "kan-un", "sud-an", "mirkadu", "lutu", "kusina", "sabaw", "isda", "karni", "luy-a", "suka", "tuyu", "mais", "tanum", "prutas", "gulay"],
+    },
+    {
+      senseKeys: ["wait", "await", "bus", "station", "terminal", "ride"],
+      contextKeys: ["arrive", "come", "bus", "car", "jeep", "road", "home", "go", "time", "watch", "clock", "friend", "father", "abut", "sakay", "dalan", "pauli", "adtu", "uras", "rilu", "higala", "tatay"],
+    },
   ];
 
   function extractCebTokensFromText(text) {
@@ -2590,7 +4001,7 @@
   }
 
   function buildBookContextProfile(wordIdx, wordTokens, ctx, wolffLookup) {
-    const bookEnStems = extractContentStems(ctx.bookCtx || "");
+    const bookEnStems = extractContentStems([ctx.bookCtx || "", ctx.imgCtx || ""].filter(Boolean).join(" "));
     const sentenceCebSet = new Set();
     const neighborCeb = new Set();
     const neighborEnStems = new Set();
@@ -2614,7 +4025,19 @@
         if (f === targetFold || BOOK_CONTEXT_CEB_STOP.has(f) || f.length < 3) continue;
         if (!neighborCeb.has(f)) {
           neighborCeb.add(f);
-          if (contentNeighbors.length < 20) contentNeighbors.push(f);
+          if (contentNeighbors.length < 22) contentNeighbors.push(f);
+        }
+      }
+    }
+
+    // Whole-book Cebuano story title + recurring keywords (so sparse pages still inherit full story theme!)
+    if (ctx.bookCeb) {
+      const bookToks = extractCebTokensFromText(ctx.bookCeb);
+      for (const f of bookToks) {
+        if (f === targetFold || BOOK_CONTEXT_CEB_STOP.has(f) || f.length < 3) continue;
+        if (!neighborCeb.has(f)) {
+          neighborCeb.add(f);
+          if (contentNeighbors.length < 32) contentNeighbors.push(f);
         }
       }
     }
@@ -2622,7 +4045,7 @@
     // Pull primary Wolff glosses of surrounding Cebuano content words for monolingual disambiguation!
     if (wolffLookup) {
       const inspected = new Set();
-      for (const nf of contentNeighbors.slice(0, 18)) {
+      for (const nf of contentNeighbors.slice(0, 26)) {
         if (inspected.has(nf)) continue;
         inspected.add(nf);
         let hit = wolffLookup(nf);
@@ -2661,7 +4084,7 @@
 
   function scoreCandidate(cand, enStems, tlStems, desiredPos, sentencePosHint, rawTok, ctx = {}, bookProfile = null) {
     let score = cand.baseScore || 0;
-    score += computeDiacriticBonus(rawTok, cand.matchForm || cand.word);
+    score += computeDiacriticBonus(rawTok, cand.matchForm || cand.word, Boolean(ctx && ctx.diacritized));
     const candEnStems = extractContentStems(cand.en);
 
     // Lexical overlap with sentence English translation
@@ -2687,22 +4110,37 @@
       }
     }
 
-    // Book Mode: Wolff-grounded authority + rich monolingual/bilingual book context disambiguation
+    // Suppress vulgar/taboo/hyper-obscure Wolff homograph senses unless explicitly corroborated by English translation
+    const looksTabooOrWrongHomograph = /\b(female genitalia|genital organ|genitalia|masturbate|aborted fetus|tobacco tars|for the anus|copulate|defecate|woman['’]s nightgown|headhunters in negros|shouted simultaneously with a karate blow|broil unhusked|oil cloth|fine-toothed comb|washer;\s*disc|disc with a hole|give unwanted advice|caught,\s*snagged on a fishhook|action of heaving (?:something )?onto one['’]s shoulders|for sugar,\s*salt,\s*or dried fish|dried corn or rice grains|in plant description|storey of a building|indicate the sound of a blow|action of stoning|torture,\s*inflict unnecessary pain|undo something sewn|lie prostrate|sweet made of corn grits|for stiff and long things to warp or bend|a gaff attached to a handle|the acts of the apostles|will serve as a tan birinu|ornamental shrub planted for its leaves|general name for swifts|entry of the parties['’] name into marriage records|for young corn plants to be eaten by fowl|be eaten to get one to act in an unusual way|one['’]s wife or husband,\s*referred to in the third person|someone left to watch the house|the lord['’]s prayer|the son of man|pull something on someone|term in mahjong|in mahjong|set of dishes,\s*furniture,\s*mahjong|kind of longline sea fishing|two-man fishing boat|command for a carabao|command for a horse|hearing someone else sneezing|dried young leaf of a nipa|for animals to be shy|gambling,\s*especially in a table game|be,\s*become a groom|stump of tree or post|word to drive away chickens|internode,\s*section of a plant stem|take a man in games of chess|piece used in a game of checkers|way of playing billiards|hold on to the cue in billiards|take hold of the hand that delivers a blow|gather palm toddy|the one who is ['’]it['’] in the game of takyan|for the emotions to be deeply affected|rip off clothes|monthly menstruation|handle stuck into a frying pan|cloth-like sheath|variety of grain that gives a big yield|most feared and influential head|estimate a measurement by inspection|it['’]s going to be a profit|unopened terminal stem of plants|score in a game of tubigt|game of chance where a coin is spun|be sent into a game|grow up in a certain atmosphere|form a thought,\s*compose a song|bottle-feed an infant)\b/i.test(cand.en);
+    if (looksTabooOrWrongHomograph && enOverlap === 0) {
+      score -= 68;
+    }
+
+    // Primary vs secondary Wolff homograph tie-breaker (e.g. máma₁ vs máma₂, salída₁ vs salída₂) & Addenda penalty
+    if (cand.wolffId && String(cand.wolffId).startsWith("w-addenda") && enOverlap === 0) {
+      score -= 18;
+    }
+    if (cand.wolffRawHw && enOverlap === 0) {
+      if (cand.wolffRawHw.includes("₁")) score += 7;
+      else if (/[₂₃₄]/.test(cand.wolffRawHw)) score -= 7;
+    }
+
+    // Book Mode: Story context takes top priority over bare typographic exactness!
     if (ctx && ctx.preferWolff) {
       if (cand.isWolff) {
-        score += cand.isWolffNative ? 16 : 8;
+        score += cand.isWolffNative ? 12 : 6;
         if (cand.entryRichness) score += Math.min(7, cand.entryRichness);
       }
       // Penalize obscure specialized / rare glosses unless corroborated by context
-      const looksRare = /\b(kind of|species of|ulcerated|phonograph|cockfight|radio-phono|blister gotten|mourning clothes|crack one['’]s knuckle)\b/i.test(cand.en);
-      if (looksRare && enOverlap === 0) score -= 10;
+      const looksRare = /\b(kind of|species of|ulcerated|phonograph|cockfight|radio-phono|blister gotten|mourning clothes|crack one['’]s knuckle|storey of a building|deprecatory)\b/i.test(cand.en);
+      if (looksRare && enOverlap === 0 && !/\bspider\b/i.test(cand.en)) score -= 14;
 
       if (bookProfile) {
         // Multi-word Wolff idiom sub-section bonus/penalty
         if (cand.secHead && cand.secHead.includes(" ")) {
           const idToks = extractCebTokensFromText(cand.secHead).filter((t) => !BOOK_CONTEXT_CEB_STOP.has(t) && t !== foldWolff(rawTok));
           const allMatch = idToks.length > 0 && idToks.every((t) => bookProfile.sentenceCebSet.has(t));
-          score += allMatch ? 24 : -10;
+          score += allMatch ? 24 : -14;
         }
 
         // Book title / topics / summary alignment
@@ -2716,10 +4154,10 @@
               if (!candEnStems.has(st) && bookProfile.bookEnStems.has(st)) bOverlap += 1;
             }
           }
-          if (bOverlap > 0) score += Math.min(18, bOverlap * 4);
+          if (bOverlap > 0) score += Math.min(24, bOverlap * 5);
         }
 
-        // Surrounding Cebuano sentence & page semantic overlap (definition stems weighted higher than example-only stems)
+        // Surrounding Cebuano sentence, page & whole-book semantic overlap
         if (bookProfile.neighborEnStems && bookProfile.neighborEnStems.size > 0) {
           let nDefOverlap = 0;
           for (const st of candEnStems) {
@@ -2731,8 +4169,8 @@
               if (!candEnStems.has(st) && bookProfile.neighborEnStems.has(st)) nExOverlap++;
             }
           }
-          if (nDefOverlap > 0) score += Math.min(20, nDefOverlap * 8);
-          if (nExOverlap > 0) score += Math.min(8, nExOverlap * 3);
+          if (nDefOverlap > 0) score += Math.min(24, nDefOverlap * 9);
+          if (nExOverlap > 0) score += Math.min(10, nExOverlap * 3);
         }
 
         // Authentic Wolff Cebuano example collocation match against surrounding book text
@@ -2741,31 +4179,33 @@
           for (const ct of cand.exampleCebTokens) {
             if (bookProfile.neighborCeb.has(ct)) cebColloc++;
           }
-          if (cebColloc > 0) score += Math.min(16, cebColloc * 6);
+          if (cebColloc > 0) score += Math.min(22, cebColloc * 7);
         }
 
-        // Semantic domain bridges for high-ambiguity unaccented homographs (basa, puno, tuo, luto, sala, tubo, bulok, buhi)
-        let bridgeHits = 0;
-        for (const br of WOLFF_SEMANTIC_BRIDGES) {
-          const senseMatches = br.senseKeys.some((k) => candEnStems.has(k));
-          if (!senseMatches) continue;
-          let ctxMatches = 0;
-          for (const ck of br.contextKeys) {
-            if (
-              enStems.has(ck) ||
-              bookProfile.bookEnStems.has(ck) ||
-              bookProfile.neighborEnStems.has(ck) ||
-              bookProfile.neighborCeb.has(ck)
-            ) {
-              ctxMatches++;
+        // Semantic domain bridges (story context overrides typographic coincidence!)
+        if (!looksTabooOrWrongHomograph) {
+          let bridgeHits = 0;
+          for (const br of WOLFF_SEMANTIC_BRIDGES) {
+            const senseMatches = br.senseKeys.some((k) => candEnStems.has(k));
+            if (!senseMatches) continue;
+            let ctxMatches = 0;
+            for (const ck of br.contextKeys) {
+              if (
+                enStems.has(ck) ||
+                bookProfile.bookEnStems.has(ck) ||
+                bookProfile.neighborEnStems.has(ck) ||
+                bookProfile.neighborCeb.has(ck)
+              ) {
+                ctxMatches++;
+              }
+            }
+            if (ctxMatches > 0) {
+              bridgeHits += ctxMatches;
             }
           }
-          if (ctxMatches > 0) {
-            bridgeHits += ctxMatches;
+          if (bridgeHits > 0) {
+            score += Math.min(42, 16 + bridgeHits * 8);
           }
-        }
-        if (bridgeHits > 0) {
-          score += Math.min(28, 12 + bridgeHits * 7);
         }
       }
     }
@@ -2892,6 +4332,7 @@
         const posObj = mapPosCode(grp.p || entry.pos);
         if (hasAnyVerbGroup && posObj.key !== "verb") continue;
         const senses = (grp.s || []).slice(0, 6);
+        let emittedInGrp = 0;
         for (let idx = 0; idx < senses.length; idx++) {
           const s = senses[idx];
           if (!s.t) continue;
@@ -2901,16 +4342,19 @@
           if (xref) {
             const resolved = resolveCrossRefGloss(s.t, wolffLookup, cards, 0, new Set([rootFold]), preferWolff);
             if (resolved && resolved.en) {
+              const isPrimarySense = si === 0 && emittedInGrp === 0;
+              emittedInGrp++;
               const pills = [...(rolePills || []), ...extraPills, ...(resolved.notes || [])];
               if (isDerivedRoot && rootHw) pills.push(`root: ${rootHw}`);
               cands.push({
                 word: matchedSec && matchedSec.h ? cleanHeadword(matchedSec.h) : rootHw,
+                matchForm: rootHw,
                 pos: resolved.pos || posObj,
                 en: resolved.en,
                 tl: resolved.tl || "",
                 tlVerified: Boolean(resolved.tl),
                 pills,
-                baseScore: baseScore - 2 + (si === 0 && idx === 0 ? 2 : 0),
+                baseScore: baseScore + (isPrimarySense ? 4 : 0),
                 rootWord: rootHw,
                 wolffHw: resolved.wolffHw || rootHw,
                 isWolff: true,
@@ -2924,6 +4368,8 @@
 
           const cleaned = cleanBriefGloss(s.t);
           if (!cleaned.main) continue;
+          const isPrimarySense = si === 0 && emittedInGrp === 0;
+          emittedInGrp++;
           const pills = [...(rolePills || []), ...extraPills, ...cleaned.notes];
           if (isDerivedRoot && rootHw) pills.push(`root: ${rootHw}`);
           const barePosAdj = hasNonVerbGroup && posObj.key === "verb" ? -6 : 0;
@@ -2956,14 +4402,17 @@
 
           cands.push({
             word: matchedSec && matchedSec.h ? cleanHeadword(matchedSec.h) : rootHw,
+            matchForm: rootHw,
             pos: posObj,
             en: glossEn,
             tl: "",
             tlVerified: false,
             pills,
-            baseScore: baseScore + barePosAdj + maOnAdjBonus + (si === 0 && idx === 0 ? 6 : si === 0 ? 1 : -2),
+            baseScore: baseScore + barePosAdj + maOnAdjBonus + (isPrimarySense ? 6 : si === 0 ? 1 : -2),
             rootWord: rootHw,
             wolffHw: rootHw,
+            wolffId: entry.id || "",
+            wolffRawHw: entry.hw || "",
             isWolff: true,
             isWolffNative,
             entryRichness,
@@ -3242,10 +4691,24 @@
           );
         }
         const conjHits = Array.isArray(wHit.conjs) && wHit.conjs.length ? wHit.conjs : (wHit.conj ? [wHit.conj] : []);
+        const prevIsVerbHelper = /^(mu|mi|ni|mag|nag|pag|gustu|ganahan|pwidi|puidi|ayaw|dili|di|makig|nakig|maka|naka)$/.test(prevFold);
         for (const ch of conjHits) {
           const rolePills = simplifyConjRoleToPills(getConjRole(ch.roleId), rawTok);
           const rootHw = cleanHeadword(ch.entry.hw);
           const conjRich = computeWolffEntryRichness(ch.entry);
+          // Prevent bare uninflected nouns/adjectives (Balay, Mata, Túbig, Gamay, Taas, Bátà, Dáhon, Lángaw, Sulat)
+          // from being hijacked by bare verb-conjugation table rows when NOT preceded by a verb helper!
+          const isBareRootConj = foldTok === foldWolff(rootHw);
+          const entryHasNonVerbPrimary =
+            isBareRootConj &&
+            (ch.entry.sec || []).slice(0, 2).some((sc) =>
+              (sc.g || []).some((gr) => {
+                const k = mapPosCode(gr.p || ch.entry.pos).key;
+                return k === "noun" || k === "adjective";
+              })
+            );
+          const conjEnBase = entryHasNonVerbPrimary && !prevIsVerbHelper ? 14 : 26;
+          const conjEntryBase = entryHasNonVerbPrimary && !prevIsVerbHelper ? 13 : 23;
           // Curated g.vc English & Tagalog conjugation translation (tense-matched!)
           if (ch.en) {
             const tenseEn = pickTenseHalf(ch.en, rawTok);
@@ -3262,16 +4725,18 @@
                 tl: tenseTl,
                 tlVerified: Boolean(tenseTl),
                 pills,
-                baseScore: 26,
+                baseScore: conjEnBase,
                 rootWord: rootHw,
                 wolffHw: rootHw,
+                wolffId: ch.entry.id || "",
+                wolffRawHw: ch.entry.hw || "",
                 isWolff: true,
                 isWolffNative: !ch.entry.sup,
                 entryRichness: conjRich,
               });
             }
           }
-          const conjCands = collectCandidatesFromWolffEntry(ch.entry, [], 23, ch.sec || null, true, rolePills, wolffLookup, cards, "verb", preferWolff);
+          const conjCands = collectCandidatesFromWolffEntry(ch.entry, [], conjEntryBase, ch.sec || null, true, rolePills, wolffLookup, cards, "verb", preferWolff);
           for (const cc of conjCands) {
             cc.pos = POS_INFO.verb;
             cc.matchForm = ch.form || rawTok;
@@ -3501,7 +4966,11 @@
       skipGrammarAnnotations = false,
       preferWolff = false,
       bookCtx = "",
+      bookCeb = "",
       pageCeb = "",
+      imgCtx = "",
+      chars = null,
+      diacritized = false,
     } = opts;
 
     if (preserveBlank && raw.includes("______")) {
@@ -3517,7 +4986,18 @@
     }
 
     const parts = tokenizeSentence(raw, skipGrammarAnnotations);
-    const wordTokens = parts.filter((p) => p.isWord).map((p) => p.text);
+    const wordTokens = [];
+    const sentStarts = [];
+    let pendingBoundary = true;
+    for (const p of parts) {
+      if (p.isWord) {
+        if (pendingBoundary) sentStarts.push(wordTokens.length);
+        wordTokens.push(p.text);
+        pendingBoundary = false;
+      } else if (/[.!?\n:;/|→]/.test(p.text)) {
+        pendingBoundary = true;
+      }
+    }
     const targetFold = targetWord ? foldWolff(targetWord) : "";
     const queryFold = searchQuery ? foldWolff(searchQuery) : "";
 
@@ -3543,6 +5023,7 @@
       `class="ceb-gloss-sent"`,
       `data-gs-words="${escapeHtml(JSON.stringify(wordTokens))}"`,
     ];
+    if (sentStarts.length > 1) attrs.push(`data-gs-starts="${escapeHtml(JSON.stringify(sentStarts))}"`);
     if (en) attrs.push(`data-gs-en="${escapeHtml(en)}"`);
     if (tl) attrs.push(`data-gs-tl="${escapeHtml(tl)}"`);
     if (cardRank) attrs.push(`data-gs-card-rank="${escapeHtml(String(cardRank))}"`);
@@ -3550,8 +5031,12 @@
     if (wolffSenseText) attrs.push(`data-gs-sense="${escapeHtml(wolffSenseText)}"`);
     if (wolffPos) attrs.push(`data-gs-pos="${escapeHtml(wolffPos)}"`);
     if (preferWolff) attrs.push(`data-gs-prefer-wolff="1"`);
+    if (diacritized) attrs.push(`data-gs-diac="1"`);
     if (bookCtx) attrs.push(`data-gs-book-ctx="${escapeHtml(String(bookCtx).slice(0, 260))}"`);
+    if (bookCeb) attrs.push(`data-gs-book-ceb="${escapeHtml(String(bookCeb).slice(0, 500))}"`);
     if (pageCeb) attrs.push(`data-gs-page-ceb="${escapeHtml(String(pageCeb).slice(0, 800))}"`);
+    if (imgCtx) attrs.push(`data-gs-img-ctx="${escapeHtml(String(imgCtx).slice(0, 200))}"`);
+    if (Array.isArray(chars) && chars.length) attrs.push(`data-gs-chars="${escapeHtml(JSON.stringify(chars.slice(0, 40)))}"`);
 
     const tag = inline ? "span" : "div";
     return `<${tag} ${attrs.join(" ")}>${inner}</${tag}>`;
@@ -3709,6 +5194,14 @@
     } catch (_) {
       wordTokens = [];
     }
+    let sentStarts = null;
+    try {
+      if (sentEl.dataset.gsStarts) sentStarts = JSON.parse(sentEl.dataset.gsStarts);
+    } catch (_) {}
+    let chars = null;
+    try {
+      if (sentEl.dataset.gsChars) chars = JSON.parse(sentEl.dataset.gsChars);
+    } catch (_) {}
     const idx = Number(tokEl.dataset.gwIdx || 0);
     const rawTok = tokEl.dataset.gwWord || tokEl.textContent || "";
     const ctx = {
@@ -3719,8 +5212,13 @@
       wolffSenseText: sentEl.dataset.gsSense || "",
       wolffPos: sentEl.dataset.gsPos || "",
       preferWolff: sentEl.dataset.gsPreferWolff === "1",
+      diacritized: sentEl.dataset.gsDiac === "1",
       bookCtx: sentEl.dataset.gsBookCtx || "",
+      bookCeb: sentEl.dataset.gsBookCeb || "",
       pageCeb: sentEl.dataset.gsPageCeb || "",
+      imgCtx: sentEl.dataset.gsImgCtx || "",
+      sentStarts,
+      chars,
     };
 
     const reqId = ++lastRequestId;

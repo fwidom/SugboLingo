@@ -3,11 +3,11 @@
  * - Curated catalog of legally available Creative Commons Cebuano books from
  *   SIL Bloom Library (non-commercial, personal educational reading).
  * - Loads /bloom-books.bin via native DecompressionStream("gzip").
- * - Native Interactive Reader with:
- *     * High-contrast illustrations from Bloom Library CDN
+ * - Single-Page Continuous Reader with:
+ *     * All story sections & illustrations flowing on one seamless scrollable page
  *     * Talking Book sentence-level MP3 audio read-aloud + live highlighting
  *       (automatically pauses SugboLingo BGM while narrating)
- *     * Contextual pop-up word definitions grounded in John U. Wolff (1972)
+ *     * Contextual pop-up word definitions grounded in story context & Wolff (1972)
  *       via window.SugboSentenceGloss (preferWolff: true, NO dictionary redirect)
  *     * Full Creative Commons TASL citations, license links, and Bloom Library
  *       source links for every single book (verbatim preservation for ND works)
@@ -15,7 +15,7 @@
 (function () {
   "use strict";
 
-  const ARCHIVE_URL = "/bloom-books.bin?v=1";
+  const ARCHIVE_URL = "/bloom-books.bin?v=4";
   const PROGRESS_STORAGE_KEY = "sugbolingo_books_progress_v1";
   const PREFS_STORAGE_KEY = "sugbolingo_books_prefs_v1";
   const PAGE_SIZE = 24;
@@ -42,36 +42,35 @@
   let visibleCount = PAGE_SIZE;
   let searchDebounce = null;
 
-  // Reader state
+  // Reader state (single continuous scrollable page)
   let activeBook = null;
-  let activePageIdx = 0; // 0 .. activeBook.pg.length (last index == Credits & Finish card)
-  let showEnglish = false;
+  let activeSectionIdx = 0; // 0 .. activeBook.pg.length - 1 (or activeBook.pg.length for credits)
+  let currentScrollRatio = 0; // 0..1
   let showCreditsModal = false;
   let fontScale = 1; // 0 = compact, 1 = comfortable, 2 = large
-  let autoAdvancePages = true;
 
-  // Talking Book audio state
+  // Continuous scroll tracking state
+  let scrollRafId = null;
+  let progressSaveTimer = null;
+  let scrollListenersAttached = false;
+
+  // Talking Book audio state (flattened across entire continuous book)
   let audioEl = null;
+  let preloadAudioEl = null;
+  let audioStepTimer = null;
   let isAudioPlayingFlag = false;
-  let audioQueue = []; // [{ segIdx, url }]
+  let bookAudioSegments = []; // [{ globalSegIdx, pageIdx, segIdx, url }]
+  let audioQueue = []; // [{ globalSegIdx, pageIdx, segIdx, url }]
   let audioQueuePos = -1;
-  let activeReadingSegIdx = -1;
+  let activeReadingGlobalSegIdx = -1;
   let audioErrorMsg = "";
   let audioPlaybackToken = 0;
-
-  // Swipe gesture state
-  let touchStartX = 0;
-  let touchStartY = 0;
-  let touchActive = false;
 
   // Persisted progress & preferences
   let progressMap = loadJsonStorage(PROGRESS_STORAGE_KEY, {});
   const savedPrefs = loadJsonStorage(PREFS_STORAGE_KEY, {});
   if (typeof savedPrefs.fontScale === "number" && savedPrefs.fontScale >= 0 && savedPrefs.fontScale <= 2) {
     fontScale = savedPrefs.fontScale;
-  }
-  if (typeof savedPrefs.autoAdvancePages === "boolean") {
-    autoAdvancePages = savedPrefs.autoAdvancePages;
   }
 
   function loadJsonStorage(key, fallback) {
@@ -93,7 +92,7 @@
 
   function savePrefs() {
     try {
-      localStorage.setItem(PREFS_STORAGE_KEY, JSON.stringify({ fontScale, autoAdvancePages }));
+      localStorage.setItem(PREFS_STORAGE_KEY, JSON.stringify({ fontScale }));
     } catch (_) {}
   }
 
@@ -140,20 +139,12 @@
     return `${catalogData.cdnBase}${book.hb}bloomdigital%2faudio%2f${encodeAssetFile(audioId + ".mp3")}`;
   }
 
-  function hasGenuineEnglish(page, pageCeb) {
-    if (!page || !page.en) return false;
-    const enClean = String(page.en).trim();
-    if (!enClean) return false;
-    return normalizeText(enClean) !== normalizeText(pageCeb || "");
-  }
-
-  function bookHasAnyGenuineEnglish(book) {
-    if (!book || !Array.isArray(book.pg)) return false;
-    for (const p of book.pg) {
-      const ceb = (p.s || []).map((x) => x.t).join(" ");
-      if (hasGenuineEnglish(p, ceb)) return true;
-    }
-    return false;
+  function cleanTranslationText(val) {
+    return String(val || "")
+      .replace(/\s*\(\s*(?:illustration|ilustrasyon|guhit|larawan|img|image|alt|picture|photo|drawing|pic)\s*:[^)]*\)/gi, "")
+      .replace(/\s*\[\s*(?:illustration|ilustrasyon|guhit|larawan|img|image|alt|refEN|refTL)\s*:[^\]]*\]/gi, "")
+      .replace(/\s+/g, " ")
+      .trim();
   }
 
   function refreshIcons(rootEl) {
@@ -194,7 +185,7 @@
       const tMap = new Map();
       for (const b of data.books) {
         bookMap.set(b.id, b);
-        b._search = normalizeText([b.t, b.en, (b.tp || []).join(" "), b.sm, b.ct && b.ct.cred].filter(Boolean).join(" "));
+        b._search = normalizeText([b.t, b.en, b.tl, (b.tp || []).join(" "), b.sm, b.ct && b.ct.cred].filter(Boolean).join(" "));
         for (const tp of b.tp || []) {
           tMap.set(tp, (tMap.get(tp) || 0) + 1);
         }
@@ -209,22 +200,37 @@
   }
 
   // ---------------------------------------------------------------------------
-  // Audio Playback Engine (Talking Books)
+  // Audio Playback Engine (Continuous Talking Books — Automatic Line-to-Line Flow)
   // ---------------------------------------------------------------------------
   function ensureAudioEl() {
     if (!audioEl) {
       audioEl = new Audio();
       audioEl.preload = "auto";
+      audioEl.playsInline = true;
     }
     return audioEl;
+  }
+
+  function prefetchNextAudio(url) {
+    if (!url) return;
+    try {
+      if (!preloadAudioEl) {
+        preloadAudioEl = new Audio();
+        preloadAudioEl.preload = "auto";
+      }
+      if (preloadAudioEl.src !== url) {
+        preloadAudioEl.src = url;
+        preloadAudioEl.load();
+      }
+    } catch (_) {}
   }
 
   function updateAudioUiHighlights() {
     const readerEl = document.getElementById("booksReaderStage");
     if (!readerEl) return;
     readerEl.querySelectorAll(".book-sent-row").forEach((row) => {
-      const sIdx = Number(row.dataset.segIdx);
-      const isActive = isAudioPlayingFlag && sIdx === activeReadingSegIdx;
+      const gIdx = Number(row.dataset.globalSeg);
+      const isActive = isAudioPlayingFlag && gIdx === activeReadingGlobalSegIdx;
       row.classList.toggle("is-reading-active", isActive);
     });
     const playBtn = document.getElementById("bookAudioToggleBtn");
@@ -233,13 +239,24 @@
       const label = playBtn.querySelector("[data-audio-label]");
       const iconWrap = playBtn.querySelector("[data-audio-icon]");
       if (label) {
-        label.textContent = isAudioPlayingFlag ? "Pause Audio" : "Listen to Page";
+        label.textContent = isAudioPlayingFlag ? "Pause Audio" : "Listen to Book";
       }
       if (iconWrap) {
         iconWrap.innerHTML = isAudioPlayingFlag
           ? '<i data-lucide="pause" class="w-4 h-4 shrink-0"></i>'
           : '<i data-lucide="volume-2" class="w-4 h-4 shrink-0"></i>';
         refreshIcons(iconWrap);
+      }
+    }
+    const statusEl = document.getElementById("bookAudioProgressNote");
+    if (statusEl) {
+      if (isAudioPlayingFlag && bookAudioSegments.length > 0 && activeReadingGlobalSegIdx >= 0) {
+        const segNumber = bookAudioSegments.findIndex((s) => s.globalSegIdx === activeReadingGlobalSegIdx) + 1;
+        statusEl.textContent = segNumber > 0 ? `Line ${segNumber} / ${bookAudioSegments.length}` : "";
+        statusEl.classList.toggle("hidden", segNumber <= 0);
+      } else {
+        statusEl.textContent = "";
+        statusEl.classList.add("hidden");
       }
     }
     const errEl = document.getElementById("bookAudioErrorNote");
@@ -257,10 +274,18 @@
     }
   }
 
+  function clearAudioTimers() {
+    if (audioStepTimer) {
+      clearTimeout(audioStepTimer);
+      audioStepTimer = null;
+    }
+  }
+
   function stopAudio(opts = {}) {
     audioPlaybackToken++;
+    clearAudioTimers();
     isAudioPlayingFlag = false;
-    activeReadingSegIdx = -1;
+    activeReadingGlobalSegIdx = -1;
     audioQueue = [];
     audioQueuePos = -1;
     audioErrorMsg = "";
@@ -268,6 +293,8 @@
       try {
         audioEl.onended = null;
         audioEl.onerror = null;
+        audioEl.ontimeupdate = null;
+        audioEl.onstalled = null;
         audioEl.pause();
         audioEl.removeAttribute("src");
         audioEl.load();
@@ -278,90 +305,146 @@
     }
   }
 
-  function playAudioQueueStep(token) {
+  function playAudioQueueStep(token, retryCount = 0) {
     if (token !== audioPlaybackToken) return;
+    clearAudioTimers();
     if (audioQueuePos < 0 || audioQueuePos >= audioQueue.length) {
-      const finishedPage = activeBook && activePageIdx < activeBook.pg.length;
-      const canAutoNext = autoAdvancePages && finishedPage && activePageIdx + 1 < activeBook.pg.length;
       isAudioPlayingFlag = false;
-      activeReadingSegIdx = -1;
+      activeReadingGlobalSegIdx = -1;
       updateAudioUiHighlights();
-      if (canAutoNext) {
-        goToPage(activePageIdx + 1, { autoPlay: true });
-      }
       return;
     }
 
     const item = audioQueue[audioQueuePos];
-    activeReadingSegIdx = item.segIdx;
+    activeReadingGlobalSegIdx = item.globalSegIdx;
     isAudioPlayingFlag = true;
     audioErrorMsg = "";
     pauseSugboBgmForNarration();
     updateAudioUiHighlights();
 
-    const activeRow = document.querySelector(`.book-sent-row[data-seg-idx="${item.segIdx}"]`);
+    // Prefetch the next line's MP3 while this line plays so transitions are seamless
+    const nextItem = audioQueue[audioQueuePos + 1];
+    if (nextItem && nextItem.url) {
+      prefetchNextAudio(nextItem.url);
+    }
+
+    const activeRow = document.querySelector(`.book-sent-row[data-global-seg="${item.globalSegIdx}"]`);
     if (activeRow && typeof activeRow.scrollIntoView === "function") {
       try {
-        activeRow.scrollIntoView({ behavior: "smooth", block: "nearest" });
+        activeRow.scrollIntoView({ behavior: "smooth", block: "center" });
       } catch (_) {}
     }
 
     const el = ensureAudioEl();
-    el.onended = () => {
-      if (token !== audioPlaybackToken) return;
+    let stepAdvanced = false;
+
+    const advanceToNext = (delayMs = 160) => {
+      if (stepAdvanced || token !== audioPlaybackToken) return;
+      stepAdvanced = true;
+      el.onended = null;
+      el.onerror = null;
+      el.ontimeupdate = null;
+      el.onstalled = null;
       audioQueuePos++;
-      playAudioQueueStep(token);
-    };
-    el.onerror = () => {
-      if (token !== audioPlaybackToken) return;
-      // Try next segment if available, else show polite notice
-      if (audioQueuePos + 1 < audioQueue.length) {
-        audioQueuePos++;
-        playAudioQueueStep(token);
-      } else {
+      if (audioQueuePos >= audioQueue.length) {
         isAudioPlayingFlag = false;
-        activeReadingSegIdx = -1;
+        activeReadingGlobalSegIdx = -1;
+        updateAudioUiHighlights();
+        return;
+      }
+      // Short async handoff avoids Android Chrome's synchronous src-swap stall inside onended
+      audioStepTimer = setTimeout(() => {
+        audioStepTimer = null;
+        playAudioQueueStep(token, 0);
+      }, delayMs);
+    };
+
+    const handleFailure = (isNotAllowed) => {
+      if (stepAdvanced || token !== audioPlaybackToken) return;
+      if (isNotAllowed) {
+        stepAdvanced = true;
+        isAudioPlayingFlag = false;
+        activeReadingGlobalSegIdx = -1;
+        audioErrorMsg = "Tap Listen again to start audio playback.";
+        updateAudioUiHighlights();
+        return;
+      }
+      if (retryCount < 1) {
+        stepAdvanced = true;
+        audioStepTimer = setTimeout(() => {
+          audioStepTimer = null;
+          playAudioQueueStep(token, retryCount + 1);
+        }, 260);
+        return;
+      }
+      if (audioQueuePos + 1 < audioQueue.length) {
+        advanceToNext(180);
+      } else {
+        stepAdvanced = true;
+        isAudioPlayingFlag = false;
+        activeReadingGlobalSegIdx = -1;
         audioErrorMsg = "Audio narration could not load (check internet connection).";
         updateAudioUiHighlights();
       }
     };
-    el.src = item.url;
+
+    el.onended = () => advanceToNext(160);
+    el.onerror = () => handleFailure(false);
+    el.ontimeupdate = () => {
+      if (stepAdvanced || token !== audioPlaybackToken) return;
+      if (el.ended || (isFinite(el.duration) && el.duration > 0.15 && el.currentTime >= el.duration - 0.04 && el.paused)) {
+        advanceToNext(160);
+      }
+    };
+    el.onstalled = () => {
+      if (stepAdvanced || token !== audioPlaybackToken) return;
+      if (el.ended) advanceToNext(160);
+    };
+
+    try {
+      el.pause();
+      el.src = item.url;
+      el.currentTime = 0;
+      el.load();
+    } catch (_) {}
+
     const playPromise = el.play();
     if (playPromise && typeof playPromise.catch === "function") {
-      playPromise.catch(() => {
-        if (token !== audioPlaybackToken) return;
-        isAudioPlayingFlag = false;
-        activeReadingSegIdx = -1;
-        audioErrorMsg = "Tap Listen again to start audio playback.";
-        updateAudioUiHighlights();
+      playPromise.catch((err) => {
+        if (stepAdvanced || token !== audioPlaybackToken) return;
+        const errName = err && err.name ? String(err.name) : "";
+        handleFailure(errName === "NotAllowedError");
       });
     }
   }
 
-  function playCurrentPageAudio(startSegIdx = 0, singleOnly = false) {
-    if (!activeBook || activePageIdx >= activeBook.pg.length) return;
-    const page = activeBook.pg[activePageIdx];
-    const segs = Array.isArray(page.s) ? page.s : [];
-    const queue = [];
-    for (let i = startSegIdx; i < segs.length; i++) {
-      if (segs[i] && segs[i].a) {
-        queue.push({ segIdx: i, url: getAudioUrl(activeBook, segs[i].a) });
-        if (singleOnly) break;
-      }
+  function playBookAudioFrom(startGlobalSegIdx = null) {
+    if (!activeBook || !bookAudioSegments.length) return;
+    let startIdx = 0;
+    if (typeof startGlobalSegIdx === "number") {
+      const found = bookAudioSegments.findIndex((s) => s.globalSegIdx === startGlobalSegIdx);
+      if (found < 0) return;
+      startIdx = found;
+    } else if (currentScrollRatio >= 0.06 && activeSectionIdx > 0 && activeSectionIdx < activeBook.pg.length) {
+      const fromSection = bookAudioSegments.findIndex((s) => s.pageIdx >= activeSectionIdx);
+      startIdx = fromSection >= 0 ? fromSection : 0;
     }
+
+    const queue = bookAudioSegments.slice(startIdx);
     if (!queue.length) return;
+
     stopAudio({ silent: true });
     const token = ++audioPlaybackToken;
     audioQueue = queue;
     audioQueuePos = 0;
-    playAudioQueueStep(token);
+    playAudioQueueStep(token, 0);
   }
 
-  function togglePageAudio() {
+  function toggleBookAudio() {
     if (isAudioPlayingFlag) {
       stopAudio();
     } else {
-      playCurrentPageAudio(0, false);
+      playBookAudioFrom(null);
     }
   }
 
@@ -406,11 +489,21 @@
   function renderShelfCard(book) {
     const prog = progressMap[book.id];
     const totalPages = (book.pg && book.pg.length) || 1;
-    const pct = prog ? (prog.done ? 100 : Math.min(99, Math.round(((prog.page + 1) / totalPages) * 100))) : 0;
+    let pct = 0;
+    if (prog) {
+      if (prog.done) {
+        pct = 100;
+      } else if (typeof prog.pct === "number" && prog.pct > 0) {
+        pct = Math.min(99, Math.round(prog.pct * 100));
+      } else {
+        pct = Math.min(99, Math.round((((prog.page || 0) + 1) / totalPages) * 100));
+      }
+    }
     const thumbUrl = getThumbnailUrl(book);
     const fallbackUrl = getCoverFallbackUrl(book);
     const lvlInfo = LEVEL_META[book.lv] || LEVEL_META[1];
     const hasEnTitle = Boolean(book.en && normalizeText(book.en) !== normalizeText(book.t));
+    const hasTlTitle = Boolean(book.tl && normalizeText(book.tl) !== normalizeText(book.t) && normalizeText(book.tl) !== normalizeText(book.en || ""));
 
     return `
       <button type="button" data-open-book="${escapeHtml(book.id)}"
@@ -454,6 +547,7 @@
           <div class="min-w-0">
             <div class="word-headword text-[13px] sm:text-sm font-black leading-snug line-clamp-2 break-words">${escapeHtml(book.t)}</div>
             ${hasEnTitle ? `<div class="word-sub text-[11px] font-medium leading-tight line-clamp-1 mt-0.5">${escapeHtml(book.en)}</div>` : ""}
+            ${hasTlTitle ? `<div class="word-sub text-[10.5px] opacity-80 leading-tight line-clamp-1 mt-0.5">${escapeHtml(book.tl)}</div>` : ""}
           </div>
           <div class="flex items-center justify-between gap-1.5 pt-1 text-[10px] font-bold word-sub">
             <span>${totalPages} ${totalPages === 1 ? "pg" : "pgs"}</span>
@@ -547,11 +641,107 @@
   }
 
   // ---------------------------------------------------------------------------
-  // Native Interactive Reader Rendering
+  // Native Interactive Single-Page Reader + Vertical Slider
   // ---------------------------------------------------------------------------
+  const NON_NAME_AFTER_SI = new Set([
+    "mama", "papa", "nanay", "tatay", "lolo", "lola", "manang", "manong", "manoy", "nang", "nong", "noy",
+    "dodong", "inday", "ate", "kuya", "tiyo", "tiya", "iya", "iyo", "ina", "ama", "inahan", "amahan",
+    "ginoo", "ginoong", "ginang", "diyos", "dios", "bata", "tigulang", "maestro", "maestra", "doktor",
+    "doktora", "pari", "sir", "mam", "maam", "mrs", "mr", "ms", "dr", "ninong", "ninang", "amigo", "migo",
+    "manok", "baboy", "ilaga", "koneho", "kaba-kaba", "labod", "kaka", "iro", "iring", "baki", "langgam",
+    "isda", "bao", "kabaw", "kalabaw", "baka", "kanding", "unggoy", "halas", "tuko", "tiki", "hulmigas",
+    "olmigas", "alibangbang", "buyog", "lamok", "langaw", "pato", "itik", "kabayo", "karnero", "leon",
+    "tigre", "elepante", "oso", "lobo", "uwak", "agila", "banog", "salampati", "ok-ok", "negro",
+  ]);
+
+  function getBookCharacterNames(book) {
+    if (!book) return [];
+    if (Array.isArray(book._chars)) return book._chars;
+    const names = new Set();
+    const scan = (txt) => {
+      const toks = String(txt || "").match(/[\p{L}\p{M}]+(?:[-'’][\p{L}\p{M}]+)*/gu) || [];
+      for (let i = 1; i < toks.length; i++) {
+        const prev = toks[i - 1].normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+        if (prev === "si" || prev === "ni" || prev === "kang" || prev === "sina") {
+          const curClean = toks[i].normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+          const low = curClean.toLowerCase();
+          if ((/^[A-Z]/.test(curClean) || low === "maya") && !NON_NAME_AFTER_SI.has(low) && low.length >= 2) {
+            names.add(low);
+          }
+        }
+      }
+    };
+    scan(book.t);
+    for (const p of book.pg || []) {
+      for (const s of p.s || []) scan(s.t);
+    }
+    book._chars = [...names];
+    return book._chars;
+  }
+
+  function extractPageImageContext(imgs) {
+    if (!Array.isArray(imgs) || !imgs.length) return "";
+    const out = [];
+    for (const img of imgs) {
+      if (img && img.a) out.push(String(img.a).trim());
+      if (img && img.f) {
+        const clean = String(img.f)
+          .replace(/\.[a-z0-9]+$/i, "")
+          .replace(/^(?:aor|sil|bloom|img|image|pic|page|cover|thumb)[-_]?/i, "")
+          .replace(/[_\-\d]+/g, " ")
+          .trim();
+        if (clean.length >= 3) out.push(clean);
+      }
+    }
+    return out.join(" ").trim();
+  }
+
   function buildBookContextString(book) {
     if (!book) return "";
-    return [book.en, (book.tp || []).join(", "), book.sm].filter(Boolean).join(" · ");
+    const coverCtx = book.cv
+      ? String(book.cv)
+          .replace(/\.[a-z0-9]+$/i, "")
+          .replace(/^(?:aor|sil|bloom|img|image|pic|page|cover|thumb)[-_]?/i, "")
+          .replace(/[_\-\d]+/g, " ")
+          .trim()
+      : "";
+    return [book.t, book.en, (book.tp || []).join(", "), book.sm, coverCtx.length >= 3 ? coverCtx : ""]
+      .filter(Boolean)
+      .join(" · ");
+  }
+
+  const BOOK_CEB_STOP = new Set([
+    "ang", "sa", "ug", "nga", "ni", "si", "kay", "na", "pa", "man", "ba", "ra", "lang", "pod", "pud", "sab", "usab",
+    "mga", "og", "ko", "ka", "siya", "sila", "kami", "kita", "kamo", "ako", "ikaw", "niya", "nila", "nako", "nimo",
+    "namo", "nato", "ninyo", "akoa", "imong", "akong", "iyang", "ilang", "among", "atong", "inyong", "kini", "kana",
+    "kadto", "diri", "dinhi", "didto", "diha", "unsa", "kinsa", "asa", "kanus", "ngano", "giunsa", "kung", "kon",
+    "pero", "apan", "busa", "unya", "dayon", "dili", "wala", "walay", "may", "naa", "aduna", "duna", "mao", "niini",
+    "niana", "niadto", "karon", "gani", "bisan", "aron", "samtang", "human", "sauna", "kaayo", "gyud", "jud", "bitaw",
+    "no", "oy", "uy", "ha", "ugma", "kagahapon", "kanunay", "usahay", "ingon", "miingon", "niingon", "nag", "mag",
+  ]);
+
+  function buildBookCebContext(book) {
+    if (!book) return "";
+    if (typeof book._bookCebCtx === "string") return book._bookCebCtx;
+    const freq = new Map();
+    const addText = (txt, weight) => {
+      const toks = String(txt || "").match(/[\p{L}\p{M}]+(?:[-'’][\p{L}\p{M}]+)*/gu) || [];
+      for (const tok of toks) {
+        const plain = tok.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+        if (plain.length < 3 || BOOK_CEB_STOP.has(plain)) continue;
+        freq.set(tok.toLowerCase(), (freq.get(tok.toLowerCase()) || 0) + weight);
+      }
+    };
+    addText(book.t, 4);
+    for (const p of book.pg || []) {
+      for (const s of p.s || []) addText(s.t, 1);
+    }
+    const topWords = [...freq.entries()]
+      .sort((a, b) => b[1] - a[1])
+      .slice(0, 40)
+      .map(([w]) => w);
+    book._bookCebCtx = [book.t || "", topWords.join(" ")].filter(Boolean).join(" · ");
+    return book._bookCebCtx;
   }
 
   function renderCitationsBody(book) {
@@ -562,13 +752,15 @@
       .filter(Boolean);
     const imgCreds = Array.isArray(ct.imgCred) ? ct.imgCred.filter(Boolean) : [];
     const hasEnTitle = Boolean(book.en && normalizeText(book.en) !== normalizeText(book.t));
+    const hasTlTitle = Boolean(book.tl && normalizeText(book.tl) !== normalizeText(book.t));
 
     return `
       <div class="space-y-3 text-left text-xs sm:text-[13px] leading-relaxed">
         <div class="space-y-0.5">
           <div class="text-[10px] font-extrabold uppercase tracking-wider word-sub">Title</div>
           <div class="word-headword font-black text-sm sm:text-base">${escapeHtml(book.t)}</div>
-          ${hasEnTitle ? `<div class="word-sub font-medium">${escapeHtml(book.en)}</div>` : ""}
+          ${hasEnTitle ? `<div class="word-sub font-medium"><span class="text-[10px] font-extrabold uppercase tracking-wider text-sky-600 dark:text-sky-400 mr-1.5">EN</span>${escapeHtml(book.en)}</div>` : ""}
+          ${hasTlTitle ? `<div class="word-sub font-medium"><span class="text-[10px] font-extrabold uppercase tracking-wider text-amber-600 dark:text-amber-400 mr-1.5">TL</span>${escapeHtml(book.tl)}</div>` : ""}
         </div>
 
         ${ct.copy ? `
@@ -629,7 +821,117 @@
     `;
   }
 
-  function renderReader() {
+  function getScrollBounds() {
+    const docEl = document.documentElement;
+    const maxScroll = Math.max(0, (docEl.scrollHeight || document.body.scrollHeight || 0) - window.innerHeight);
+    return { scrollY: window.scrollY || window.pageYOffset || 0, maxScroll };
+  }
+
+  function detectVisibleSectionIdx() {
+    if (!activeBook) return 0;
+    const sections = document.querySelectorAll("#bookPageCanvas [data-book-sec]");
+    if (!sections.length) return 0;
+    const probeY = Math.min(window.innerHeight * 0.34, 240);
+    let current = 0;
+    for (const sec of sections) {
+      const rect = sec.getBoundingClientRect();
+      if (rect.top <= probeY) {
+        const val = sec.dataset.bookSec;
+        current = val === "credits" ? activeBook.pg.length : Number(val);
+      } else {
+        break;
+      }
+    }
+    return Number.isFinite(current) ? current : 0;
+  }
+
+  function applyProgressVisuals(ratio, secIdx) {
+    if (!activeBook) return;
+    const clamped = Math.max(0, Math.min(1, Number.isFinite(ratio) ? ratio : 0));
+    currentScrollRatio = clamped;
+    const totalStoryPages = Math.max(1, activeBook.pg.length);
+    const pctInt = Math.round(clamped * 100);
+    const isAtCredits = secIdx >= totalStoryPages;
+    const displaySec = Math.min(totalStoryPages, Math.max(1, secIdx + 1));
+
+    const topBarFill = document.getElementById("bookTopProgressFill");
+    const topBarLabel = document.getElementById("bookTopProgressLabel");
+
+    if (topBarFill) {
+      topBarFill.style.width = `${Math.max(pctInt, totalStoryPages === 1 ? 100 : 4)}%`;
+    }
+    if (topBarLabel) {
+      topBarLabel.textContent = isAtCredits
+        ? `End · ${totalStoryPages}/${totalStoryPages}`
+        : `${displaySec} / ${totalStoryPages} · ${pctInt}%`;
+    }
+  }
+
+  function scheduleSaveScrollProgress(secIdx, ratio) {
+    if (!activeBook) return;
+    clearTimeout(progressSaveTimer);
+    progressSaveTimer = setTimeout(() => {
+      if (!activeBook) return;
+      recordBookProgress(activeBook, secIdx, ratio);
+    }, 300);
+  }
+
+  function syncScrollFromWindow(opts = {}) {
+    if (!activeBook) return;
+    const { scrollY, maxScroll } = getScrollBounds();
+    const ratio = maxScroll > 0 ? Math.max(0, Math.min(1, scrollY / maxScroll)) : 1;
+    activeSectionIdx = detectVisibleSectionIdx();
+    applyProgressVisuals(ratio, activeSectionIdx);
+    if (opts.fromScroll) {
+      scheduleSaveScrollProgress(activeSectionIdx, ratio);
+    }
+  }
+
+  function scrollBookToRatio(ratio, smooth = false) {
+    if (!activeBook) return;
+    const clamped = Math.max(0, Math.min(1, ratio));
+    const { maxScroll } = getScrollBounds();
+    const targetTop = Math.round(clamped * maxScroll);
+    window.scrollTo({ top: targetTop, behavior: smooth ? "smooth" : "auto" });
+    activeSectionIdx = detectVisibleSectionIdx();
+    applyProgressVisuals(clamped, activeSectionIdx);
+    scheduleSaveScrollProgress(activeSectionIdx, clamped);
+  }
+
+  function onWindowScrollForBook() {
+    if (!activeBook) return;
+    if (scrollRafId) return;
+    scrollRafId = requestAnimationFrame(() => {
+      scrollRafId = null;
+      syncScrollFromWindow({ fromScroll: true });
+    });
+  }
+
+  function onWindowResizeForBook() {
+    if (!activeBook) return;
+    syncScrollFromWindow({ fromScroll: false });
+  }
+
+  function attachBookScrollListeners() {
+    if (scrollListenersAttached) return;
+    scrollListenersAttached = true;
+    window.addEventListener("scroll", onWindowScrollForBook, { passive: true });
+    window.addEventListener("resize", onWindowResizeForBook, { passive: true });
+  }
+
+  function detachBookScrollListeners() {
+    if (!scrollListenersAttached) return;
+    scrollListenersAttached = false;
+    window.removeEventListener("scroll", onWindowScrollForBook);
+    window.removeEventListener("resize", onWindowResizeForBook);
+    if (scrollRafId) {
+      cancelAnimationFrame(scrollRafId);
+      scrollRafId = null;
+    }
+    clearTimeout(progressSaveTimer);
+  }
+
+  function renderReader(opts = {}) {
     const stageEl = document.getElementById("booksReaderStage");
     if (!stageEl || !activeBook) return;
 
@@ -638,10 +940,14 @@
     }
 
     const totalStoryPages = activeBook.pg.length;
-    const isCreditsPage = activePageIdx >= totalStoryPages;
-    const bookHasEn = bookHasAnyGenuineEnglish(activeBook);
-    const pct = Math.min(100, Math.round(((Math.min(activePageIdx + 1, totalStoryPages)) / Math.max(1, totalStoryPages)) * 100));
     const hasEnTitle = Boolean(activeBook.en && normalizeText(activeBook.en) !== normalizeText(activeBook.t));
+    const hasTlTitle = Boolean(activeBook.tl && normalizeText(activeBook.tl) !== normalizeText(activeBook.t) && normalizeText(activeBook.tl) !== normalizeText(activeBook.en || ""));
+    const bookCtx = buildBookContextString(activeBook);
+    const bookCeb = buildBookCebContext(activeBook);
+    const bookChars = getBookCharacterNames(activeBook);
+    const glossFn = window.SugboSentenceGloss && typeof window.SugboSentenceGloss.renderClickableSentence === "function"
+      ? window.SugboSentenceGloss.renderClickableSentence
+      : null;
 
     const fontClasses = [
       "text-base sm:text-lg leading-relaxed",
@@ -649,158 +955,147 @@
       "text-xl sm:text-2xl leading-[1.8]",
     ][fontScale] || "text-lg sm:text-[21px] leading-[1.75]";
 
-    let bodyHtml = "";
+    // Flatten Talking Book audio segments across the entire continuous book
+    bookAudioSegments = [];
+    let globalSegCounter = 0;
 
-    if (isCreditsPage) {
-      bodyHtml = `
-        <div class="surface-card bg-white rounded-3xl border-2 border-emerald-200 p-5 sm:p-7 space-y-5 fade-in">
-          <div class="flex items-center gap-3">
-            <div class="w-12 h-12 rounded-2xl bg-emerald-100 text-emerald-700 flex items-center justify-center shrink-0">
-              <i data-lucide="book-check" class="w-6 h-6"></i>
-            </div>
-            <div class="min-w-0">
-              <div class="text-[11px] font-extrabold uppercase tracking-wider text-emerald-600">Finished Reading</div>
-              <h3 class="word-headword text-lg sm:text-xl font-black leading-tight break-words">Credits &amp; License</h3>
-            </div>
-          </div>
-          ${renderCitationsBody(activeBook)}
-          <div class="pt-2 flex flex-wrap gap-2.5">
-            <button type="button" id="bookReadAgainBtn"
-              class="surface-card px-4 py-2.5 rounded-2xl border-2 border-slate-200 hover:border-emerald-400 text-xs sm:text-sm font-extrabold word-headword min-h-[44px] inline-flex items-center gap-1.5 transition">
-              <i data-lucide="rotate-ccw" class="w-4 h-4"></i>
-              <span>Read Again</span>
+    const sectionsHtml = activeBook.pg
+      .map((page, pIdx) => {
+        const segs = Array.isArray(page.s) ? page.s : [];
+        const imgs = Array.isArray(page.i) ? page.i : [];
+        const pageCeb = segs.map((x) => x.t).join(" ");
+        const pageEn = cleanTranslationText(page.en);
+        const pageTl = cleanTranslationText(page.tl);
+        const pageImgCtx = extractPageImageContext(imgs);
+        const imgLoadMode = pIdx < 2 ? "eager" : "lazy";
+
+        const imagesHtml = imgs.length
+          ? `
+            <div class="book-illus-wrap ${imgs.length > 1 ? "grid grid-cols-1 sm:grid-cols-2 gap-3" : "flex justify-center"}">
+              ${imgs
+                .map((img) => {
+                  const url = getPageImageUrl(activeBook, img.f);
+                  const altText = img.a || activeBook.t;
+                  return `
+                    <figure class="book-illus-fig rounded-2xl overflow-hidden flex items-center justify-center w-full">
+                      <img
+                        src="${escapeHtml(url)}"
+                        alt="${escapeHtml(altText)}"
+                        loading="${imgLoadMode}"
+                        decoding="async"
+                        referrerpolicy="no-referrer"
+                        onload="window.SugboBooks && window.SugboBooks._onMediaLayout && window.SugboBooks._onMediaLayout()"
+                        onerror="this.closest('figure').classList.add('is-img-failed')"
+                        class="max-h-[44vh] sm:max-h-[48vh] w-auto max-w-full object-contain rounded-xl mx-auto" />
+                    </figure>`;
+                })
+                .join("")}
+            </div>`
+          : "";
+
+        const textHtml = segs.length
+          ? `
+            <div class="space-y-2.5">
+              ${segs
+                .map((seg, sIdx) => {
+                  const gIdx = globalSegCounter++;
+                  if (seg && seg.a) {
+                    bookAudioSegments.push({
+                      globalSegIdx: gIdx,
+                      pageIdx: pIdx,
+                      segIdx: sIdx,
+                      url: getAudioUrl(activeBook, seg.a),
+                    });
+                  }
+                  const renderedText = glossFn
+                    ? glossFn(seg.t, {
+                        preferWolff: true,
+                        diacritized: true,
+                        en: pageEn,
+                        tl: pageTl,
+                        bookCtx,
+                        bookCeb,
+                        pageCeb,
+                        imgCtx: pageImgCtx,
+                        chars: bookChars,
+                      })
+                    : escapeHtml(seg.t);
+                  const isActive = isAudioPlayingFlag && gIdx === activeReadingGlobalSegIdx;
+                  return `
+                    <div class="book-sent-row flex items-start gap-2 rounded-2xl px-2.5 py-1.5 transition ${isActive ? "is-reading-active" : ""}" data-global-seg="${gIdx}" data-page-idx="${pIdx}" data-seg-idx="${sIdx}">
+                      ${seg.a
+                        ? `<button type="button" data-play-global-seg="${gIdx}" aria-label="Play audio from this line"
+                             class="book-seg-audio-btn mt-1 p-1.5 rounded-xl word-sub hover:text-emerald-600 shrink-0 min-w-[32px] min-h-[32px] flex items-center justify-center transition">
+                             <i data-lucide="volume-2" class="w-4 h-4"></i>
+                           </button>`
+                        : ""}
+                      <p class="word-headword font-semibold flex-1 min-w-0 break-words ${fontClasses}">${renderedText}</p>
+                    </div>`;
+                })
+                .join("")}
+            </div>`
+          : "";
+
+        const transHtml = (pageEn || pageTl)
+          ? `
+            <div class="book-trans-box rounded-2xl border px-3.5 py-2.5 space-y-1.5 text-xs sm:text-[13.5px] leading-relaxed">
+              ${pageEn
+                ? `<div class="book-trans-row flex items-baseline gap-2">
+                     <span class="book-trans-label text-[10px] font-extrabold uppercase tracking-wider text-sky-600 dark:text-sky-400 shrink-0 w-12">English</span>
+                     <span class="word-sub flex-1 min-w-0">${escapeHtml(pageEn)}</span>
+                   </div>`
+                : ""}
+              ${pageTl
+                ? `<div class="book-trans-row flex items-baseline gap-2 ${pageEn ? "pt-1.5 border-t border-slate-200/70 dark:border-slate-700/60" : ""}">
+                     <span class="book-trans-label text-[10px] font-extrabold uppercase tracking-wider text-amber-600 dark:text-amber-400 shrink-0 w-12">Tagalog</span>
+                     <span class="word-sub flex-1 min-w-0">${escapeHtml(pageTl)}</span>
+                   </div>`
+                : ""}
+            </div>`
+          : "";
+
+        return `
+          <section class="book-story-section py-5 sm:py-7 first:pt-1 space-y-4" data-book-sec="${pIdx}">
+            ${totalStoryPages > 1
+              ? `<div class="flex items-center justify-between text-[11px] font-mono-num font-bold word-sub opacity-70">
+                   <span>${String(pIdx + 1).padStart(2, "0")} / ${String(totalStoryPages).padStart(2, "0")}</span>
+                 </div>`
+              : ""}
+            ${imagesHtml}
+            ${(textHtml || transHtml)
+              ? `<div class="space-y-2.5 pt-0.5">${textHtml}${transHtml}</div>`
+              : ""}
+          </section>
+        `;
+      })
+      .join("");
+
+    const bookHasAudio = bookAudioSegments.length > 0;
+    const audioBarHtml = bookHasAudio
+      ? `
+        <div class="book-audio-bar flex flex-wrap items-center justify-between gap-2 rounded-2xl border px-3 py-2">
+          <div class="flex items-center gap-2.5">
+            <button type="button" id="bookAudioToggleBtn" aria-pressed="${isAudioPlayingFlag ? "true" : "false"}"
+              class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-extrabold min-h-[38px] transition shadow-sm">
+              <span data-audio-icon class="inline-flex items-center">${isAudioPlayingFlag ? '<i data-lucide="pause" class="w-4 h-4 shrink-0"></i>' : '<i data-lucide="volume-2" class="w-4 h-4 shrink-0"></i>'}</span>
+              <span data-audio-label>${isAudioPlayingFlag ? "Pause Audio" : "Listen to Book"}</span>
             </button>
-            <button type="button" id="bookDoneBackBtn"
-              class="duo-btn flex-1 sm:flex-none px-6 py-2.5 rounded-2xl bg-[#58cc02] hover:bg-[#4ec000] text-white font-extrabold text-xs sm:text-sm uppercase tracking-wide border-b-4 border-[#46a302] min-h-[44px] inline-flex items-center justify-center gap-1.5">
-              <i data-lucide="library" class="w-4 h-4"></i>
-              <span>Back to Books</span>
-            </button>
+            <span id="bookAudioProgressNote" class="hidden font-mono-num text-[11px] font-bold text-emerald-700 dark:text-emerald-300"></span>
           </div>
-        </div>
-      `;
-    } else {
-      const page = activeBook.pg[activePageIdx];
-      const segs = Array.isArray(page.s) ? page.s : [];
-      const imgs = Array.isArray(page.i) ? page.i : [];
-      const pageCeb = segs.map((x) => x.t).join(" ");
-      const pageEn = hasGenuineEnglish(page, pageCeb) ? String(page.en).trim() : "";
-      const bookCtx = buildBookContextString(activeBook);
-      const pageHasAudio = segs.some((x) => Boolean(x.a));
+          <span id="bookAudioErrorNote" class="hidden text-[11px] font-semibold text-rose-600"></span>
+        </div>`
+      : "";
 
-      const audioBarHtml = pageHasAudio
-        ? `
-          <div class="book-audio-bar flex flex-wrap items-center justify-between gap-2 rounded-2xl border px-3 py-2">
-            <div class="flex items-center gap-2 flex-wrap">
-              <button type="button" id="bookAudioToggleBtn" aria-pressed="${isAudioPlayingFlag ? "true" : "false"}"
-                class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-extrabold min-h-[38px] transition shadow-sm">
-                <span data-audio-icon class="inline-flex items-center">${isAudioPlayingFlag ? '<i data-lucide="pause" class="w-4 h-4 shrink-0"></i>' : '<i data-lucide="volume-2" class="w-4 h-4 shrink-0"></i>'}</span>
-                <span data-audio-label>${isAudioPlayingFlag ? "Pause Audio" : "Listen to Page"}</span>
-              </button>
-              <button type="button" id="bookAutoNextToggleBtn" aria-pressed="${autoAdvancePages ? "true" : "false"}"
-                class="book-chip-btn inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl text-[11px] font-bold min-h-[36px] transition ${autoAdvancePages ? "is-active-filter" : ""}"
-                title="Automatically turn to the next page after narration finishes">
-                <i data-lucide="skip-forward" class="w-3.5 h-3.5 shrink-0"></i>
-                <span>Auto-next</span>
-              </button>
-            </div>
-            <span id="bookAudioErrorNote" class="hidden text-[11px] font-semibold text-rose-600"></span>
-          </div>`
-        : "";
-
-      const imagesHtml = imgs.length
-        ? `
-          <div class="book-illus-wrap ${imgs.length > 1 ? "grid grid-cols-1 sm:grid-cols-2 gap-3" : "flex justify-center"}">
-            ${imgs
-              .map((img) => {
-                const url = getPageImageUrl(activeBook, img.f);
-                const altText = img.a || activeBook.t;
-                return `
-                  <figure class="book-illus-fig rounded-2xl overflow-hidden flex items-center justify-center w-full">
-                    <img
-                      src="${escapeHtml(url)}"
-                      alt="${escapeHtml(altText)}"
-                      loading="eager"
-                      decoding="async"
-                      referrerpolicy="no-referrer"
-                      onerror="this.closest('figure').classList.add('is-img-failed')"
-                      class="max-h-[44vh] sm:max-h-[48vh] w-auto max-w-full object-contain rounded-xl mx-auto" />
-                  </figure>`;
-              })
-              .join("")}
-          </div>`
-        : "";
-
-      const glossFn = window.SugboSentenceGloss && typeof window.SugboSentenceGloss.renderClickableSentence === "function"
-        ? window.SugboSentenceGloss.renderClickableSentence
-        : null;
-
-      const textHtml = segs.length
-        ? `
-          <div class="space-y-2.5">
-            ${segs
-              .map((seg, sIdx) => {
-                const renderedText = glossFn
-                  ? glossFn(seg.t, {
-                      preferWolff: true,
-                      en: pageEn,
-                      tl: page.tl || "",
-                      bookCtx,
-                      pageCeb,
-                    })
-                  : escapeHtml(seg.t);
-                const isActive = isAudioPlayingFlag && sIdx === activeReadingSegIdx;
-                return `
-                  <div class="book-sent-row flex items-start gap-2 rounded-2xl px-2.5 py-1.5 transition ${isActive ? "is-reading-active" : ""}" data-seg-idx="${sIdx}">
-                    ${seg.a
-                      ? `<button type="button" data-play-seg="${sIdx}" aria-label="Play sentence audio"
-                           class="book-seg-audio-btn mt-1 p-1.5 rounded-xl word-sub hover:text-emerald-600 shrink-0 min-w-[32px] min-h-[32px] flex items-center justify-center transition">
-                           <i data-lucide="volume-2" class="w-4 h-4"></i>
-                         </button>`
-                      : ""}
-                    <p class="word-headword font-semibold flex-1 min-w-0 break-words ${fontClasses}">${renderedText}</p>
-                  </div>`;
-              })
-              .join("")}
-          </div>`
-        : `<p class="text-center text-xs word-sub italic py-1">Illustration page &mdash; continue to read the next page.</p>`;
-
-      const enHtml = showEnglish && pageEn
-        ? `
-          <div class="book-en-box rounded-2xl border px-3.5 py-2.5 text-xs sm:text-sm word-sub leading-relaxed">
-            <span class="text-[10px] font-extrabold uppercase tracking-wider text-sky-600 dark:text-sky-400 mr-1.5">English</span>
-            <span>${escapeHtml(pageEn)}</span>
-          </div>`
-        : "";
-
-      const tapHintHtml = activePageIdx === 0 && segs.length
-        ? `<div class="flex items-center gap-1.5 text-[11px] word-sub opacity-85 pt-0.5">
-             <i data-lucide="sparkles" class="w-3.5 h-3.5 text-emerald-500 shrink-0"></i>
-             <span>Tap any Cebuano word for its contextual Wolff (1972) definition.</span>
-           </div>`
-        : "";
-
-      bodyHtml = `
-        <article id="bookPageCanvas" class="book-page-card surface-card bg-white rounded-3xl border-2 border-slate-200 p-4 sm:p-6 space-y-4 shadow-sm fade-in">
-          ${audioBarHtml}
-          ${imagesHtml}
-          <div class="space-y-2.5 pt-1">
-            ${textHtml}
-            ${enHtml}
-            ${tapHintHtml}
-          </div>
-        </article>
-      `;
-    }
+    const tapHintHtml = `
+      <div class="flex items-center gap-1.5 text-[11px] word-sub opacity-85 pb-1">
+        <i data-lucide="sparkles" class="w-3.5 h-3.5 text-emerald-500 shrink-0"></i>
+        <span>Tap any Cebuano word for its contextual definition.</span>
+      </div>`;
 
     const ct = activeBook.ct || {};
-    const prevDisabled = activePageIdx <= 0;
-    const nextLabel = activePageIdx === totalStoryPages - 1 ? "Credits & Finish" : "Next";
-    const pageCounterText = isCreditsPage
-      ? `Credits · ${totalStoryPages} / ${totalStoryPages}`
-      : `Page ${activePageIdx + 1} / ${totalStoryPages}`;
 
     stageEl.innerHTML = `
-      <div class="space-y-3.5">
+      <div class="book-reader-layout space-y-3.5">
         <!-- Reader Top Toolbar -->
         <div class="surface-card bg-white rounded-2xl border-2 border-slate-200 px-3 py-2.5 sm:px-4 sm:py-3 space-y-2.5">
           <div class="flex items-center justify-between gap-2">
@@ -812,7 +1107,9 @@
 
             <div class="min-w-0 flex-1 text-center px-1">
               <h2 class="word-headword text-sm sm:text-base font-black leading-tight truncate">${escapeHtml(activeBook.t)}</h2>
-              ${hasEnTitle ? `<div class="word-sub text-[11px] font-medium truncate">${escapeHtml(activeBook.en)}</div>` : ""}
+              ${(hasEnTitle || hasTlTitle)
+                ? `<div class="word-sub text-[11px] font-medium truncate">${escapeHtml([hasEnTitle ? activeBook.en : "", hasTlTitle ? activeBook.tl : ""].filter(Boolean).join(" · "))}</div>`
+                : ""}
             </div>
 
             <div class="flex items-center gap-1 shrink-0">
@@ -820,12 +1117,6 @@
                 class="book-chip-btn px-2.5 py-1.5 rounded-xl text-xs font-extrabold min-h-[38px] min-w-[38px] inline-flex items-center justify-center transition">
                 ${fontScale === 0 ? "A-" : fontScale === 2 ? "A+" : "Aa"}
               </button>
-              ${bookHasEn
-                ? `<button type="button" id="bookToggleEnBtn" aria-pressed="${showEnglish ? "true" : "false"}" title="Toggle parallel English translation"
-                     class="book-chip-btn px-2.5 py-1.5 rounded-xl text-[11px] font-extrabold min-h-[38px] inline-flex items-center gap-1 transition ${showEnglish ? "is-active-filter" : ""}">
-                     <span>EN</span>
-                   </button>`
-                : ""}
               <button type="button" id="bookCreditsBtn" title="Book credits and license" aria-label="Book credits and license"
                 class="book-chip-btn px-2.5 py-1.5 rounded-xl text-xs font-extrabold min-h-[38px] min-w-[38px] inline-flex items-center justify-center transition">
                 <i data-lucide="info" class="w-4 h-4"></i>
@@ -835,36 +1126,52 @@
 
           <div class="flex items-center gap-2.5">
             <div class="flex-1 h-2 rounded-full bg-slate-200/80 dark:bg-slate-700/80 overflow-hidden">
-              <div class="h-full rounded-full bg-emerald-500 transition-all duration-300" style="width:${pct}%"></div>
+              <div id="bookTopProgressFill" class="h-full rounded-full bg-emerald-500 transition-[width] duration-150" style="width:${Math.max(4, Math.round(currentScrollRatio * 100))}%"></div>
             </div>
-            <span class="font-mono-num text-[11px] font-extrabold word-sub whitespace-nowrap">${pageCounterText}</span>
+            <span id="bookTopProgressLabel" class="font-mono-num text-[11px] font-extrabold word-sub whitespace-nowrap">1 / ${totalStoryPages} · 0%</span>
           </div>
         </div>
 
-        <!-- Active Page Canvas -->
-        ${bodyHtml}
+        <!-- Single Continuous Book Flow -->
+        <article id="bookPageCanvas" class="book-page-card surface-card bg-white rounded-3xl border-2 border-slate-200 p-4 sm:p-7 space-y-4 shadow-sm fade-in">
+          ${audioBarHtml}
+          ${tapHintHtml}
+          <div class="divide-y divide-transparent">
+            ${sectionsHtml}
+          </div>
 
-        <!-- Prev / Next Navigation Bar -->
-        ${!isCreditsPage ? `
-          <div class="flex items-center justify-between gap-2.5">
-            <button type="button" id="bookPrevPageBtn" ${prevDisabled ? "disabled" : ""}
-              class="surface-card flex-1 sm:flex-none sm:min-w-[140px] px-4 py-3 rounded-2xl border-2 border-slate-200 hover:border-emerald-400 disabled:opacity-40 disabled:cursor-not-allowed font-extrabold text-xs sm:text-sm word-headword inline-flex items-center justify-center gap-1.5 min-h-[46px] transition">
-              <i data-lucide="chevron-left" class="w-4 h-4 shrink-0"></i>
-              <span>Previous</span>
-            </button>
-            <button type="button" id="bookNextPageBtn"
-              class="duo-btn flex-1 sm:flex-none sm:min-w-[160px] px-5 py-3 rounded-2xl bg-[#58cc02] hover:bg-[#4ec000] text-white font-extrabold text-xs sm:text-sm uppercase tracking-wide border-b-4 border-[#46a302] inline-flex items-center justify-center gap-1.5 min-h-[46px]">
-              <span>${nextLabel}</span>
-              <i data-lucide="chevron-right" class="w-4 h-4 shrink-0"></i>
-            </button>
-          </div>` : ""}
+          <!-- Integrated Finished Reading & Credits Section at Bottom -->
+          <section class="book-story-section pt-6 sm:pt-8 space-y-5" data-book-sec="credits">
+            <div class="flex items-center gap-3">
+              <div class="w-11 h-11 rounded-2xl bg-emerald-100 text-emerald-700 flex items-center justify-center shrink-0">
+                <i data-lucide="book-check" class="w-5 h-5"></i>
+              </div>
+              <div class="min-w-0">
+                <div class="text-[11px] font-extrabold uppercase tracking-wider text-emerald-600">End of Story</div>
+                <h3 class="word-headword text-base sm:text-lg font-black leading-tight break-words">Credits &amp; License</h3>
+              </div>
+            </div>
+            ${renderCitationsBody(activeBook)}
+            <div class="pt-1 flex flex-wrap gap-2.5">
+              <button type="button" id="bookReadAgainBtn"
+                class="surface-card px-4 py-2.5 rounded-2xl border-2 border-slate-200 hover:border-emerald-400 text-xs sm:text-sm font-extrabold word-headword min-h-[44px] inline-flex items-center gap-1.5 transition">
+                <i data-lucide="arrow-up" class="w-4 h-4"></i>
+                <span>Back to Top</span>
+              </button>
+              <button type="button" id="bookDoneBackBtn"
+                class="duo-btn flex-1 sm:flex-none px-6 py-2.5 rounded-2xl bg-[#58cc02] hover:bg-[#4ec000] text-white font-extrabold text-xs sm:text-sm uppercase tracking-wide border-b-4 border-[#46a302] min-h-[44px] inline-flex items-center justify-center gap-1.5">
+                <i data-lucide="library" class="w-4 h-4"></i>
+                <span>Back to Books</span>
+              </button>
+            </div>
+          </section>
+        </article>
 
         <!-- Compact Always-Present Attribution Strip -->
-        ${!isCreditsPage ? `
-          <div class="flex flex-wrap items-center justify-between gap-2 px-2 text-[11px] word-sub">
-            <span class="truncate">${escapeHtml(ct.copy || "SIL Bloom Library")} &middot; <a href="${escapeHtml(ct.licUrl || "https://creativecommons.org/licenses/")}" target="_blank" rel="noopener noreferrer" class="attribution-link">${escapeHtml(ct.licCode || "Creative Commons")}</a></span>
-            <button type="button" data-open-credits-modal="1" class="font-bold text-emerald-600 dark:text-emerald-400 hover:underline shrink-0">Full Credits &amp; Source</button>
-          </div>` : ""}
+        <div class="flex flex-wrap items-center justify-between gap-2 px-2 pb-2 text-[11px] word-sub">
+          <span class="truncate">${escapeHtml(ct.copy || "SIL Bloom Library")} &middot; <a href="${escapeHtml(ct.licUrl || "https://creativecommons.org/licenses/")}" target="_blank" rel="noopener noreferrer" class="attribution-link">${escapeHtml(ct.licCode || "Creative Commons")}</a></span>
+          <button type="button" data-open-credits-modal="1" class="font-bold text-emerald-600 dark:text-emerald-400 hover:underline shrink-0">Full Credits &amp; Source</button>
+        </div>
       </div>
 
       <!-- Full Credits Modal Drawer -->
@@ -884,15 +1191,36 @@
     `;
 
     refreshIcons(stageEl);
+    attachBookScrollListeners();
+
+    if (typeof opts.restoreRatio === "number" && opts.restoreRatio > 0) {
+      requestAnimationFrame(() => {
+        scrollBookToRatio(opts.restoreRatio, false);
+      });
+    } else if (typeof opts.scrollToSection === "number" && opts.scrollToSection > 0) {
+      requestAnimationFrame(() => {
+        const targetSec = document.querySelector(`#bookPageCanvas [data-book-sec="${opts.scrollToSection}"]`);
+        if (targetSec && typeof targetSec.scrollIntoView === "function") {
+          targetSec.scrollIntoView({ behavior: "auto", block: "start" });
+        }
+        syncScrollFromWindow({ fromScroll: false });
+      });
+    } else {
+      requestAnimationFrame(() => {
+        syncScrollFromWindow({ fromScroll: false });
+      });
+    }
   }
 
-  function recordBookProgress(book, pageIdx) {
+  function recordBookProgress(book, secIdx, scrollRatio = 0) {
     if (!book) return;
     const total = book.pg.length;
     const prev = progressMap[book.id] || {};
-    const reachedEnd = pageIdx >= total || (total === 1 && pageIdx === 0);
+    const ratio = Math.max(0, Math.min(1, Number.isFinite(scrollRatio) ? scrollRatio : 0));
+    const reachedEnd = secIdx >= total || ratio >= 0.88 || (total === 1 && secIdx === 0);
     progressMap[book.id] = {
-      page: Math.min(pageIdx, Math.max(0, total - 1)),
+      page: Math.min(Math.max(0, secIdx), Math.max(0, total - 1)),
+      pct: reachedEnd ? 1 : ratio,
       total,
       done: Boolean(prev.done || reachedEnd),
       ts: Date.now(),
@@ -911,17 +1239,26 @@
     }
 
     activeBook = book;
-    showEnglish = false;
     showCreditsModal = false;
+    currentScrollRatio = 0;
+
     const saved = progressMap[book.id];
-    if (typeof startPage === "number" && startPage >= 0 && startPage <= book.pg.length) {
-      activePageIdx = startPage;
-    } else if (saved && !saved.done && typeof saved.page === "number" && saved.page < book.pg.length) {
-      activePageIdx = saved.page;
+    let resumeRatio = 0;
+    let resumeSection = 0;
+    if (typeof startPage === "number" && startPage >= 0 && startPage < book.pg.length) {
+      resumeSection = startPage;
+      activeSectionIdx = startPage;
+    } else if (saved && !saved.done) {
+      if (typeof saved.pct === "number" && saved.pct > 0.03 && saved.pct < 0.96) {
+        resumeRatio = saved.pct;
+      } else if (typeof saved.page === "number" && saved.page > 0 && saved.page < book.pg.length) {
+        resumeSection = saved.page;
+      }
+      activeSectionIdx = resumeSection;
     } else {
-      activePageIdx = 0;
+      activeSectionIdx = 0;
     }
-    recordBookProgress(book, activePageIdx);
+    recordBookProgress(book, activeSectionIdx, resumeRatio);
 
     const shelfWrap = document.getElementById("booksShelfWrap");
     const readerWrap = document.getElementById("booksReaderWrap");
@@ -931,16 +1268,22 @@
     if (typeof window.syncSugboBottomNav === "function") {
       window.syncSugboBottomNav();
     }
-    renderReader();
+
     window.scrollTo(0, 0);
+    renderReader({
+      restoreRatio: resumeRatio > 0 ? resumeRatio : undefined,
+      scrollToSection: resumeRatio === 0 && resumeSection > 0 ? resumeSection : undefined,
+    });
   }
 
   function closeReader(opts = {}) {
     stopAudio({ silent: true });
+    detachBookScrollListeners();
     if (window.SugboSentenceGloss && typeof window.SugboSentenceGloss.closePopover === "function") {
       window.SugboSentenceGloss.closePopover();
     }
     activeBook = null;
+    bookAudioSegments = [];
     showCreditsModal = false;
 
     const shelfWrap = document.getElementById("booksShelfWrap");
@@ -959,23 +1302,6 @@
         renderShelf();
       }
       window.scrollTo(0, 0);
-    }
-  }
-
-  function goToPage(idx, opts = {}) {
-    if (!activeBook) return;
-    const maxIdx = activeBook.pg.length; // credits page is at activeBook.pg.length
-    const clamped = Math.max(0, Math.min(maxIdx, idx));
-    stopAudio({ silent: true });
-    activePageIdx = clamped;
-    recordBookProgress(activeBook, activePageIdx);
-    renderReader();
-    window.scrollTo({ top: 0, behavior: "smooth" });
-    if (opts.autoPlay && activePageIdx < activeBook.pg.length) {
-      const page = activeBook.pg[activePageIdx];
-      if (page && Array.isArray(page.s) && page.s.some((s) => Boolean(s.a))) {
-        setTimeout(() => playCurrentPageAudio(0, false), 220);
-      }
     }
   }
 
@@ -1082,124 +1408,60 @@
         closeReader();
         return;
       }
-      if (e.target.closest("#bookPrevPageBtn")) {
-        if (window.SugboFX && typeof window.SugboFX.click === "function") window.SugboFX.click();
-        goToPage(activePageIdx - 1);
-        return;
-      }
-      if (e.target.closest("#bookNextPageBtn")) {
-        if (window.SugboFX && typeof window.SugboFX.click === "function") window.SugboFX.click();
-        goToPage(activePageIdx + 1);
-        return;
-      }
       if (e.target.closest("#bookReadAgainBtn")) {
         if (window.SugboFX && typeof window.SugboFX.click === "function") window.SugboFX.click();
-        goToPage(0);
+        scrollBookToRatio(0, true);
         return;
       }
       if (e.target.closest("#bookFontScaleBtn")) {
+        const keepRatio = currentScrollRatio;
         fontScale = (fontScale + 1) % 3;
         savePrefs();
-        renderReader();
-        return;
-      }
-      if (e.target.closest("#bookToggleEnBtn")) {
-        showEnglish = !showEnglish;
-        renderReader();
+        renderReader({ restoreRatio: keepRatio });
         return;
       }
       if (e.target.closest("#bookCreditsBtn") || e.target.closest("[data-open-credits-modal]")) {
+        const keepRatio = currentScrollRatio;
         showCreditsModal = true;
-        renderReader();
+        renderReader({ restoreRatio: keepRatio });
         return;
       }
       if (e.target.closest("#closeBookCreditsModalBtn") || e.target.id === "bookCreditsModalOverlay") {
+        const keepRatio = currentScrollRatio;
         showCreditsModal = false;
-        renderReader();
+        renderReader({ restoreRatio: keepRatio });
         return;
       }
       if (e.target.closest("#bookAudioToggleBtn")) {
-        togglePageAudio();
+        toggleBookAudio();
         return;
       }
-      if (e.target.closest("#bookAutoNextToggleBtn")) {
-        autoAdvancePages = !autoAdvancePages;
-        savePrefs();
-        const btn = document.getElementById("bookAutoNextToggleBtn");
-        if (btn) {
-          btn.classList.toggle("is-active-filter", autoAdvancePages);
-          btn.setAttribute("aria-pressed", autoAdvancePages ? "true" : "false");
-        }
-        return;
-      }
-      const playSegBtn = e.target.closest("[data-play-seg]");
+      const playSegBtn = e.target.closest("[data-play-global-seg]");
       if (playSegBtn) {
         e.stopPropagation();
-        const segIdx = Number(playSegBtn.dataset.playSeg);
-        if (isAudioPlayingFlag && activeReadingSegIdx === segIdx) {
+        const gIdx = Number(playSegBtn.dataset.playGlobalSeg);
+        if (isAudioPlayingFlag && activeReadingGlobalSegIdx === gIdx) {
           stopAudio();
         } else {
-          playCurrentPageAudio(segIdx, true);
+          playBookAudioFrom(gIdx);
         }
         return;
       }
     });
 
-    // Keyboard pagination when reading a book
+    // Escape closes the credits modal when reading a book
     document.addEventListener("keydown", (e) => {
       if (!activeBook) return;
       const booksView = document.getElementById("view-books");
       if (!booksView || booksView.classList.contains("hidden")) return;
       if (e.target && /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName)) return;
 
-      if (e.key === "Escape") {
-        if (showCreditsModal) {
-          showCreditsModal = false;
-          renderReader();
-        }
-        return;
-      }
-      if (showCreditsModal) return;
-      if (e.key === "ArrowRight") {
-        if (activePageIdx < activeBook.pg.length) {
-          e.preventDefault();
-          goToPage(activePageIdx + 1);
-        }
-      } else if (e.key === "ArrowLeft") {
-        if (activePageIdx > 0) {
-          e.preventDefault();
-          goToPage(activePageIdx - 1);
-        }
+      if (e.key === "Escape" && showCreditsModal) {
+        const keepRatio = currentScrollRatio;
+        showCreditsModal = false;
+        renderReader({ restoreRatio: keepRatio });
       }
     });
-
-    // Touch swipe pagination on the reader canvas
-    viewEl.addEventListener("touchstart", (e) => {
-      if (!activeBook || showCreditsModal || !e.touches || e.touches.length !== 1) return;
-      if (!e.target.closest("#bookPageCanvas")) return;
-      touchStartX = e.touches[0].clientX;
-      touchStartY = e.touches[0].clientY;
-      touchActive = true;
-    }, { passive: true });
-
-    viewEl.addEventListener("touchend", (e) => {
-      if (!touchActive || !activeBook || showCreditsModal || !e.changedTouches || !e.changedTouches.length) {
-        touchActive = false;
-        return;
-      }
-      touchActive = false;
-      const pop = document.getElementById("sugboWordGlossPopover");
-      if (pop && !pop.classList.contains("hidden")) return;
-      const dx = e.changedTouches[0].clientX - touchStartX;
-      const dy = e.changedTouches[0].clientY - touchStartY;
-      if (Math.abs(dx) > 64 && Math.abs(dx) > Math.abs(dy) * 1.6) {
-        if (dx < 0 && activePageIdx < activeBook.pg.length) {
-          goToPage(activePageIdx + 1);
-        } else if (dx > 0 && activePageIdx > 0) {
-          goToPage(activePageIdx - 1);
-        }
-      }
-    }, { passive: true });
   }
 
   async function renderView() {
@@ -1239,7 +1501,7 @@
     }
 
     if (activeBook) {
-      renderReader();
+      renderReader({ restoreRatio: currentScrollRatio });
     } else {
       renderShelf();
     }
@@ -1255,5 +1517,10 @@
     isAudioPlaying: () => Boolean(isAudioPlayingFlag),
     getBookCount: () => (catalogData && catalogData.books ? catalogData.books.length : 0),
     getCatalog: () => catalogData,
+    _onMediaLayout: () => {
+      if (activeBook) {
+        syncScrollFromWindow({ fromScroll: false });
+      }
+    },
   };
 })();

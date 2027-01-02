@@ -1041,6 +1041,36 @@ if (!fs.existsSync(BLOOM_BIN_PATH)) {
   if (bloomAudioCount < 40) {
     fail('BLOOM_AUDIO', `Expected >= 40 Cebuano Talking Books with audio, found ${bloomAudioCount}`);
   }
+
+  // Gate 15b: Wolff Diacritic Purity & Contextual Pop-Up Gloss Accuracy Across All 415 Books
+  const HAS_WOLFF_BOOK_ACC = /[áéíóúàèìòùÁÉÍÓÚÀÈÌÒÙ]/;
+  let bloomAccentedBooks = 0;
+  for (const b of books) {
+    let bookHasAcc = HAS_WOLFF_BOOK_ACC.test(b.t || '');
+    const allSegs = [b.t || '', ...(b.pg || []).flatMap((p) => (p.s || []).map((s) => s.t || ''))];
+    for (const segTxt of allSegs) {
+      if (HAS_WOLFF_BOOK_ACC.test(segTxt)) bookHasAcc = true;
+      if (CIRCUMFLEX_RE.test(segTxt)) {
+        fail('BLOOM_DIACRITIC', `Book ${b.id} (${b.t}) contains non-Wolff circumflex: ${segTxt.slice(0, 60)}`);
+      }
+      if (CARON_RE.test(segTxt)) {
+        fail('BLOOM_DIACRITIC', `Book ${b.id} (${b.t}) contains non-Wolff caron: ${segTxt.slice(0, 60)}`);
+      }
+    }
+    if (bookHasAcc) bloomAccentedBooks++;
+  }
+  if (bloomAccentedBooks < 410) {
+    fail('BLOOM_DIACRITIC', `Expected >= 410 books with Wolff diacritics, found ${bloomAccentedBooks}/${bloomBookCount}`);
+  }
+  const momayBook = books.find((b) => b.id === 'z8PSqamVSR');
+  const momayP4 = momayBook?.pg?.[4]?.s?.[0]?.t || '';
+  if (momayP4 !== 'Náay kakà sa kamot.') {
+    fail('BLOOM_SENTINEL', `Book z8PSqamVSR p4 is "${momayP4}", expected "Náay kakà sa kamot."`);
+  }
+  const sangirBook = books.find((b) => b.id === 'xOcKQ9CgoG');
+  if (sangirBook && (sangirBook.pg || []).some((p) => /\bSu\s+tempong\b/i.test(p.en || ''))) {
+    fail('BLOOM_CORRUPT_EN', 'Book xOcKQ9CgoG still contains corrupted Sangir text in page.en');
+  }
 }
 
 // ---------------------------------------------------------------------------
