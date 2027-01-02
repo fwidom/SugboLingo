@@ -1,39 +1,32 @@
 #!/usr/bin/env node
 /**
  * Curates 289 verified Public-Domain Cebuano reading materials (1,100–2,000 words each)
- * and merges them into public/bloom-books.bin alongside the 415 existing Bloom CC books,
- * keeping the entire 704-book catalog sorted by word count ascending.
+ * and merges them into public/bloom-books.bin alongside the 415 existing Bloom CC books
+ * (704 total entries: #1–#415 Bloom CC sorted by word count; #416–#704 Public Domain
+ * grouped and ordered sequentially by book, ending with Ang Biblia (1917),
+ * Noli Me Tángere [100% complete], and El Filibusterismo [100% complete]).
  *
  * Verified Public-Domain Sources:
- *  1. José Rizal, Noli Me Tángere (1962 Cebuano-Visayan ed., José Rizal National Centennial Commission)
- *     - Public Domain: Republic Act No. 8293 Sec. 176 (Philippine Government Work)
- *     - Human-proofread (Q=4 Validated) via Wikimedia Commons & Multilingual Wikisource
- *  2. José Rizal, El Filibusterismo (1963 Sinugbuanon ed., José Rizal National Centennial Commission)
- *     - Public Domain: Republic Act No. 8293 Sec. 176 (Philippine Government Work)
- *     - Human-proofread (Q=4 Validated) via Wikimedia Commons & Multilingual Wikisource
- *  3. Vicente Rama, Larawan: Mga Sugilanon ug Dinalídalí (1921, Sugbo)
- *     - Public Domain (Project Gutenberg #20820, PGDP human-proofread)
- *  4. Juan Villagonzalo Irles, Wala'y Igsoon.... (Sugilanon'g Binisaya) (1912, Sugbo)
- *     - Public Domain (Project Gutenberg #47869, PGDP human-proofread)
- *  5. Enarem, Ang Pulahan: Sugilanong Binisaya (1919, Sugbo)
- *     - Public Domain (University of Michigan microform / Wikisource Q=4 Validated)
- *  6. Jose J. Sanchez, Kasingkasing sa Babaye (1900, Sugbo — 3-act drama)
- *     - Public Domain (University of Michigan microform / Wikisource Q=4 Validated)
- *  7. Fernando A. Buyser, Mga Awit sa Kabukiran (1911, Sugbo) & Ang Rueda (1922, Sugbo)
- *     - Public Domain (University of Michigan microform / Wikisource Q=4 Validated)
- *  8. Pantaleon V. Kardenas, Halayo Kanimo! (1919, Sugbo)
- *     - Public Domain (University of Michigan microform / Wikisource Q>=3)
- *  9. José Rizal, Mga Balak ni José Rizal (1961 Sinugbuanon ed., JRNCC)
- *     - Public Domain: Republic Act No. 8293 Sec. 176 (Wikisource Q>=3 contiguous pages)
- * 10. Ang Biblia — Cebuano Bugna Version (1917, American / Philippine Bible Society)
- *     - Public Domain worldwide (published 1917; Christian Classics Ethereal Library ceb_b.xml)
+ *  1. Fernando A. Buyser, Ang Rueda (1922, Sugbo — Wikisource Q=4)
+ *  2. Pantaleon V. Kardenas, Halayo Kanimo! (1919, Sugbo — Wikisource Q>=3)
+ *  3. Jose J. Sanchez, Kasingkasing sa Babaye (1900, Sugbo — 3-act drama, Wikisource Q=4)
+ *  4. Fernando A. Buyser, Mga Awit sa Kabukiran (1911, Sugbo — Wikisource Q=4)
+ *  5. Juan Villagonzalo Irles, Wala'y Igsoon.... (1912, Sugbo — Project Gutenberg #47869)
+ *  6. José Rizal, Mga Balak ni José Rizal (1961 Sinugbuanon ed., JRNCC — RA 8293 Sec. 176)
+ *  7. Enarem, Ang Pulahan: Sugilanong Binisaya (1919, Sugbo — Wikisource Q=4)
+ *  8. Vicente Rama, Larawan: Mga Sugilanon ug Dinalídalí (1921, Sugbo — Project Gutenberg #20820)
+ *  9. Ang Biblia — Cebuano Bugna Version (1917, American / Philippine Bible Society — CCEL)
+ * 10. José Rizal, Noli Me Tángere (1962 Cebuano-Visayan ed., JRNCC — 100% COMPLETE, Ch. I–LXIII + Kasipóngan)
+ * 11. José Rizal, El Filibusterismo (1963 Sinugbuanon ed., JRNCC — 100% COMPLETE, Ch. I–XXXIX)
  *
  * Output guarantees:
- *  - Preserves all 415 existing Bloom books intact in positions #1..#415 (wc <= 1,071)
- *  - Adds exactly 289 public-domain Cebuano readings with 1,100 <= wc <= 2,000 (positions #416..#704)
- *  - Applies pure John U. Wolff (1972) diacritics (acute + grave ONLY; zero circumflex/caron)
+ *  - Preserves all 415 existing Bloom books intact in positions #1..#415 (wc ascending)
+ *  - Adds exactly 289 public-domain Cebuano readings in positions #416..#704, each with 1,100 <= wc <= 2,000
+ *  - Unpaginated (single continuous pg[0] flow) preserving original paragraph separation verbatim
+ *  - Grouped and sequenced by book, with Ang Biblia (1917) -> Noli Me Tángere -> El Filibusterismo last
+ *  - Pure John U. Wolff (1972) diacritics (acute + grave ONLY; zero circumflex/caron)
  *  - Zero duplicates against existing 415 Bloom books or within the 289 additions
- *  - No illustrations or audio (im: 0, au: 0), clean multi-page pagination, full PD citations
+ *  - No illustrations or audio (im: 0, au: 0), full verified Public Domain citations
  */
 import fs from 'fs';
 import path from 'path';
@@ -73,7 +66,8 @@ const LITERARY_PROPER_NAMES = new Set([
   'andeng', 'neneng', 'victoria', 'tiburcio', 'linares', 'guevara', 'guevarra', 'albino',
   'tarsilo', 'bruno', 'lucas', 'pablo', 'salome', 'filipo', 'isabel', 'patrocinio',
   'pia', 'alba', 'rafael', 'saturnino', 'eibarramendia', 'laruja', 'alferez', 'chichay',
-  'momoy', 'sensia', 'donya', 'dona', 'don', 'senyor', 'senyora',
+  'momoy', 'sensia', 'donya', 'dona', 'don', 'senyor', 'senyora', 'carolino', 'mautang',
+  'toringoy', 'domingo', 'chichoy', 'loleng', 'orenda', 'timoteo', 'juanito', 'jeronima',
   'senor', 'senora', 'fray', 'gomez', 'burgos', 'zamora', 'blumentritt', 'leonor',
   'siding', 'leon', 'jantoy', 'awing', 'peing', 'agapito', 'amboy', 'isko', 'minay',
   'torcuata', 'nora', 'pakito', 'serapio', 'dalingding', 'valeriano', 'claro', 'marcos',
@@ -113,8 +107,92 @@ const LITERARY_PROPER_NAMES = new Set([
   'il', 'la', 'le', 'el', 'lo', 'los', 'las', 'de', 'del',
   'est', 'in', 'ad', 'et', 'vox', 'populi', 'dei', 'sic', 'itur', 'astra', 'nil', 'inultum',
   'remanebit', 'similis', 'simile', 'gaudet', 'fumus', 'ibi', 'ignis', 'ignem', 'maledicti',
-  'rhin', 'tempora',
+  'rhin', 'tempora', 'leyenda', 'layenda', 'tatakut',
 ]);
+
+// Verbatim verified transcriptions of the 4 Wikisource pages that had q<3 flags
+// (checked directly against the Wikimedia Commons 1962/1963 JRNCC PDF scans).
+const VERIFIED_PAGE_OVERRIDES = {
+  // Noli Me Tángere (1962 JRNCC), PDF page 252 / book page 245 (Chapter XXIX: Ang Kabuntagon)
+  // Verified from Wikimedia Commons PDF scan (rejoining right-margin wrapped line prefixes).
+  'ws_noli_1962:252': `nag kita managlipay usahay sanglit daghan man kita ug pagahilakan?
+
+—¡Ang paglipay dili sabton nga paghimog mga binuang!—mitubag ang tigulang—¡Mao gihapon ang mga patuyang inyong ginahimo matag-tuig! ¿Unsa may gipahanungdan nianang tanan? ¡Giusik-usikan ninyo ang salapi ug inyo hinuong hikalimtan nga adunay daghang mga kabus ug mga kinahanglan nga takus hinabangan! ¡Ah, nakasabut na diay ako! Kanang pagpatuyang sa mga binuang gihimo ninyo aron pagtabon sa mga pagminatay sa tanan!
+
+—Sayud na ikaw nga ako uyon kaayo sa imong hunahuna—mitubag si Don Filipo nga daw nagaligdong ug nagpahiyum ug diyutay.—Gilabanan ko man bitaw kanang hunahunaa, apan ¿unsa may takus ko mahimo batok sa gobernadorcillo ug sa kura?
+
+—¡Moluwat ka sa imong katungdanan!—mitubag ang pilosopo, ug gilayon milakaw.
+
+Si Don Filipo nahingangha ug gisagnunotan niya pagtan-aw ang tigulang.
+
+—¡Moluwat, moluwat!—nagkanayon ang teniente mayor nga mipadulong sa simbahan;—¡moluwat!... ¡Oo, moluwat ako kon kining katungdanana makapasidungog pa ug dili pa usab unta usa ka alantuson! ¡Oo, moluwat unta ako!
+
+Ang patyo sa simbahan nagsugwak sa mga tawo niadtong higayona: mga lalaki ug mga babaye, mga bata ug mga tigulang, nanagsul-ob sa ilang mga saput nga labing maayo, nanagsagol, nanaglamok ug nanagsamot sulod-gula sa mga gagmayng ganghaan. Nanimahong polbora, bulak, insiyenso, pahumot; ang mga bomba, kuwitis ug busca-pies makapasiyagit sa mga babaye ug makapatawa sa mga bata. Usa ka banda sa musika nagatugtog tungod sa kombinto, usa usab nagahatud sa mga punoan sa lungsod, ug ang uban nanaglibud sa kadalanan nga dinayandayanan ug mga bandila nga nagkayabkayab sa kahanginan. Mga suga nga may mga bulok nagkalainlain makalingaw sa mga mata sa kadaghanan, mga honi sa mga tulonggon ug uban pang mga gahub makalipay usab sa ilang mga dalunggan. Ang mga lingganay wala pahulaye pagbagting: nanagsaho ang mga sakyanan nga ginuyod sa mga kabayo nga usahay manghiku-`,
+
+  // El Filibusterismo (1963 JRNCC), PDF page 43 / book page 27 (Chapter III: Mga Leyenda)
+  // Verified verbatim from Wikimedia Commons 1200px PDF scan.
+  'ws_fili_1963:43': `isugilon unta, ang uban pinaagi sa tiaw-tiaw ug ang uban usab tungud kay buut gayud masayud niadtong leyendaha. “clerigo,” dala ang paningog ug sinultihan nga matiawon usab sumala sa gipangayo sa pipila niadtong nanagpamati kaniya sama sa usa ka “aya” nga maga-asoy ug usa ka sugilon sa mga bata, miingon:
+
+— Dan maoy usa ka tinon-an nga misaad nga mangasawa sa usa ka dalaga nga iyang katagilungsod ug unya hikalimtan na lamang intawon niya sa lahus. Ang dalaga, sa dakung pagtamod sa saad, nagahulat kaniya sa daghang katuigan; milabay ang iyang pagkabatan-on, nahimo siyang hamtong ug usa ka adlaw niana nakabalita siya nga ang iyang karaang hinigugma nahimo nang arsobispo sa Manila. Nagtakuban siya sa pagka-lalaki, mianhi siya, didto agi sa “el Cabo” ug miatubang sa arsobispo aron pagpaningil kaniya sa iyang saad. Ang iyang gipangayo maoy usa ka butang dili gayud mahimo, ug gipabuhat sa arsobispo ang langob nga dagway inyong nakita nga giparil ug gidayandayanan ang iyang ganghaan ug mga bagon nga gipakagot. Ang dalaga didto mopuyo ug mamatay niadtong langoba, ug ginasugid nga labihan ka tambok ni donya Jeronima nga kon mosulod siya sa langob, kinahanglan motalikid gayud. Ang kabantog sa iyang pagka-inkantohanon nagagikan sa iyang batasan sa pagtambog sa suba sa “vajilla” nga salapi nga iyang pagagamiton sa iyang mga kombira nga pagadugokan sa daghang mga ginoo. Sa ilalum sa tubig adunay usa ka sikop nga gihikyad ug adto didto mahulog ang mga pinggan ug uban pang mga ginamiton nga panghugasan sa ingon niining paagiha. Wala pa karon ing kaluhaan ka tuig, ang tubig sa suba nagadaligdig duol gayud sa ganghaan sa maong langob, sama usab nga hikalimtan na sa hinay-hinay ang handumanan niadtong babayhana.
+
+— Maanindot nga leyendaha kana! — matud pa ni Ben Zayb. — Mosulat ako ug usa ka “articulo” bahin niana. Maoy usa ka “leyenda” nga makapahinuklog!
+
+Si donya Victorina nakahunahuna pagpuyo ug usa ka langob ug ipahayag na unta kana niya, ugaling kay giilogan siya pagsulti ni Simoun:
+
+— Unsay pulong mo niana, P. Salvi? — nangutana siya sa paring pransiskano nga naghinoktok: — dili ba labing maayo unta kadto nga inay hatagan sa arsobispo ug usa ka langob kad-`,
+
+  // El Filibusterismo (1963 JRNCC), PDF page 369 / book page 353 (Chapter XXXVII: Ang Katingalahan)
+  // Cleaned Wikisource text (removing 4 margin specks and OCR spacing glitch).
+  'ws_fili_1963:369': `puno sa mga mutya, bisan pa gani sa mga brilyante; niadtong higayona nalimot lang siya sa tanan gumikan sa labihan niyang paminaw sa mga sultisulti. Ang iyang kaugalingong bana, ang dakong Kapitan Toringoy, angga sa ngalang Domingo, ang labing malipayon sa balangay, sa walay laing libang kon dili ang pagpamiste da gayog maayo, pagkaon, pagsuroysuroy ug pagtabi samtang ang iyang banay nagabuhat ug tinuod, wala mangadto sa pakigtabi aron pagpamati sa dakong kahadlok ug kahinam sa mga makahahadlok nga balita sa dautan nga Chichoy.
+
+Ug wala didtoy mga butang ikapangandak. Si Chichoy miadto aron paghatod sa gipabuhat kaniya ni Don Timoteo Pelaez usa ka parisan nga ariyos alang sa mga bag-ong minyo, sa higayon gayod nga sa pagguba sa kiyosko nga sa gabiing miagi maoy gihimong kan-anan sa mga dagkong-tawo. Dinhi si Chichoy naluspad ug nanlibawot ang iyang mga balhibo.
+
+— Naku! — nagkanayon; — sinako nga polbora, sinako nga polbora nia ubos sa sawog, sa taas sa lawting, sa ubos sa talad, sa sulod sa mga lingkoranan, sa tanang dapit! Maayo gani kay sa mga mamumoo wa gayoy nagtabako!
+
+— Ug kinsa man kahay nagbutang nianang mga sinakong polbora? — nangutana si Kapitana Loleng, nga isug kaayo ug wa gayod mangluspad ingon kang Momoy.
+
+Si Momoy nakatambong sa kasal ug masabot kaayo ang iyang mga nanghibiling kakuyaw. Si Momoy didto gayod duol sa kiyosko.
+
+— Mao kanay wala gayoy makaasoy sa nahitabo, — mitubag si Chichoy; — kinsa may naninguha pagbalda sa pangilin? Usa da gayod ka tawo, — miingon ang nabantog nga manlalaban nga si Ginoo Pasta nga dinha miduaw, kun usa ba hinoon siya ka kaaway ni Don Timoteo, kun usa ba hinoon siya ka kaaway sa gugma ni Juanito...
+
+Ang mga gining Orenda sa wa lang sila masayod nanlingi ngadto kang Isagani, ug si Isagani mipahiyom sa tago.
+
+— Tago, oy! — miingon kaniya si Kapitana Loleng; — tingali unyag pasanginlan ka... Tago, oy!
+
+Si Isagani mibalik pagpahiyom ug wala gayod motubag bisan diyutay.`,
+
+  // El Filibusterismo (1963 JRNCC), PDF page 375 / book page 359 (Chapter XXXVIII: Dautang Palad)
+  // Verified verbatim from Wikimedia Commons 960px PDF scan.
+  'ws_fili_1963:375': `— Maila gayod nga bag-o pa ikaw sa katungdanan! — mitubag si Mautang nga nagkatawang maluloy-on; — giunsa man diay ninyo pag-atiman sa mga binilanggo sa gubat?
+
+— Sa way duhaduha, sa labing dakung puangod! — mitubag ang Carolino.
+
+Si Mautang wala una mahigtingog, ug unya, ingon sa nakahibalag sa iyang tubag, niingon sa dakung kalinaw:
+
+— Ah! kadto ugod sila mga kaaway man, ug usab manukol, samtang kini sila... kini mga katagilungsod nato!
+
+Ug miduol aron paghunghong sa Carolino:
+
+— Kabuang mo gayod! Ingnon niini sila pag-atiman aron sila magsamasama sa pagsukol kun pagkagyo ug sa ingon niana... pung!
+
+Ang Carolino wala motubag.
+
+Usa sa mga binilanggo naghangyo nga papahulayon una siya aron paghimo sa usa ka sugo sa lawas.
+
+— Kining dapita awa-aw! — Mitubag ang kabo, nagtan-aw nga wala mahimutang sa bukid: — Sulong!
+
+— Sulong! — misubli si Mautang.
+
+Ug mihagyong ang latus. Ang binilanggo nagbulobalit-ad ug gitan-aw siya sa mga mata nga mabiaybiayon:
+
+— Ikaw labi pang mabangis kay sa katsila! — Miingon ang binilanggo.
+
+Si Mautang mitubag kaniya ug lain pang mga paglutus. Halus sa maong higayon mihagyong ang usa ka bala, sinunod sa usa ka buto. Hiluwatan ang pusil ni Mautang, mipalanog usa ka panumpa ug dinagpo ang duha ka mga kamot sa dughan, mikunti ug dayong kapukan. Ang binilanggo nakakita kaniya nga nagkabalintong sa abog ug nagbugwak ug dugo sa ba-ba.
+
+— Hunong! — misinggit ang kabo nga kalit lamang miluspad.
+
+Ang mga sundalo nanghunong ug nanglingi sa ilang luyo. Usa ka hanap nga bugwaak sa aso migula sa usa ka libon sa ilaya. Mihagyong na usab ang laing bala, nabati ang laing buto ug ang kabo nasamad sa pa-a, nahipakulob nga naggahot ug mga panghimaraot. Ang pundok sa mga sundalo gisulong sa mga tawo nga nagpahipi sa mga pangpang sa bukid.`,
+};
 
 function fold(str) {
   return String(str || '')
@@ -195,14 +273,17 @@ function fixKnownOcrSlips(text) {
     .replace(/<\/?(?:centrr|cnter|centr|center)\b[^>]*>/gi, '')
     .replace(/—\s*\d{1,4}\s*—/g, '')
     .replace(/<!(?=[A-Za-zÁÉÍÓÚÀÈÌÒÙÑ])/g, '¿')
+    .replace(/\[(?=¡)/g, '')
     .replace(/(^|[\s—–\-(])\[(?=[A-Za-zÁÉÍÓÚÀÈÌÒÙÑ])/gm, '$1¡')
     .replace(/(^|[\s—–\-(])\|(?=[A-Za-zÁÉÍÓÚÀÈÌÒÙÑ])/gm, '$1¡')
     .replace(/\(\|(?=[A-Za-zÁÉÍÓÚÀÈÌÒÙÑ])/g, '¡')
     .replace(/([A-Za-zÁÉÍÓÚÀÈÌÒÙÑ])\|/g, '$1!')
     .replace(/([A-Za-zÁÉÍÓÚÀÈÌÒÙÑ])>/g, '$1,')
+    .replace(/—>/g, '—')
     .replace(/(^|\s)j(?=[A-ZÁÉÍÓÚÀÈÌÒÙÑ])/gm, '$1¡')
     .replace(/](?=[A-Za-zÁÉÍÓÚÀÈÌÒÙÑ])/g, '¡')
-    .replace(/([A-Za-zÁÉÍÓÚÀÈÌÒÙÑ])\](?=\s)/g, '$1!')
+    .replace(/([A-Za-zÁÉÍÓÚÀÈÌÒÙÑ])\](?=[\s—–])/g, '$1!')
+    .replace(/\bmia\s+de\s+graeia\b/gi, 'misa de gracia')
     .replace(/\(([^()]{2,40})\}/g, '($1)')
     .replace(/\b\d+\|\s*/g, '')
     .replace(/\bpamih>\s*won\b/g, 'paminawon')
@@ -212,6 +293,7 @@ function fixKnownOcrSlips(text) {
     .replace(/\bmcstisa\b/g, 'mestisa')
     .replace(/\bAlkaldc\b/g, 'Alkalde')
     .replace(/\bak6\b/g, 'ako')
+    .replace(/\blag!/g, 'lagi')
     .replace(/\bkanÀ\b/g, 'kanà')
     .replace(/\bkinát\]/g, 'kinatibuk-an')
     .replace(/\bdill\b/g, 'dili')
@@ -243,7 +325,9 @@ function fixKnownOcrSlips(text) {
     .replace(/\s+\[\d+\]/g, '')
     .replace(/\[\d+\]/g, '')
     .replace(/^\s*Cada\s+uno\s+habla\s+de\s+la\s+feria[^\n]*$/gim, '')
-    .replace(/^\s*\(1\)\s+Labawng\s+punoan[^\n]*Taghubad\.?\s*$/gim, '');
+    .replace(/^\s*\(1\)\s+Labawng\s+punoan[^\n]*Taghubad\.?\s*$/gim, '')
+    .replace(/^\s*\(Terminose\s+la\s+revision\b[\s\S]*?a\.m\.\)\s*$/gim, '')
+    .replace(/^\s*KATAPUSAN\s+SA\s+SUGILANON\s*$/gm, '');
 }
 
 function cleanWsPage(raw) {
@@ -289,14 +373,18 @@ function cleanWsPage(raw) {
   s = s.replace(/\[\[([^\]]+)\]\]/g, '$1');
   s = s.replace(/^=+\s*(.*?)\s*=+$/gm, '$1');
   s = s.replace(/^:+/gm, '');
+  s = s.replace(/\n\s*_{4,}\s*\n+\s*(?:\(\d+\)|[¹²³⁴⁵⁶⁷⁸⁹])[\s\S]*$/g, '');
   s = s.replace(/^\s*[-—–_=*✪•·~]{3,}\s*$/gm, '');
   s = s.replace(/^\s*[—–\-]?\s*\d{1,4}\.?\s*[—–\-|]?\s*$/gm, '');
+  // Preserve original indented paragraphs (2+ leading spaces) and dialogue paragraphs starting with em-dash
+  s = s.replace(/\n[ \t]{2,}(?=[A-ZÁÉÍÓÚÀÈÌÒÙÑ¡¿—"“])/g, '\n\n');
+  s = s.replace(/([.!?…"”’):])\s*\n[ \t]*(?=[—–])/g, '$1\n\n');
   s = s.replace(/[ \t]+/g, ' ');
   return s.trim();
 }
 
 // Convert ALL-CAPS Cebuano heading into clean Title Case
-const LOWER_WORDS = new Set(['sa', 'ug', 'nga', 'ang', 'ni', 'si', 'ka', 'mga', 'og', 'kon', 'kun', 'kay', 'pa', 'na', 'de', 'del', 'la', 'los', 'las', 'el', 'al', 'y', 'o']);
+const LOWER_WORDS = new Set(['sa', 'ug', 'nga', 'ang', 'ni', 'si', 'ka', 'mga', 'og', 'kon', 'kun', 'kay', 'pa', 'na', 'de', 'del', 'la', 'los', 'las', 'el', 'al', 'y', 'o', 'da']);
 function toCleanTitleCase(str) {
   const clean = fixKnownOcrSlips(String(str || ''))
     .replace(/^[—–\-\s"“¡¿]+/, (m) => m.replace(/^[—–\-\s]+/, ''))
@@ -323,7 +411,7 @@ function toCleanTitleCase(str) {
 }
 
 // Convert raw text (with single newlines for wrapped lines and blank lines for paragraphs)
-// into clean paragraph strings.
+// into original paragraphs verbatim — NEVER splits an original paragraph.
 function textToParagraphs(rawText, preserveLineBreaks = false) {
   let s = fixKnownOcrSlips(rawText);
   if (!preserveLineBreaks) {
@@ -338,7 +426,6 @@ function textToParagraphs(rawText, preserveLineBreaks = false) {
         .map((l) => l.replace(/\s+/g, ' ').trim())
         .filter((l) => l && !/^[—–\-_*=·•✪]{2,}$/.test(l) && !/^\d{1,4}\.?$/.test(l));
       if (!lines.length) continue;
-      // Group poetic stanzas cleanly with " / " or newline inside segment
       const joined = lines.join('\n').trim();
       if (joined) paras.push(joined);
     } else {
@@ -350,7 +437,6 @@ function textToParagraphs(rawText, preserveLineBreaks = false) {
         .replace(/\s+/g, ' ')
         .trim();
       if (!joined) continue;
-      // Skip stray pure page-number or punctuation-only lines
       if (/^[\d.\-—–\s]+$/.test(joined)) continue;
       paras.push(joined);
     }
@@ -358,226 +444,218 @@ function textToParagraphs(rawText, preserveLineBreaks = false) {
   return paras;
 }
 
-// Split a single overly long paragraph (>250w) on sentence boundaries if needed
-function normalizeParagraphLengths(paras) {
-  const out = [];
-  for (const p of paras) {
-    if (wordCount(p) <= 240 || p.includes('\n')) {
-      out.push(p);
-      continue;
-    }
-    const sents = p.match(/[^.!?…]+(?:[.!?…]+["”’']?|$)/g) || [p];
-    let cur = '';
-    for (const st of sents) {
-      const piece = st.trim();
-      if (!piece) continue;
-      if (cur && wordCount(cur) + wordCount(piece) > 165) {
-        out.push(cur.trim());
-        cur = piece;
-      } else {
-        cur = cur ? `${cur} ${piece}` : piece;
-      }
-    }
-    if (cur.trim()) out.push(cur.trim());
+// Exact DP partition of whole original paragraphs into k contiguous chunks
+// where EVERY chunk satisfies MIN_WORDS <= wc <= MAX_WORDS and stays close to totalW / k.
+// Never splits any original paragraph and never drops any paragraph.
+function exactPartitionParagraphs(items, k) {
+  const n = items.length;
+  if (k <= 1) {
+    const tot = items.reduce((s, x) => s + x.wc, 0);
+    return tot >= MIN_WORDS && tot <= MAX_WORDS ? [items] : null;
   }
-  return out;
+  if (n < k) return null;
+  const prefix = new Array(n + 1).fill(0);
+  for (let i = 0; i < n; i++) prefix[i + 1] = prefix[i] + items[i].wc;
+  const totalW = prefix[n];
+  const target = totalW / k;
+
+  // dp[c][i] = min cost to partition items[0..i-1] into c valid chunks
+  const INF = 1e18;
+  const dp = Array.from({ length: k + 1 }, () => new Float64Array(n + 1).fill(INF));
+  const parent = Array.from({ length: k + 1 }, () => new Int32Array(n + 1).fill(-1));
+  dp[0][0] = 0;
+
+  for (let c = 1; c <= k; c++) {
+    for (let i = c; i <= n; i++) {
+      // Try split points j < i where prefix[i] - prefix[j] is in [MIN_WORDS, MAX_WORDS]
+      let bestCost = INF;
+      let bestJ = -1;
+      for (let j = i - 1; j >= c - 1; j--) {
+        const chunkW = prefix[i] - prefix[j];
+        if (chunkW < MIN_WORDS) continue;
+        if (chunkW > MAX_WORDS) break;
+        const prev = dp[c - 1][j];
+        if (prev >= INF) continue;
+        // Prefer not starting a chunk right after a standalone chapter heading line
+        const headingPenalty = items[j]?.isHeading ? -5000 : 0;
+        const endHeadingPenalty = i < n && items[i - 1]?.isHeading ? 500000 : 0;
+        const diff = chunkW - target;
+        const cost = prev + diff * diff + headingPenalty + endHeadingPenalty;
+        if (cost < bestCost) {
+          bestCost = cost;
+          bestJ = j;
+        }
+      }
+      dp[c][i] = bestCost;
+      parent[c][i] = bestJ;
+    }
+  }
+
+  if (dp[k][n] >= INF) return null;
+  const cuts = [];
+  let cur = n;
+  for (let c = k; c >= 1; c--) {
+    const prev = parent[c][cur];
+    cuts.push([prev, cur]);
+    cur = prev;
+  }
+  cuts.reverse();
+  return cuts.map(([a, b]) => items.slice(a, b));
 }
 
-// Split an array of paragraphs into balanced chunks each within [MIN_WORDS, MAX_WORDS]
-function splitIntoBalancedUnits(baseTitle, paras, meta) {
-  const cleanParas = normalizeParagraphLengths(paras);
-  const totalW = cleanParas.reduce((s, p) => s + wordCount(p), 0);
-  if (totalW < MIN_WORDS) return [];
+// Try to partition a list of tagged paragraphs ({ t, wc, secNum, secTitle, isHeading }) losslessly
+// into contiguous readings each strictly in [MIN_WORDS, MAX_WORDS]. Returns null if impossible.
+function trySplitItemsLosslessly(items, makeTitleForSliceFn, meta) {
+  const totalW = items.reduce((s, x) => s + x.wc, 0);
+  if (totalW < MIN_WORDS) return null;
   if (totalW <= MAX_WORDS) {
-    return [{ title: baseTitle, paras: cleanParas, wc: totalW, ...meta }];
+    return [
+      {
+        title: makeTitleForSliceFn(items, 0, 1),
+        paras: items.map((x) => x.t),
+        wc: totalW,
+        ...meta,
+      },
+    ];
   }
-  // Choose K so totalW / K is squarely inside [1200, 1850]
-  let k = Math.ceil(totalW / 1820);
-  while (k > 1 && totalW / k < 1160) k--;
-  const target = totalW / k;
-  const parts = [];
-  let cur = [];
-  let curW = 0;
-  let remainingW = totalW;
+  const minK = Math.ceil(totalW / MAX_WORDS);
+  const maxK = Math.floor(totalW / MIN_WORDS);
+  if (minK > maxK) return null;
 
-  for (let i = 0; i < cleanParas.length; i++) {
-    const p = cleanParas[i];
-    const pw = wordCount(p);
-    const partsLeft = k - parts.length;
-    if (
-      partsLeft > 1 &&
-      curW >= MIN_WORDS &&
-      curW + pw > target + 90 &&
-      remainingW - pw >= (partsLeft - 1) * MIN_WORDS
-    ) {
-      parts.push(cur);
-      cur = [p];
-      curW = pw;
-    } else if (partsLeft > 1 && curW + pw > MAX_WORDS && curW >= MIN_WORDS) {
-      parts.push(cur);
-      cur = [p];
-      curW = pw;
-    } else {
-      cur.push(p);
-      curW += pw;
-    }
-    remainingW -= pw;
-  }
-  if (cur.length) parts.push(cur);
-
-  // Rebalance if last chunk fell slightly below MIN_WORDS or slightly above MAX_WORDS
-  for (let pass = 0; pass < 10; pass++) {
-    let changed = false;
-    for (let i = parts.length - 1; i > 0; i--) {
-      const wCur = parts[i].reduce((s, p) => s + wordCount(p), 0);
-      const wPrev = parts[i - 1].reduce((s, p) => s + wordCount(p), 0);
-      if (wCur < MIN_WORDS && parts[i - 1].length > 1) {
-        const moved = parts[i - 1].pop();
-        parts[i].unshift(moved);
-        changed = true;
-      } else if (wPrev > MAX_WORDS && parts[i - 1].length > 1) {
-        const moved = parts[i - 1].pop();
-        parts[i].unshift(moved);
-        changed = true;
-      }
-    }
-    for (let i = 0; i < parts.length - 1; i++) {
-      const wCur = parts[i].reduce((s, p) => s + wordCount(p), 0);
-      if (wCur < MIN_WORDS && parts[i + 1].length > 1) {
-        const moved = parts[i + 1].shift();
-        parts[i].push(moved);
-        changed = true;
-      }
-    }
-    if (!changed) break;
+  // Prefer k closest to ~1,650 words/reading, falling back across all valid k in [minK, maxK]
+  const idealK = Math.max(minK, Math.min(maxK, Math.round(totalW / 1650)));
+  const candidates = [idealK];
+  for (let d = 1; d <= maxK - minK; d++) {
+    if (idealK + d <= maxK) candidates.push(idealK + d);
+    if (idealK - d >= minK) candidates.push(idealK - d);
   }
 
-  const validParts = parts
-    .map((ps) => ({ paras: ps, wc: ps.reduce((s, p) => s + wordCount(p), 0) }))
-    .filter((x) => x.wc >= MIN_WORDS && x.wc <= MAX_WORDS);
-
-  if (validParts.length === 1) {
-    return [{ title: baseTitle, paras: validParts[0].paras, wc: validParts[0].wc, ...meta }];
+  let slices = null;
+  for (const k of candidates) {
+    slices = exactPartitionParagraphs(items, k);
+    if (slices) break;
   }
-  return validParts.map((vp, idx) => ({
-    title: `${baseTitle} (Bahin ${idx + 1})`,
-    paras: vp.paras,
-    wc: vp.wc,
+  if (!slices) return null;
+
+  return slices.map((sl, idx) => ({
+    title: makeTitleForSliceFn(sl, idx, slices.length),
+    paras: sl.map((x) => x.t),
+    wc: sl.reduce((s, x) => s + x.wc, 0),
     ...meta,
   }));
 }
 
-// Group a sequence of chapters/stories from the same book into units within [MIN_WORDS, MAX_WORDS]
-function packSectionsToUnits(sections, makeTitleFn, meta) {
-  const units = [];
-  let pending = [];
-  let pendingW = 0;
-
-  const flushPending = () => {
-    if (!pending.length) return;
-    if (pendingW >= MIN_WORDS && pendingW <= MAX_WORDS) {
-      const combinedParas = [];
-      for (const sec of pending) {
-        if (pending.length > 1 && sec.headingLine) {
-          combinedParas.push(sec.headingLine);
-        }
-        combinedParas.push(...sec.paras);
-      }
-      units.push({
-        title: makeTitleFn(pending),
-        paras: combinedParas,
-        wc: combinedParas.reduce((s, p) => s + wordCount(p), 0),
-        ...meta,
-      });
-    } else if (pendingW > MAX_WORDS) {
-      const combinedParas = [];
-      for (const sec of pending) {
-        if (pending.length > 1 && sec.headingLine) {
-          combinedParas.push(sec.headingLine);
-        }
-        combinedParas.push(...sec.paras);
-      }
-      units.push(...splitIntoBalancedUnits(makeTitleFn(pending), combinedParas, meta));
-    }
-    pending = [];
-    pendingW = 0;
-  };
-
-  for (const sec of sections) {
-    const sw = sec.paras.reduce((s, p) => s + wordCount(p), 0);
-    if (sw === 0) continue;
-
-    if (sw >= MIN_WORDS && pending.length === 0) {
-      units.push(...splitIntoBalancedUnits(makeTitleFn([sec]), sec.paras, meta));
-      continue;
-    }
-
-    if (pendingW > 0 && pendingW + sw > MAX_WORDS) {
-      if (pendingW >= MIN_WORDS) {
-        flushPending();
-        if (sw >= MIN_WORDS) {
-          units.push(...splitIntoBalancedUnits(makeTitleFn([sec]), sec.paras, meta));
-        } else {
-          pending = [sec];
-          pendingW = sw;
-        }
-      } else {
-        // pendingW < MIN_WORDS and adding sec exceeds MAX_WORDS: combine and split cleanly!
-        pending.push(sec);
-        pendingW += sw;
-        flushPending();
-      }
-    } else {
-      pending.push(sec);
-      pendingW += sw;
-      if (pendingW >= MIN_WORDS && pendingW >= 1250) {
-        flushPending();
-      }
-    }
+function splitItemsLosslessly(items, makeTitleForSliceFn, meta) {
+  const res = trySplitItemsLosslessly(items, makeTitleForSliceFn, meta);
+  if (!res) {
+    const totalW = items.reduce((s, x) => s + x.wc, 0);
+    throw new Error(`Exact DP partition failed for ${totalW}w (paras=${items.length})`);
   }
-  if (pending.length && pendingW >= MIN_WORDS) {
-    flushPending();
-  }
-  return units.filter((u) => u.wc >= MIN_WORDS && u.wc <= MAX_WORDS);
+  return res;
 }
 
-// Paginate paragraphs into comfortable Native Reader pages (~150-210 words each)
-function paginateParagraphs(paras) {
-  const pages = [];
-  let curSegs = [];
-  let curW = 0;
-  for (const p of paras) {
-    const pw = wordCount(p);
-    if (curSegs.length > 0 && curW + pw > 205 && curW >= 120) {
-      pages.push({ s: curSegs, i: [] });
-      curSegs = [{ t: p }];
-      curW = pw;
-    } else {
-      curSegs.push({ t: p });
-      curW += pw;
+function buildGroupItems(grp) {
+  const items = [];
+  for (const sec of grp) {
+    if (grp.length > 1 && sec.headingLine) {
+      items.push({
+        t: sec.headingLine,
+        wc: wordCount(sec.headingLine),
+        secNum: sec.num,
+        secTitle: sec.title,
+        isHeading: true,
+      });
+    }
+    for (const p of sec.paras) {
+      items.push({
+        t: p,
+        wc: wordCount(p),
+        secNum: sec.num,
+        secTitle: sec.title,
+        isHeading: false,
+      });
     }
   }
-  if (curSegs.length) {
-    // Merge a tiny orphan tail page (<60w) into the previous page
-    if (pages.length > 0 && curW < 60) {
-      pages[pages.length - 1].s.push(...curSegs);
-    } else {
-      pages.push({ s: curSegs, i: [] });
+  return items;
+}
+
+// Losslessly pack an ordered sequence of sections from the SAME book into readings
+// strictly within [MIN_WORDS, MAX_WORDS] — ZERO chapters dropped, ZERO paragraphs split!
+function packSectionsLossless(sections, makeTitleForSliceFn, meta) {
+  const nonEmpty = sections.filter((s) => s.paras && s.paras.length > 0);
+  if (!nonEmpty.length) return [];
+
+  const groups = [];
+  let pending = [];
+
+  for (const sec of nonEmpty) {
+    if (pending.length === 0) {
+      const solo = trySplitItemsLosslessly(buildGroupItems([sec]), makeTitleForSliceFn, meta);
+      if (solo) {
+        groups.push({ secs: [sec], readings: solo });
+        continue;
+      }
+    }
+    pending.push(sec);
+    const attempt = trySplitItemsLosslessly(buildGroupItems(pending), makeTitleForSliceFn, meta);
+    if (attempt) {
+      groups.push({ secs: pending, readings: attempt });
+      pending = [];
     }
   }
-  return pages;
+
+  // If the final tail could not be partitioned standalone, merge back into preceding group(s)
+  if (pending.length > 0) {
+    let mergedSecs = [...pending];
+    let attempt = trySplitItemsLosslessly(buildGroupItems(mergedSecs), makeTitleForSliceFn, meta);
+    while (!attempt && groups.length > 0) {
+      const prev = groups.pop();
+      mergedSecs = [...prev.secs, ...mergedSecs];
+      attempt = trySplitItemsLosslessly(buildGroupItems(mergedSecs), makeTitleForSliceFn, meta);
+    }
+    if (!attempt) {
+      const totalW = buildGroupItems(mergedSecs).reduce((s, x) => s + x.wc, 0);
+      throw new Error(`Could not losslessly partition final merged group (${totalW}w)`);
+    }
+    groups.push({ secs: mergedSecs, readings: attempt });
+  }
+
+  const readings = [];
+  for (const g of groups) readings.push(...g.readings);
+  return readings;
 }
 
 // ---------------------------------------------------------------------------
 // Source Extractors
 // ---------------------------------------------------------------------------
 
-function extractNoliOrFili(slug, lo, hi, bookLabel, runningHeaderRe, skipPages, forcedChapterStarts, fixRomanMap, meta) {
+function fixChapterTitlePrintTypos(slug, num, title) {
+  let t = title;
+  if (slug === 'ws_noli_1962') {
+    if (num === 'XIX') t = t.replace(/\bMagtutulo\b/g, 'Magtutudlo');
+    if (num === 'XXI') t = t.replace(/\bUsa sa Inahan\b/gi, 'Usa ka Inahan');
+    if (num === 'LII' && /^Ang Baraha sa mga Patay ug$/i.test(t)) {
+      t = 'Ang Baraha sa mga Patay ug ang mga Anino';
+    }
+    if (num === 'LIV') t = 'Quidquid Latet, Adparebit';
+  }
+  if (slug === 'ws_fili_1963') {
+    if (num === 'III') t = t.replace(/Layenda/gi, 'Leyenda');
+    if (num === 'XXXIII') t = t.replace(/\bKatapusan Katarungan\b/gi, 'Katapusang Katarungan');
+  }
+  return t;
+}
+
+function extractNoliOrFili(slug, lo, hi, bookLabel, runningHeaderRe, forcedChapterStarts, fixRomanMap, expectedSections, meta) {
   const rawPages = JSON.parse(fs.readFileSync(path.join(SRC_DIR, `${slug}.json`), 'utf8'))
     .filter((p) => p.page >= lo && p.page <= hi)
     .sort((a, b) => a.page - b.page);
 
   const pageObjs = rawPages.map((p) => {
+    const ovKey = `${slug}:${p.page}`;
+    if (VERIFIED_PAGE_OVERRIDES[ovKey]) {
+      return { page: p.page, q: 4, text: VERIFIED_PAGE_OVERRIDES[ovKey].trim() };
+    }
     let t = cleanWsPage(p.raw);
     const lines = t.split('\n');
     while (lines.length && (!lines[0].trim() || runningHeaderRe.test(lines[0].trim()))) {
@@ -590,10 +668,9 @@ function extractNoliOrFili(slug, lo, hi, bookLabel, runningHeaderRe, skipPages, 
   let cur = null;
 
   for (const pt of pageObjs) {
-    // Forced chapter start at top of page (e.g., Fili Ch. XXX on p322)
     if (forcedChapterStarts[pt.page]) {
       const f = forcedChapterStarts[pt.page];
-      cur = { num: f.num, title: f.title, startPage: pt.page, minQ: pt.q, hasSkipPage: skipPages.has(pt.page), rawChunks: [] };
+      cur = { num: f.num, title: f.title, startPage: pt.page, rawChunks: [] };
       chapters.push(cur);
     }
 
@@ -602,16 +679,14 @@ function extractNoliOrFili(slug, lo, hi, bookLabel, runningHeaderRe, skipPages, 
     for (let i = 0; i < lines.length; i++) {
       const l = lines[i].trim();
 
-      // Epilogue in Noli
       if (slug === 'ws_noli_1962' && l === 'KASIPONGAN') {
         if (cur && buf.length) cur.rawChunks.push(buf.join('\n'));
         buf = [];
-        cur = { num: 'Kasipongan', title: 'Kasipongan (Epilogo)', startPage: pt.page, minQ: pt.q, hasSkipPage: skipPages.has(pt.page), rawChunks: [] };
+        cur = { num: 'Kasipongan', title: 'Kasipongan', startPage: pt.page, rawChunks: [] };
         chapters.push(cur);
         continue;
       }
 
-      // Normalize slightly noisy Roman headings: "XXV-A", "-LXII-", "LXII1", "XXVll"
       let normRom = l
         .replace(/^[-—–\s]+|[-—–\s.]+$/g, '')
         .replace(/-A$/i, '')
@@ -620,15 +695,14 @@ function extractNoliOrFili(slug, lo, hi, bookLabel, runningHeaderRe, skipPages, 
       const isRomanHeading =
         /^[IVXLCDM]{1,7}$/.test(normRom) &&
         !(normRom === 'V' && lines[i + 1] && /^ICTOR/i.test(lines[i + 1].trim())) &&
-        !(normRom === 'I' && pt.page > 20); // Ch. I only appears at start of novel
+        !(normRom === 'I' && pt.page > 20);
 
       if (isRomanHeading) {
         if (fixRomanMap[pt.page]) normRom = fixRomanMap[pt.page];
-        // Special case: Fili Ch. XXXIX on p378 has no uppercase title line right below it
         if (slug === 'ws_fili_1963' && pt.page === 378 && normRom === 'XXXIX') {
           if (cur && buf.length) cur.rawChunks.push(buf.join('\n'));
           buf = [];
-          cur = { num: 'XXXIX', title: 'Katapusan', startPage: pt.page, minQ: pt.q, hasSkipPage: skipPages.has(pt.page), rawChunks: [] };
+          cur = { num: 'XXXIX', title: 'Katapusan', startPage: pt.page, rawChunks: [] };
           chapters.push(cur);
           continue;
         }
@@ -647,28 +721,36 @@ function extractNoliOrFili(slug, lo, hi, bookLabel, runningHeaderRe, skipPages, 
           if (cur && buf.length) cur.rawChunks.push(buf.join('\n'));
           buf = [];
           let titleText = nextLine;
-          // Handle 2-line uppercase titles (e.g. LII)
-          if (j + 1 < lines.length) {
-            const l2 = lines[j + 1].trim();
+          // Handle 2-line uppercase titles even across blank lines (e.g. LII: ANG BARAHA SA MGA PATAY UG / ANG MGA ANINO)
+          let k2 = j + 1;
+          while (k2 < lines.length && !lines[k2].trim()) k2++;
+          if (k2 < lines.length) {
+            const l2 = lines[k2].trim();
             const let2 = l2.replace(/[^A-Za-zÁÉÍÓÚÀÈÌÒÙÑáéíóúàèìòùñ]/g, '');
             const up2 = l2.replace(/[^A-ZÁÉÍÓÚÀÈÌÒÙÑ]/g, '');
             if (l2 && l2.length <= 70 && let2.length >= 3 && up2.length / let2.length >= 0.8 && !/[.?!]$/.test(nextLine)) {
               titleText += ' ' + l2;
-              j++;
+              j = k2;
             }
           }
-          // Skip French/Latin epigraph line right below chapter title if any (short italic quote like "Sic itur ad astra", "Vox populi vox Dei")
-          if (j + 1 < lines.length && /^(?:Sic itur|Vox populi|L’Espagne|L'Espagne|Victor Hugo|Nil inultum)/i.test(lines[j + 1].trim())) {
-            j++;
-            if (j + 1 < lines.length && /^(?:L’Espagne|L'Espagne|Victor Hugo|VICTOR|ICTOR|V$)/i.test(lines[j + 1].trim())) j++;
-            if (j + 1 < lines.length && /^(?:Victor Hugo|VICTOR|ICTOR|HUGO)/i.test(lines[j + 1].trim())) j++;
+          // Skip short foreign-language epigraph lines directly under chapter title (Latin/French/German/Spanish)
+          let epCheck = j + 1;
+          while (epCheck < lines.length && !lines[epCheck].trim()) epCheck++;
+          while (
+            epCheck < lines.length &&
+            /^(?:Sic itur|Vox populi|L’Espagne|L'Espagne|Victor Hugo|Nil inultum|Divid['’]ios|Nuevo Machiavelo|\(Nuevo Machiavelo\)|Ich weiss nicht|Andaba incierto|un olo intante|\(Alaejo\)|—\s*Heine|Heine|Schiller)/i.test(
+              lines[epCheck].trim()
+            )
+          ) {
+            j = epCheck;
+            epCheck++;
+            while (epCheck < lines.length && !lines[epCheck].trim()) epCheck++;
           }
+
           cur = {
             num: normRom,
-            title: toCleanTitleCase(titleText),
+            title: fixChapterTitlePrintTypos(slug, normRom, toCleanTitleCase(titleText)),
             startPage: pt.page,
-            minQ: pt.q,
-            hasSkipPage: skipPages.has(pt.page),
             rawChunks: [],
           };
           chapters.push(cur);
@@ -676,25 +758,22 @@ function extractNoliOrFili(slug, lo, hi, bookLabel, runningHeaderRe, skipPages, 
           continue;
         }
       }
-      // Drop stray Victor Hugo epigraph fragments inside Fili p328
       if (slug === 'ws_fili_1963' && pt.page === 328 && /^(?:L’Espagne|L'Espagne|V$|ICTOR\s+HUGO)/i.test(l)) {
         continue;
       }
       buf.push(lines[i]);
     }
     if (cur) {
-      // Join across page boundary smoothly: if previous chunk didn't end with terminal punctuation, join with newline (not blank line)
       cur.rawChunks.push(buf.join('\n'));
-      cur.minQ = Math.min(cur.minQ, pt.q);
-      if (skipPages.has(pt.page)) cur.hasSkipPage = true;
     }
   }
 
-  // Convert each clean chapter (q >= 3 and no skipped page) into clean section objects
+  if (chapters.length !== expectedSections) {
+    throw new Error(`${bookLabel}: expected ${expectedSections} chapters/sections, detected ${chapters.length}`);
+  }
+
   const cleanSections = [];
   for (const ch of chapters) {
-    if (ch.hasSkipPage || ch.minQ < 3) continue;
-    // Join consecutive page chunks seamlessly
     let combined = '';
     for (const chunk of ch.rawChunks) {
       const c = chunk.trim();
@@ -709,7 +788,6 @@ function extractNoliOrFili(slug, lo, hi, bookLabel, runningHeaderRe, skipPages, 
     }
     const paras = textToParagraphs(combined, false);
     if (!paras.length) continue;
-    // Remove accidental chapter running-header lines inside Fili (like "DAUTANG PALAD" on p387/389)
     const chUp = stripDiacritics(ch.title).toUpperCase();
     const filteredParas = paras.filter((p) => {
       const pUp = stripDiacritics(p).toUpperCase().trim();
@@ -723,19 +801,45 @@ function extractNoliOrFili(slug, lo, hi, bookLabel, runningHeaderRe, skipPages, 
     });
   }
 
-  return packSectionsToUnits(
+  // Track exact sequential chapter title per slice (including Bahin numbering when a chapter spans multiple parts)
+  const rawReadings = packSectionsLossless(
     cleanSections,
-    (secs) => {
-      if (secs.length === 1) {
-        const s = secs[0];
+    (sliceItems) => {
+      // Collect distinct chapters actually present in this slice, preserving order
+      const seen = [];
+      for (const it of sliceItems) {
+        if (!seen.length || seen[seen.length - 1].num !== it.secNum) {
+          seen.push({ num: it.secNum, title: it.secTitle });
+        }
+      }
+      if (seen.length === 1) {
+        const s = seen[0];
         return s.num === 'Kasipongan'
           ? `${bookLabel} — Kasipongan`
           : `${bookLabel} — Kapitulo ${s.num}: ${s.title}`;
       }
-      return `${bookLabel} — Kapitulo ${secs[0].num}–${secs[secs.length - 1].num}: ${secs[0].title}`;
+      const first = seen[0];
+      const last = seen[seen.length - 1];
+      if (last.num === 'Kasipongan') {
+        return `${bookLabel} — Kapitulo ${first.num} ug Kasipongan`;
+      }
+      return `${bookLabel} — Kapitulo ${first.num}–${last.num}: ${first.title}`;
     },
     meta
   );
+
+  // Add (Bahin 1), (Bahin 2)... cleanly whenever consecutive readings share the same chapter title
+  const titleTotals = new Map();
+  for (const r of rawReadings) titleTotals.set(r.title, (titleTotals.get(r.title) || 0) + 1);
+  const titleSeen = new Map();
+  for (const r of rawReadings) {
+    if (titleTotals.get(r.title) > 1) {
+      const k = (titleSeen.get(r.title) || 0) + 1;
+      titleSeen.set(r.title, k);
+      r.title = `${r.title} (Bahin ${k})`;
+    }
+  }
+  return rawReadings;
 }
 
 function extractLarawan(meta) {
@@ -769,21 +873,38 @@ function extractLarawan(meta) {
     if (s < 0) continue;
     const e = i + 1 < storyTitles.length ? body.indexOf(storyTitles[i + 1], s + t.length) : body.length;
     let raw = body.slice(s + t.length, e).replace(/\bKATAPUSAN\.\s*$/m, '').trim();
-    // Strip isolated Roman sub-section markers (I, II, III...)
     raw = raw.replace(/^\s*[IVX]{1,4}\s*$/gm, '');
     const paras = textToParagraphs(raw, false);
     const cleanTitle = toCleanTitleCase(t);
-    sections.push({ title: cleanTitle, headingLine: cleanTitle, paras });
+    sections.push({ num: i + 1, title: cleanTitle, headingLine: cleanTitle, paras });
   }
 
-  return packSectionsToUnits(
+  const readings = packSectionsLossless(
     sections,
-    (secs) =>
-      secs.length === 1
-        ? `Larawan: ${secs[0].title}`
-        : `Larawan: ${secs[0].title} ug Uban Pang Sugilanon`,
+    (sliceItems) => {
+      const seen = [];
+      for (const it of sliceItems) {
+        if (!seen.length || seen[seen.length - 1].num !== it.secNum) {
+          seen.push({ num: it.secNum, title: it.secTitle });
+        }
+      }
+      return seen.length === 1
+        ? `Larawan: ${seen[0].title}`
+        : `Larawan: ${seen[0].title} ug Uban Pang Sugilanon`;
+    },
     meta
   );
+  const totals = new Map();
+  for (const r of readings) totals.set(r.title, (totals.get(r.title) || 0) + 1);
+  const seen = new Map();
+  for (const r of readings) {
+    if (totals.get(r.title) > 1) {
+      const k = (seen.get(r.title) || 0) + 1;
+      seen.set(r.title, k);
+      r.title = `${r.title} (Bahin ${k})`;
+    }
+  }
+  return readings;
 }
 
 function extractWalayIgsoon(meta) {
@@ -819,14 +940,32 @@ function extractWalayIgsoon(meta) {
     sections.push({ num: i + 1, title: cleanTitle, headingLine: cleanTitle, paras });
   }
 
-  return packSectionsToUnits(
+  const readings = packSectionsLossless(
     sections,
-    (secs) =>
-      secs.length === 1
-        ? `Wala'y Igsoon — ${secs[0].title}`
-        : `Wala'y Igsoon — ${secs[0].title} hangtud ${secs[secs.length - 1].title}`,
+    (sliceItems) => {
+      const seen = [];
+      for (const it of sliceItems) {
+        if (!seen.length || seen[seen.length - 1].num !== it.secNum) {
+          seen.push({ num: it.secNum, title: it.secTitle });
+        }
+      }
+      return seen.length === 1
+        ? `Wala'y Igsoon — ${seen[0].title}`
+        : `Wala'y Igsoon — ${seen[0].title} hangtud ${seen[seen.length - 1].title}`;
+    },
     meta
   );
+  const totals = new Map();
+  for (const r of readings) totals.set(r.title, (totals.get(r.title) || 0) + 1);
+  const seen = new Map();
+  for (const r of readings) {
+    if (totals.get(r.title) > 1) {
+      const k = (seen.get(r.title) || 0) + 1;
+      seen.set(r.title, k);
+      r.title = `${r.title} (Bahin ${k})`;
+    }
+  }
+  return readings;
 }
 
 function extractLinearWsBook(slug, pageRanges, baseTitle, subtitleFn, meta, preserveLineBreaks = false) {
@@ -852,7 +991,8 @@ function extractLinearWsBook(slug, pageRanges, baseTitle, subtitleFn, meta, pres
       }
     }
     const paras = textToParagraphs(combined, preserveLineBreaks);
-    const rangeUnits = splitIntoBalancedUnits(rangeLabel || baseTitle, paras, meta);
+    const items = paras.map((t) => ({ t, wc: wordCount(t), secNum: 1, secTitle: rangeLabel || baseTitle, isHeading: false }));
+    const rangeUnits = splitItemsLosslessly(items, () => rangeLabel || baseTitle, meta);
     for (const u of rangeUnits) {
       partIdx++;
       u.title = subtitleFn ? subtitleFn(u.title, partIdx, rangeUnits.length) : u.title;
@@ -864,33 +1004,20 @@ function extractLinearWsBook(slug, pageRanges, baseTitle, subtitleFn, meta, pres
 
 function extractAngBiblia1917(neededCount, meta) {
   const xml = fs.readFileSync(path.join(SRC_DIR, 'ccel_ceb_b.xml'), 'utf8');
-  // Curated iconic narrative & wisdom books from Ang Biblia (1917, Bugna Version)
-  // Ordered to give rich literary variety (stories, proverbs, psalms, biographies, journeys)
+  // Strict canonical biblical order — 5 complete, unabridged Old Testament books
+  // fitting the exact 57 remaining slots (Genesis 30 + Exodo 23 + Ruth 2 + Jonas 1 + Malaquias 1 = 57)
   const bookOrder = [
-    ['Ruth', 'Ruth'],
-    ['Jonas', 'Jonas'],
-    ['Ester', 'Ester'],
     ['Genesis', 'Genesis'],
     ['Exodo', 'Exodo'],
-    ['1 Samuel', '1 Samuel'],
-    ['2 Samuel', '2 Samuel'],
+    ['Ruth', 'Ruth'],
+    ['Jonas', 'Jonas'],
+    ['Malaquias', 'Malaquias'],
+    ['Ester', 'Ester'],
     ['Daniel', 'Daniel'],
-    ['Mga Panultihon', 'Mga Panultihon'],
     ['Ecclesiastes', 'Ecclesiastes'],
     ['Job', 'Job'],
-    ['Mga Maghuhukom', 'Mga Maghuhukom'],
-    ['Josue', 'Josue'],
-    ['1 Mga Hari', '1 Mga Hari'],
-    ['2 Mga Hari', '2 Mga Hari'],
-    ['Mateo', 'Mateo'],
-    ['Marcos', 'Marcos'],
-    ['Lucas', 'Lucas'],
-    ['Juan', 'Juan'],
-    ['Mga Buhat', 'Mga Buhat'],
-    ['Mga Salmo', 'Mga Salmo'],
   ];
 
-  // Parse all <div2 title="..."> books -> <div3 title="Capitulo N"> chapters -> <p> paragraphs
   const booksMap = new Map();
   const div2Re = /<div2\b[^>]*title="([^"]+)"[^>]*>([\s\S]*?)<\/div2>/g;
   let m2;
@@ -918,12 +1045,17 @@ function extractAngBiblia1917(neededCount, meta) {
           .replace(/&amp;/g, '&')
           .replace(/&lt;/g, '<')
           .replace(/&gt;/g, '>')
+          .replace(/[{}]/g, ' ')
           .replace(/\s+/g, ' ')
           .trim();
-        if (txt) paras.push(txt);
+        if (txt) {
+          for (const part of txt.split(/¶+/).map((x) => x.trim()).filter(Boolean)) {
+            paras.push(part);
+          }
+        }
       }
       if (paras.length) {
-        chaps.push({ num: cNum, headingLine: `${bTitle} — Kapitulo ${cNum}`, paras });
+        chaps.push({ num: cNum, title: `Kapitulo ${cNum}`, headingLine: `${bTitle} — Kapitulo ${cNum}`, paras });
       }
     }
     booksMap.set(bTitle, chaps);
@@ -933,15 +1065,31 @@ function extractAngBiblia1917(neededCount, meta) {
   for (const [bKey, bLabel] of bookOrder) {
     const chaps = booksMap.get(bKey);
     if (!chaps || !chaps.length) continue;
-    const units = packSectionsToUnits(
+    const units = packSectionsLossless(
       chaps,
-      (secs) =>
-        secs.length === 1
-          ? `Ang Biblia (1917): ${bLabel} — Kapitulo ${secs[0].num}`
-          : `Ang Biblia (1917): ${bLabel} — Kapitulo ${secs[0].num}–${secs[secs.length - 1].num}`,
+      (sliceItems) => {
+        const nums = [];
+        for (const it of sliceItems) {
+          if (!nums.length || nums[nums.length - 1] !== it.secNum) nums.push(it.secNum);
+        }
+        return nums.length === 1
+          ? `Ang Biblia (1917): ${bLabel} — Kapitulo ${nums[0]}`
+          : `Ang Biblia (1917): ${bLabel} — Kapitulo ${nums[0]}–${nums[nums.length - 1]}`;
+      },
       meta
     );
+    const totals = new Map();
+    for (const u of units) totals.set(u.title, (totals.get(u.title) || 0) + 1);
+    const seen = new Map();
+    for (const u of units) {
+      if (totals.get(u.title) > 1) {
+        const k = (seen.get(u.title) || 0) + 1;
+        seen.set(u.title, k);
+        u.title = `${u.title} (Bahin ${k})`;
+      }
+    }
     allBibleUnits.push(...units);
+    if (allBibleUnits.length >= neededCount) break;
   }
 
   if (allBibleUnits.length < neededCount) {
@@ -963,7 +1111,6 @@ function main() {
     throw new Error(`Expected 415 existing Bloom books, found ${bloomBooks.length}`);
   }
 
-  // Citations per public-domain source
   const CIT_NOLI = {
     lic: 'public-domain',
     licCode: 'Public Domain',
@@ -973,7 +1120,7 @@ function main() {
     cred: 'Author: José Rizal · Cebuano-Visayan translation published by the José Rizal National Centennial Commission (1962)',
     pub: 'José Rizal National Centennial Commission / National Historical Commission of the Philippines',
     fund: 'Digitized via NHCP National Memory Project & human-proofread on Multilingual Wikisource',
-    notes: 'Public domain literary text formatted for non-commercial Cebuano reading practice with John U. Wolff (1972) pronunciation diacritics.',
+    notes: 'Complete public domain novel formatted for non-commercial Cebuano reading practice with John U. Wolff (1972) pronunciation diacritics.',
     imgCred: [],
     src: 'https://wikisource.org/wiki/Index:Noli-Me-Tangere-Cebuano-Visayano-ni-Jose-Rizal-1962-N719c.pdf',
   };
@@ -987,7 +1134,7 @@ function main() {
     cred: 'Author: José Rizal · Sinugbuanon translation published by the José Rizal National Centennial Commission (1963)',
     pub: 'José Rizal National Centennial Commission / National Historical Commission of the Philippines',
     fund: 'Digitized via NHCP National Memory Project & human-proofread on Multilingual Wikisource',
-    notes: 'Public domain literary text formatted for non-commercial Cebuano reading practice with John U. Wolff (1972) pronunciation diacritics.',
+    notes: 'Complete public domain novel formatted for non-commercial Cebuano reading practice with John U. Wolff (1972) pronunciation diacritics.',
     imgCred: [],
     src: 'https://wikisource.org/wiki/Index:El_Filibusterismo_(Sinugbuanon)_ni_Jose_Rizal,_1963.pdf',
   };
@@ -1118,44 +1265,54 @@ function main() {
     src: 'https://ccel.org/ccel/b/bible/ceb_b',
   };
 
-  // Extract all secular literary Cebuano readings first
-  const secularUnits = [];
+  // -------------------------------------------------------------------------
+  // 1. Earlier Cebuano Classics (grouped by book, sequential within each book)
+  // -------------------------------------------------------------------------
+  const earlierBooksUnits = [];
 
-  const noliUnits = extractNoliOrFili(
-    'ws_noli_1962',
-    8,
-    552,
-    'Noli Me Tángere',
-    /^(?:NOLI ME T[ÁA]NGERE|—+|\d+)$/i,
-    new Set([252]),
-    {},
-    { 509: 'LX' },
-    { srcKey: 'noli', tp: ['Classic Literature', 'Philippine Heritage'], ct: CIT_NOLI }
+  const ruedaUnits = extractLinearWsBook(
+    'ws_rueda_1922',
+    [[5, 18, 'Ang Rueda']],
+    'Ang Rueda',
+    (_t, idx) => `Ang Rueda — Bahin ${idx}`,
+    { srcKey: 'rueda', tp: ['Classic Literature', 'Short Stories'], ct: CIT_RUEDA },
+    false
   );
-  console.log(`Extracted Noli Me Tángere (1962)     : ${noliUnits.length} readings`);
-  secularUnits.push(...noliUnits);
+  console.log(`Extracted Ang Rueda (1922)           : ${ruedaUnits.length} readings`);
+  earlierBooksUnits.push(...ruedaUnits);
 
-  const filiUnits = extractNoliOrFili(
-    'ws_fili_1963',
-    17,
-    390,
-    'El Filibusterismo',
-    /^(?:EL FILIBUSTERISMO|ANG ["“]?FILIBUSTERISMO["”]?|—+|\d+)$/i,
-    new Set([43, 369]),
-    { 322: { num: 'XXX', title: 'Si Juli' } },
-    {},
-    { srcKey: 'fili', tp: ['Classic Literature', 'Philippine Heritage'], ct: CIT_FILI }
+  const halayoUnits = extractLinearWsBook(
+    'ws_halayo_1919',
+    [[10, 61, 'Halayo Kanimo!']],
+    'Halayo Kanimo!',
+    (_t, idx) => `Halayo Kanimo! — Bahin ${idx}`,
+    { srcKey: 'halayo', tp: ['Classic Literature', 'Poetry & Drama'], ct: CIT_HALAYO },
+    false
   );
-  console.log(`Extracted El Filibusterismo (1963)   : ${filiUnits.length} readings`);
-  secularUnits.push(...filiUnits);
+  console.log(`Extracted Halayo Kanimo! (1919)      : ${halayoUnits.length} readings`);
+  earlierBooksUnits.push(...halayoUnits);
 
-  const larawanUnits = extractLarawan({
-    srcKey: 'larawan',
-    tp: ['Classic Literature', 'Short Stories'],
-    ct: CIT_LARAWAN,
-  });
-  console.log(`Extracted Larawan (1921)             : ${larawanUnits.length} readings`);
-  secularUnits.push(...larawanUnits);
+  const kasingUnits = extractLinearWsBook(
+    'ws_kasingkasing_1900',
+    [[5, 36, 'Kasingkasing sa Babaye']],
+    'Kasingkasing sa Babaye',
+    (_t, idx) => `Kasingkasing sa Babaye (Dula) — Bahin ${idx}`,
+    { srcKey: 'kasing', tp: ['Classic Literature', 'Poetry & Drama'], ct: CIT_KASINGKASING },
+    false
+  );
+  console.log(`Extracted Kasingkasing sa Babaye     : ${kasingUnits.length} readings`);
+  earlierBooksUnits.push(...kasingUnits);
+
+  const awitUnits = extractLinearWsBook(
+    'ws_awit_1911',
+    [[6, 70, 'Mga Awit sa Kabukiran']],
+    'Mga Awit sa Kabukiran',
+    (_t, idx) => `Mga Awit sa Kabukiran — Bahin ${idx}`,
+    { srcKey: 'awit', tp: ['Classic Literature', 'Poetry & Drama'], ct: CIT_AWIT },
+    true
+  );
+  console.log(`Extracted Mga Awit sa Kabukiran      : ${awitUnits.length} readings`);
+  earlierBooksUnits.push(...awitUnits);
 
   const walayUnits = extractWalayIgsoon({
     srcKey: 'walay',
@@ -1163,7 +1320,18 @@ function main() {
     ct: CIT_WALAY_IGSOON,
   });
   console.log(`Extracted Wala'y Igsoon (1912)       : ${walayUnits.length} readings`);
-  secularUnits.push(...walayUnits);
+  earlierBooksUnits.push(...walayUnits);
+
+  const balakUnits = extractLinearWsBook(
+    'ws_balak_rizal_1961',
+    [[13, 71, 'Mga Balak ni José Rizal']],
+    'Mga Balak ni José Rizal',
+    (_t, idx) => `Mga Balak ni José Rizal — Bahin ${idx}`,
+    { srcKey: 'balak', tp: ['Classic Literature', 'Poetry & Drama'], ct: CIT_BALAK_RIZAL },
+    true
+  );
+  console.log(`Extracted Mga Balak ni Rizal (1961)  : ${balakUnits.length} readings`);
+  earlierBooksUnits.push(...balakUnits);
 
   const pulahanUnits = extractLinearWsBook(
     'ws_pulahan_1919',
@@ -1177,77 +1345,68 @@ function main() {
     false
   );
   console.log(`Extracted Ang Pulahan (1919)         : ${pulahanUnits.length} readings`);
-  secularUnits.push(...pulahanUnits);
+  earlierBooksUnits.push(...pulahanUnits);
 
-  const balakUnits = extractLinearWsBook(
-    'ws_balak_rizal_1961',
-    [[13, 71, 'Mga Balak ni José Rizal']],
-    'Mga Balak ni José Rizal',
-    (_t, idx) => `Mga Balak ni José Rizal — Bahin ${idx}`,
-    { srcKey: 'balak', tp: ['Classic Literature', 'Poetry & Drama'], ct: CIT_BALAK_RIZAL },
-    true
+  const larawanUnits = extractLarawan({
+    srcKey: 'larawan',
+    tp: ['Classic Literature', 'Short Stories'],
+    ct: CIT_LARAWAN,
+  });
+  console.log(`Extracted Larawan (1921)             : ${larawanUnits.length} readings`);
+  earlierBooksUnits.push(...larawanUnits);
+
+  // -------------------------------------------------------------------------
+  // 2. COMPLETE Noli Me Tángere (1962) & COMPLETE El Filibusterismo (1963)
+  // -------------------------------------------------------------------------
+  const noliUnits = extractNoliOrFili(
+    'ws_noli_1962',
+    8,
+    552,
+    'Noli Me Tángere',
+    /^(?:NOLI ME T[ÁA]NGERE|—+|\d+)$/i,
+    {},
+    { 509: 'LX' },
+    64, // All 63 chapters (I..LXIII) + Kasipongan (Epilogue)
+    { srcKey: 'noli', tp: ['Classic Literature', 'Philippine Heritage'], ct: CIT_NOLI }
   );
-  console.log(`Extracted Mga Balak ni Rizal (1961)  : ${balakUnits.length} readings`);
-  secularUnits.push(...balakUnits);
+  console.log(`Extracted Noli Me Tángere (COMPLETE) : ${noliUnits.length} readings (64/64 sections)`);
 
-  const kasingUnits = extractLinearWsBook(
-    'ws_kasingkasing_1900',
-    [[5, 36, 'Kasingkasing sa Babaye']],
-    'Kasingkasing sa Babaye',
-    (_t, idx) => `Kasingkasing sa Babaye (Dula) — Bahin ${idx}`,
-    { srcKey: 'kasing', tp: ['Classic Literature', 'Poetry & Drama'], ct: CIT_KASINGKASING },
-    false
+  const filiUnits = extractNoliOrFili(
+    'ws_fili_1963',
+    17,
+    390,
+    'El Filibusterismo',
+    /^(?:EL FILIBUSTERISMO|ANG ["“]?FILIBUSTERISMO["”]?|—+|\d+)$/i,
+    { 322: { num: 'XXX', title: 'Si Juli' } },
+    {},
+    39, // All 39 chapters (I..XXXIX)
+    { srcKey: 'fili', tp: ['Classic Literature', 'Philippine Heritage'], ct: CIT_FILI }
   );
-  console.log(`Extracted Kasingkasing sa Babaye     : ${kasingUnits.length} readings`);
-  secularUnits.push(...kasingUnits);
+  console.log(`Extracted El Filibusterismo (COMPLETE): ${filiUnits.length} readings (39/39 chapters)`);
 
-  const awitUnits = extractLinearWsBook(
-    'ws_awit_1911',
-    [[6, 70, 'Mga Awit sa Kabukiran']],
-    'Mga Awit sa Kabukiran',
-    (_t, idx) => `Mga Awit sa Kabukiran — Bahin ${idx}`,
-    { srcKey: 'awit', tp: ['Classic Literature', 'Poetry & Drama'], ct: CIT_AWIT },
-    true
-  );
-  console.log(`Extracted Mga Awit sa Kabukiran      : ${awitUnits.length} readings`);
-  secularUnits.push(...awitUnits);
-
-  const halayoUnits = extractLinearWsBook(
-    'ws_halayo_1919',
-    [[10, 61, 'Halayo Kanimo!']],
-    'Halayo Kanimo!',
-    (_t, idx) => `Halayo Kanimo! — Bahin ${idx}`,
-    { srcKey: 'halayo', tp: ['Classic Literature', 'Poetry & Drama'], ct: CIT_HALAYO },
-    false
-  );
-  console.log(`Extracted Halayo Kanimo! (1919)      : ${halayoUnits.length} readings`);
-  secularUnits.push(...halayoUnits);
-
-  const ruedaUnits = extractLinearWsBook(
-    'ws_rueda_1922',
-    [[5, 18, 'Ang Rueda']],
-    'Ang Rueda',
-    (_t, idx) => `Ang Rueda — Bahin ${idx}`,
-    { srcKey: 'rueda', tp: ['Classic Literature', 'Short Stories'], ct: CIT_RUEDA },
-    false
-  );
-  console.log(`Extracted Ang Rueda (1922)           : ${ruedaUnits.length} readings`);
-  secularUnits.push(...ruedaUnits);
-
-  console.log(`\nSubtotal secular Cebuano literature  : ${secularUnits.length} readings`);
-
-  const neededFromBiblia = Math.max(0, TARGET_PD_COUNT - secularUnits.length);
-  let bibliaUnits = [];
-  if (neededFromBiblia > 0) {
-    bibliaUnits = extractAngBiblia1917(neededFromBiblia, {
-      srcKey: 'biblia',
-      tp: ['Classic Literature', 'Biblical Classics'],
-      ct: CIT_BIBLIA,
-    });
-    console.log(`Extracted Ang Biblia (1917 Bugna)    : ${bibliaUnits.length} readings`);
+  // -------------------------------------------------------------------------
+  // 3. Ang Biblia (1917 Bugna) — exact remainder so total = 289
+  //    Final sequence of the 289 readings:
+  //      [Earlier Cebuano Classics] -> [Ang Biblia (1917)] -> [Noli Me Tángere] -> [El Filibusterismo]
+  // -------------------------------------------------------------------------
+  const neededFromBiblia = TARGET_PD_COUNT - (earlierBooksUnits.length + noliUnits.length + filiUnits.length);
+  if (neededFromBiblia < 0) {
+    throw new Error(
+      `Secular books (${earlierBooksUnits.length}) + Noli (${noliUnits.length}) + Fili (${filiUnits.length}) exceed ${TARGET_PD_COUNT}!`
+    );
   }
+  const bibliaUnits =
+    neededFromBiblia > 0
+      ? extractAngBiblia1917(neededFromBiblia, {
+          srcKey: 'biblia',
+          tp: ['Classic Literature', 'Biblical Classics'],
+          ct: CIT_BIBLIA,
+        })
+      : [];
+  console.log(`Extracted Ang Biblia (1917 Bugna)    : ${bibliaUnits.length} readings (canonical order)`);
 
-  const rawPdUnits = [...secularUnits, ...bibliaUnits].slice(0, TARGET_PD_COUNT);
+  // Exact requested final sequence: Earlier Classics -> Ang Biblia -> Noli Me Tángere -> El Filibusterismo
+  const rawPdUnits = [...earlierBooksUnits, ...bibliaUnits, ...noliUnits, ...filiUnits];
   if (rawPdUnits.length !== TARGET_PD_COUNT) {
     throw new Error(`Expected exactly ${TARGET_PD_COUNT} public-domain readings, got ${rawPdUnits.length}`);
   }
@@ -1257,22 +1416,37 @@ function main() {
   const wolffRes = loadResources();
   const { accentText } = createBookAccentuator(wolffRes);
 
-  // Protect Spanish ñ/Ñ tokens & proper names while running accentText
-  function accentCebuanoSafe(text, ctx) {
-    // Strip legacy non-Wolff marks (circumflexes/carons/archaic accents) while keeping ñ/Ñ
+  // Protect Spanish ñ/Ñ tokens & Roman numerals in chapter headings while running accentText
+  function accentCebuanoSafe(text, ctx, protectRomans = false) {
     const clean = stripNonTildeAccents(text);
-    // Temporarily mask tokens containing ñ/Ñ so stripDiacritics inside accentText never strips the tilde
     const masked = [];
-    const preMasked = clean.replace(/[\p{L}]*[ñÑ][\p{L}]*/gu, (tok) => {
+    let preMasked = clean.replace(/[\p{L}]*[ñÑ][\p{L}]*/gu, (tok) => {
       const idx = masked.length;
       masked.push(tok);
       return `XNTILDE${idx}X`;
     });
+    if (protectRomans) {
+      preMasked = preMasked.replace(/\b(Kapitulo\s+)([IVXLCDM]+(?:[–-][IVXLCDM]+)?)\b/g, (_m, pfx, rom) => {
+        const idx = masked.length;
+        masked.push(rom);
+        return `${pfx}XROMAN${idx}X`;
+      });
+    }
     let out = accentText(preMasked, ctx);
     for (let i = 0; i < masked.length; i++) {
       out = out.replace(`XNTILDE${i}X`, masked[i]);
+      out = out.replace(`XROMAN${i}X`, masked[i]);
     }
     return out;
+  }
+
+  function polishCanonicalTitle(t) {
+    return t
+      .replace(/\bNoli Me Tangere\b/g, 'Noli Me Tángere')
+      .replace(/\bJose Rizal\b/g, 'José Rizal')
+      .replace(/\bLos Banos\b/g, 'Los Baños')
+      .replace(/\bTodos\s+l[oóò]s\s+Santos\b/gi, 'Todos los Santos')
+      .replace(/\bIl Buon D[iìíÌÍ]\s+si\s+Conosce\s+[Dd][aàáÀÁ]\s+Mattina\b/g, 'Il Buon Di si Conosce da Mattina');
   }
 
   // Deduplication sets built from existing 415 Bloom books
@@ -1295,24 +1469,25 @@ function main() {
     srcCounter[u.srcKey] = (srcCounter[u.srcKey] || 0) + 1;
     const id = `pd_${u.srcKey}_${String(srcCounter[u.srcKey]).padStart(3, '0')}`;
 
-    const pages = paginateParagraphs(u.paras);
+    // UNPAGINATED: single continuous page pg[0], preserving every original paragraph intact!
+    const pages = [{ s: u.paras.map((p) => ({ t: p })), i: [] }];
     const tempBook = { id, t: u.title, pg: pages };
     const charNames = new Set([...detectBookCharacterNames(tempBook), ...LITERARY_PROPER_NAMES]);
     const bookCebAll = u.paras.join(' ').toLowerCase();
 
-    // Accent title & every paragraph
-    let accentedTitle = accentCebuanoSafe(u.title, {
-      bookId: id,
-      pageIdx: -1,
-      charNames,
-      enCtx: '',
-      cebCtx: bookCebAll,
-    })
-      .replace(/\bNoli Me Tangere\b/g, 'Noli Me Tángere')
-      .replace(/\bJose Rizal\b/g, 'José Rizal')
-      .replace(/\bLos Banos\b/g, 'Los Baños')
-      .replace(/\bIl Buon D[iìí]\s+si\s+Conosce\s+[Dd][aàá]\s+Mattina\b/g, 'Il Buon Di si Conosce da Mattina');
-    // Ensure unique title
+    let accentedTitle = polishCanonicalTitle(
+      accentCebuanoSafe(
+        u.title,
+        {
+          bookId: id,
+          pageIdx: -1,
+          charNames,
+          enCtx: '',
+          cebCtx: bookCebAll,
+        },
+        true
+      )
+    );
     let titleKey = normTitle(accentedTitle);
     if (seenPdTitles.has(titleKey) || existingTitles.has(titleKey)) {
       accentedTitle = `${accentedTitle} (${srcCounter[u.srcKey]})`;
@@ -1321,19 +1496,28 @@ function main() {
     seenPdTitles.add(titleKey);
 
     let totalWc = 0;
-    for (let pi = 0; pi < pages.length; pi++) {
-      const pg = pages[pi];
-      const pageCeb = pg.s.map((s) => s.t).join(' ').toLowerCase();
-      for (const seg of pg.s) {
-        seg.t = accentCebuanoSafe(seg.t, {
+    const segs = pages[0].s;
+    for (let si = 0; si < segs.length; si++) {
+      // Local 3-paragraph Cebuano context window for sharp contextual diacritization
+      const localCeb = segs
+        .slice(Math.max(0, si - 1), Math.min(segs.length, si + 2))
+        .map((x) => x.t)
+        .join(' ')
+        .toLowerCase();
+      const isChapHeading = /^Kapitulo\s+[IVXLCDM]+:/i.test(segs[si].t);
+      segs[si].t = accentCebuanoSafe(
+        segs[si].t,
+        {
           bookId: id,
-          pageIdx: pi,
+          pageIdx: 0,
           charNames,
           enCtx: '',
-          cebCtx: pageCeb,
-        });
-        totalWc += wordCount(seg.t);
-      }
+          cebCtx: localCeb,
+        },
+        isChapHeading
+      );
+      if (isChapHeading) segs[si].t = polishCanonicalTitle(segs[si].t);
+      totalWc += wordCount(segs[si].t);
     }
 
     // Strict word count check (1100 <= wc <= 2000)
@@ -1342,7 +1526,7 @@ function main() {
     }
 
     // Strict deduplication check (0 overlap with existing 415 Bloom books & 0 duplicate PD texts)
-    const flatWords = normTitle(pages.flatMap((p) => p.s.map((s) => s.t)).join(' ')).split(' ').filter(Boolean);
+    const flatWords = normTitle(segs.map((s) => s.t).join(' ')).split(' ').filter(Boolean);
     let bloomOverlap = 0;
     let pdOverlap = 0;
     for (let i = 0; i + 12 <= flatWords.length; i += 12) {
@@ -1383,20 +1567,16 @@ function main() {
     });
   }
 
-  // Sort the 289 public-domain readings by word count ascending (preserving Bloom #1..#415 exact order!)
-  pdBooks.sort((a, b) => a.wc - b.wc || a.id.localeCompare(b.id));
-
-  // Combine & verify global ascending word-count order across all 704 entries
-  const allBooks = [...bloomBooks, ...pdBooks];
-  for (let i = 1; i < allBooks.length; i++) {
-    if (allBooks[i - 1].wc > allBooks[i].wc) {
-      throw new Error(
-        `Catalog not sorted at index ${i}: #${i} (${allBooks[i - 1].wc}w) > #${i + 1} (${allBooks[i].wc}w)`
-      );
+  // IMPORTANT: Preserve Bloom #1..#415 exact ascending word-count order,
+  // and preserve the 289 Public Domain readings in exact book-grouped reading sequence
+  // (ending with Ang Biblia (1917) -> Noli Me Tángere -> El Filibusterismo).
+  for (let i = 1; i < bloomBooks.length; i++) {
+    if (bloomBooks[i - 1].wc > bloomBooks[i].wc) {
+      throw new Error(`Bloom books #1..#415 not sorted at index ${i}`);
     }
   }
+  const allBooks = [...bloomBooks, ...pdBooks];
 
-  // Hard checks: zero circumflexes, zero carons, zero stray markup across all 704 books
   const outCatalog = {
     v: existingCatalog.v || 1,
     generatedAt: new Date().toISOString(),
@@ -1409,9 +1589,11 @@ function main() {
     throw new Error(`Found ${badMarks.length} forbidden non-Wolff diacritics: ${badMarks.slice(0, 15).join('')}`);
   }
 
-  // Verify zero leftover wiki/HTML markup in new PD books
   for (const b of pdBooks) {
-    const joined = b.t + ' ' + b.pg.flatMap((p) => p.s.map((s) => s.t)).join(' ');
+    if (b.pg.length !== 1) {
+      throw new Error(`PD book ${b.id} expected unpaginated pg.length=1, got ${b.pg.length}`);
+    }
+    const joined = b.t + ' ' + b.pg[0].s.map((s) => s.t).join(' ');
     if (/\{\{|\}\}|\[\[|\]\]|<\/?(?:div|span|ref|noinclude|p|br|sup)\b/i.test(joined)) {
       const m = joined.match(/\{\{|\}\}|\[\[|\]\]|<\/?(?:div|span|ref|noinclude|p|br|sup)\b/i);
       throw new Error(`Book ${b.id} (${b.t}) contains residual markup: ${m[0]}`);
@@ -1423,22 +1605,38 @@ function main() {
 
   console.log(`\n✅ Wrote ${BOOKS_BIN_PATH} (${(gz.length / 1024).toFixed(1)} KB gzipped)`);
   console.log(`   Total catalog entries : ${allBooks.length} (415 Bloom CC + ${pdBooks.length} Public Domain)`);
-  console.log(`   #1   : ${allBooks[0].t} (${allBooks[0].wc}w)`);
-  console.log(`   #2   : ${allBooks[1].t} (${allBooks[1].wc}w)`);
-  console.log(`   #408 : ${allBooks[407].t} (${allBooks[407].wc}w)`);
-  console.log(`   #409 : ${allBooks[408].t} (${allBooks[408].wc}w)`);
-  console.log(`   #415 : ${allBooks[414].t} (${allBooks[414].wc}w)`);
-  console.log(`   #416 : ${allBooks[415].t} (${allBooks[415].wc}w)`);
-  console.log(`   #704 : ${allBooks[703].t} (${allBooks[703].wc}w)`);
-  console.log('\nBreakdown of the 289 Public Domain readings by source:');
-  for (const [k, v] of Object.entries(srcCounter).sort((a, b) => b[1] - a[1])) {
-    console.log(`   ${k.padEnd(10)} : ${v}`);
+  console.log(`   #1   (Lesson 1-1)     : ${allBooks[0].t} (${allBooks[0].wc}w)`);
+  console.log(`   #2   (Lesson 1-1)     : ${allBooks[1].t} (${allBooks[1].wc}w)`);
+  console.log(`   #408 (Lesson 21-4)    : ${allBooks[407].t} (${allBooks[407].wc}w)`);
+  console.log(`   #409 (Lesson 21-5)    : ${allBooks[408].t} (${allBooks[408].wc}w)`);
+  console.log(`   #415 (Lesson 22-1)    : ${allBooks[414].t} (${allBooks[414].wc}w)`);
+  console.log(`   #416 (Lesson 22-2)    : ${allBooks[415].t} (${allBooks[415].wc}w, ${allBooks[415].pg[0].s.length} paras)`);
+  console.log(`   #704 (Lesson 50-10)   : ${allBooks[703].t} (${allBooks[703].wc}w, ${allBooks[703].pg[0].s.length} paras)`);
+
+  console.log('\nExact sequential grouping of the 289 Public Domain readings (#416..#704):');
+  let cursor = 416;
+  const groups = [];
+  for (const b of pdBooks) {
+    const k = b.id.split('_')[1];
+    if (!groups.length || groups[groups.length - 1].key !== k) {
+      groups.push({ key: k, start: cursor, end: cursor, count: 1, first: b.t, last: b.t });
+    } else {
+      const g = groups[groups.length - 1];
+      g.end = cursor;
+      g.count++;
+      g.last = b.t;
+    }
+    cursor++;
   }
-  console.log('\nSample PD readings (shortest, median, longest):');
-  for (const idx of [0, 50, 144, 240, 288]) {
-    const b = pdBooks[idx];
-    console.log(`  [#${416 + idx} ${b.id}] (${b.wc}w, ${b.pg.length}pg) ${b.t}`);
-    console.log(`     p0: ${(b.pg[0].s[0]?.t || '').slice(0, 130)}...`);
+  for (const g of groups) {
+    const lStart = 212 + (g.start - 416);
+    const lEnd = 212 + (g.end - 416);
+    const fmtL = (n) => `${Math.floor((n - 1) / 10) + 1}-${((n - 1) % 10) + 1}`;
+    console.log(
+      `   #${g.start}–#${g.end} (Lessons ${fmtL(lStart)}–${fmtL(lEnd)}, ${String(g.count).padStart(3)} entries) [${g.key}]`
+    );
+    console.log(`      first: ${g.first}`);
+    console.log(`      last : ${g.last}`);
   }
 }
 

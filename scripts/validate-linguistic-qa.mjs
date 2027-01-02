@@ -1033,15 +1033,15 @@ if (!fs.existsSync(BLOOM_BIN_PATH)) {
       fail('BLOOM_ID', `Missing or duplicate book id: ${b.id}`);
     }
     seenBookIds.add(b.id);
-    if (i > 0 && (books[i - 1].wc || 0) > (b.wc || 0)) {
-      fail('BLOOM_SORT', `Books not sorted ascending by word count at #${i + 1}: ${books[i - 1].wc}w > ${b.wc}w`);
-    }
     if (!b.ct || !ALLOWED_BLOOM_LICENSES.has(b.ct.lic)) {
       fail('BLOOM_LICENSE', `Book ${b.id} (${b.t}) has disallowed license: ${b.ct?.lic}`);
     }
     const isPd = b.ct?.lic === 'public-domain';
     if (isPd) {
       pdBookCount++;
+      if (i < 415) {
+        fail('PD_POSITION', `PD Book ${b.id} (${b.t}) appeared before index 415`);
+      }
       if (!b.ct?.licCode || !/^https:\/\/creativecommons\.org\/publicdomain\//.test(b.ct?.licUrl || '')) {
         fail('PD_CIT_LIC', `PD Book ${b.id} (${b.t}) missing Public Domain license code or URL`);
       }
@@ -1054,6 +1054,9 @@ if (!fs.existsSync(BLOOM_BIN_PATH)) {
       if ((b.im || 0) !== 0 || (b.au || 0) !== 0) {
         fail('PD_TEXT_ONLY', `PD Book ${b.id} (${b.t}) expected text-only (im=0, au=0), got im=${b.im}, au=${b.au}`);
       }
+      if (!Array.isArray(b.pg) || b.pg.length !== 1) {
+        fail('PD_UNPAGINATED', `PD Book ${b.id} (${b.t}) expected unpaginated pg.length===1, got ${b.pg?.length}`);
+      }
       const nt = normBookTitle(b.t);
       if (bloomTitleSet.has(nt) || pdTitleSet.has(nt)) {
         fail('PD_DUP_TITLE', `PD Book ${b.id} (${b.t}) duplicates an existing book title`);
@@ -1061,6 +1064,9 @@ if (!fs.existsSync(BLOOM_BIN_PATH)) {
       pdTitleSet.add(nt);
     } else {
       bloomCcCount++;
+      if (i > 0 && i < 415 && (books[i - 1].wc || 0) > (b.wc || 0)) {
+        fail('BLOOM_SORT', `Bloom books #1..#415 not sorted ascending by word count at #${i + 1}: ${books[i - 1].wc}w > ${b.wc}w`);
+      }
       if (!b.ct?.licCode || !/^https:\/\/creativecommons\.org\//.test(b.ct?.licUrl || '')) {
         fail('BLOOM_CIT_LIC', `Book ${b.id} (${b.t}) missing CC license code or URL`);
       }
@@ -1105,6 +1111,32 @@ if (!fs.existsSync(BLOOM_BIN_PATH)) {
   }
   if (books[415]?.ct?.lic !== 'public-domain' || books[703]?.ct?.lic !== 'public-domain') {
     fail('BOOK_ANCHOR', 'Expected books #416..#704 to be Public Domain readings');
+  }
+  // Verify contiguous book grouping and exact final sequence: Ang Biblia -> Noli Me Tángere -> El Filibusterismo
+  const pdSlice = books.slice(415);
+  const pdGroupSeq = [];
+  const seenGroupKeys = new Set();
+  for (const b of pdSlice) {
+    const key = String(b.id || '').split('_')[1] || '';
+    if (!pdGroupSeq.length || pdGroupSeq[pdGroupSeq.length - 1] !== key) {
+      if (seenGroupKeys.has(key)) {
+        fail('PD_GROUPING', `PD book group "${key}" is split/interleaved instead of contiguous`);
+      }
+      seenGroupKeys.add(key);
+      pdGroupSeq.push(key);
+    }
+  }
+  const lastThree = pdGroupSeq.slice(-3);
+  if (lastThree.join(',') !== 'biblia,noli,fili') {
+    fail('PD_SEQUENCE', `Expected last 3 PD groups to be biblia,noli,fili, got ${lastThree.join(',')}`);
+  }
+  const noliBooks = pdSlice.filter((b) => b.id.startsWith('pd_noli_'));
+  const filiBooks = pdSlice.filter((b) => b.id.startsWith('pd_fili_'));
+  if (!/^Noli Me Tángere — Kapitulo I:/.test(noliBooks[0]?.t || '') || !/Kasipóngan$/.test(noliBooks[noliBooks.length - 1]?.t || '')) {
+    fail('PD_NOLI_COMPLETE', `Noli Me Tángere start/end mismatch: "${noliBooks[0]?.t}" .. "${noliBooks[noliBooks.length - 1]?.t}"`);
+  }
+  if (!/^El Filibusterismo — Kapitulo I:/.test(filiBooks[0]?.t || '') || !/^El Filibusterismo — Kapitulo XXXIX:/.test(filiBooks[filiBooks.length - 1]?.t || '')) {
+    fail('PD_FILI_COMPLETE', `El Filibusterismo start/end mismatch: "${filiBooks[0]?.t}" .. "${filiBooks[filiBooks.length - 1]?.t}"`);
   }
 
   // Gate 15b: Wolff Diacritic Purity & Contextual Pop-Up Gloss Accuracy Across All 704 Books

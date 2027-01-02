@@ -1,8 +1,10 @@
 /* ============================================================================
  * SugboLingo Native Interactive Cebuano Books Reader (window.SugboBooks)
  * - Curated catalog of 415 Creative Commons Cebuano books from SIL Bloom
- *   Library plus 289 verified Public-Domain Cebuano literary readings
- *   (704 total, strictly sorted by word count ascending).
+ *   Library (#1-#415, sorted by word count) plus 289 verified Public-Domain
+ *   Cebuano literary readings (#416-#704, unpaginated, book-grouped &
+ *   sequential, ending with Ang Biblia 1917, complete Noli Me Tángere, and
+ *   complete El Filibusterismo).
  * - Loads /bloom-books.bin via native DecompressionStream("gzip").
  * - Single-Page Continuous Reader with:
  *     * All story sections & illustrations flowing on one seamless scrollable page
@@ -18,7 +20,7 @@
 (function () {
   "use strict";
 
-  const ARCHIVE_URL = "/bloom-books.bin?v=7";
+  const ARCHIVE_URL = "/bloom-books.bin?v=8";
   const PROGRESS_STORAGE_KEY = "sugbolingo_books_progress_v1";
   const PREFS_STORAGE_KEY = "sugbolingo_books_prefs_v1";
   const PAGE_SIZE = 24;
@@ -629,7 +631,7 @@
             ${hasTlTitle ? `<div class="word-sub text-[10.5px] opacity-80 leading-tight line-clamp-1 mt-0.5">${escapeHtml(book.tl)}</div>` : ""}
           </div>
           <div class="flex items-center justify-between gap-1.5 pt-1 text-[10px] font-bold word-sub">
-            <span>${typeof book.wc === "number" ? `${book.wc}w · ` : ""}${totalPages} ${totalPages === 1 ? "pg" : "pgs"}</span>
+            <span>${isPd && totalPages === 1 ? `${book.wc} words` : `${typeof book.wc === "number" ? `${book.wc}w · ` : ""}${totalPages} ${totalPages === 1 ? "pg" : "pgs"}`}</span>
             <span class="truncate opacity-80">${escapeHtml((book.ct && book.ct.licCode) || "CC")}</span>
           </div>
         </div>
@@ -936,6 +938,7 @@
     const clamped = Math.max(0, Math.min(1, Number.isFinite(ratio) ? ratio : 0));
     currentScrollRatio = clamped;
     const totalStoryPages = Math.max(1, activeBook.pg.length);
+    const isUnpaginatedLong = totalStoryPages === 1 && (isPublicDomainBook(activeBook) || (activeBook.wc || 0) > 80);
     const pctInt = Math.round(clamped * 100);
     const isAtCredits = secIdx >= totalStoryPages;
     const displaySec = Math.min(totalStoryPages, Math.max(1, secIdx + 1));
@@ -944,12 +947,16 @@
     const topBarLabel = document.getElementById("bookTopProgressLabel");
 
     if (topBarFill) {
-      topBarFill.style.width = `${Math.max(pctInt, totalStoryPages === 1 ? 100 : 4)}%`;
+      topBarFill.style.width = `${Math.max(pctInt, totalStoryPages === 1 && !isUnpaginatedLong ? 100 : 4)}%`;
     }
     if (topBarLabel) {
-      topBarLabel.textContent = isAtCredits
-        ? `End · ${totalStoryPages}/${totalStoryPages}`
-        : `${displaySec} / ${totalStoryPages} · ${pctInt}%`;
+      if (isUnpaginatedLong) {
+        topBarLabel.textContent = isAtCredits ? "End · 100%" : `${pctInt}%`;
+      } else {
+        topBarLabel.textContent = isAtCredits
+          ? `End · ${totalStoryPages}/${totalStoryPages}`
+          : `${displaySec} / ${totalStoryPages} · ${pctInt}%`;
+      }
     }
   }
 
@@ -1079,9 +1086,10 @@
             </div>`
           : "";
 
+        const isUnpaginatedPd = isPublicDomainBook(activeBook) && totalStoryPages === 1;
         const textHtml = segs.length
           ? `
-            <div class="space-y-2.5">
+            <div class="${isUnpaginatedPd ? "space-y-4" : "space-y-2.5"}">
               ${segs
                 .map((seg, sIdx) => {
                   const gIdx = globalSegCounter++;
@@ -1093,6 +1101,13 @@
                       url: getAudioUrl(activeBook, seg.a),
                     });
                   }
+                  const segPageCeb =
+                    segs.length > 4
+                      ? segs
+                          .slice(Math.max(0, sIdx - 1), Math.min(segs.length, sIdx + 2))
+                          .map((x) => x.t)
+                          .join(" ")
+                      : pageCeb;
                   const renderedText = glossFn
                     ? glossFn(seg.t, {
                         preferWolff: true,
@@ -1101,21 +1116,26 @@
                         tl: pageTl,
                         bookCtx,
                         bookCeb,
-                        pageCeb,
+                        pageCeb: segPageCeb,
                         imgCtx: pageImgCtx,
                         chars: bookChars,
                       })
                     : escapeHtml(seg.t);
                   const isActive = isAudioPlayingFlag && gIdx === activeReadingGlobalSegIdx;
+                  const isSubheading =
+                    isUnpaginatedPd &&
+                    /^(?:Kapitulo\s+[IVXLCDM]+:|Kasipóngan$|Genesis\s+—|Exodo\s+—|Ruth\s+—|Jonas\s+—|Malaquias\s+—)/i.test(
+                      String(seg.t || "").trim()
+                    );
                   return `
-                    <div class="book-sent-row flex items-start gap-2 rounded-2xl px-2.5 py-1.5 transition ${isActive ? "is-reading-active" : ""}" data-global-seg="${gIdx}" data-page-idx="${pIdx}" data-seg-idx="${sIdx}">
+                    <div class="book-sent-row flex items-start gap-2 rounded-2xl px-2.5 ${isSubheading ? "pt-4 pb-1" : "py-1.5"} transition ${isActive ? "is-reading-active" : ""}" data-global-seg="${gIdx}" data-page-idx="${pIdx}" data-seg-idx="${sIdx}">
                       ${seg.a
                         ? `<button type="button" data-play-global-seg="${gIdx}" aria-label="Play audio from this line"
                              class="book-seg-audio-btn mt-1 p-1.5 rounded-xl word-sub hover:text-emerald-600 shrink-0 min-w-[32px] min-h-[32px] flex items-center justify-center transition">
                              <i data-lucide="volume-2" class="w-4 h-4"></i>
                            </button>`
                         : ""}
-                      <p class="word-headword font-semibold flex-1 min-w-0 break-words ${seg.t && seg.t.includes("\n") ? "whitespace-pre-line " : ""}${fontClasses}">${renderedText}</p>
+                      <p class="${isSubheading ? "text-emerald-700 dark:text-emerald-300 font-black tracking-tight" : "word-headword font-semibold"} flex-1 min-w-0 break-words ${seg.t && seg.t.includes("\n") ? "whitespace-pre-line " : ""}${fontClasses}">${renderedText}</p>
                     </div>`;
                 })
                 .join("")}
@@ -1215,7 +1235,7 @@
             <div class="flex-1 h-2 rounded-full bg-slate-200/80 dark:bg-slate-700/80 overflow-hidden">
               <div id="bookTopProgressFill" class="h-full rounded-full bg-emerald-500 transition-[width] duration-150" style="width:${Math.max(4, Math.round(currentScrollRatio * 100))}%"></div>
             </div>
-            <span id="bookTopProgressLabel" class="font-mono-num text-[11px] font-extrabold word-sub whitespace-nowrap">1 / ${totalStoryPages} · 0%</span>
+            <span id="bookTopProgressLabel" class="font-mono-num text-[11px] font-extrabold word-sub whitespace-nowrap">${isPdActive && totalStoryPages === 1 ? "0%" : `1 / ${totalStoryPages} · 0%`}</span>
           </div>
         </div>
 
@@ -1304,7 +1324,8 @@
     const total = book.pg.length;
     const prev = progressMap[book.id] || {};
     const ratio = Math.max(0, Math.min(1, Number.isFinite(scrollRatio) ? scrollRatio : 0));
-    const reachedEnd = secIdx >= total || ratio >= 0.88 || (total === 1 && secIdx === 0);
+    const isShortSinglePage = total === 1 && !isPublicDomainBook(book) && (book.wc || 0) <= 80;
+    const reachedEnd = secIdx >= total || ratio >= 0.88 || (isShortSinglePage && secIdx === 0);
     progressMap[book.id] = {
       page: Math.min(Math.max(0, secIdx), Math.max(0, total - 1)),
       pct: reachedEnd ? 1 : ratio,
@@ -1670,9 +1691,10 @@
             </div>`
           : "";
 
+        const isUnpaginatedPd = isPd && totalStoryPages === 1;
         const textHtml = segs.length
           ? `
-            <div class="space-y-2.5">
+            <div class="${isUnpaginatedPd ? "space-y-4" : "space-y-2.5"}">
               ${segs
                 .map((seg, sIdx) => {
                   const gIdx = globalSegCounter++;
@@ -1684,6 +1706,13 @@
                       url: getAudioUrl(book, seg.a),
                     });
                   }
+                  const segPageCeb =
+                    segs.length > 4
+                      ? segs
+                          .slice(Math.max(0, sIdx - 1), Math.min(segs.length, sIdx + 2))
+                          .map((x) => x.t)
+                          .join(" ")
+                      : pageCeb;
                   const renderedText = glossFn
                     ? glossFn(seg.t, {
                         preferWolff: true,
@@ -1692,21 +1721,26 @@
                         tl: pageTl,
                         bookCtx,
                         bookCeb,
-                        pageCeb,
+                        pageCeb: segPageCeb,
                         imgCtx: pageImgCtx,
                         chars: bookChars,
                       })
                     : escapeHtml(seg.t);
                   const isActive = isAudioPlayingFlag && gIdx === activeReadingGlobalSegIdx;
+                  const isSubheading =
+                    isUnpaginatedPd &&
+                    /^(?:Kapitulo\s+[IVXLCDM]+:|Kasipóngan$|Genesis\s+—|Exodo\s+—|Ruth\s+—|Jonas\s+—|Malaquias\s+—)/i.test(
+                      String(seg.t || "").trim()
+                    );
                   return `
-                    <div class="book-sent-row flex items-start gap-2 rounded-2xl px-2.5 py-1.5 transition ${isActive ? "is-reading-active" : ""}" data-global-seg="${gIdx}" data-page-idx="${pIdx}" data-seg-idx="${sIdx}">
+                    <div class="book-sent-row flex items-start gap-2 rounded-2xl px-2.5 ${isSubheading ? "pt-4 pb-1" : "py-1.5"} transition ${isActive ? "is-reading-active" : ""}" data-global-seg="${gIdx}" data-page-idx="${pIdx}" data-seg-idx="${sIdx}">
                       ${seg.a
                         ? `<button type="button" data-play-global-seg="${gIdx}" aria-label="Play audio from this line"
                              class="book-seg-audio-btn mt-1 p-1.5 rounded-xl word-sub hover:text-emerald-600 shrink-0 min-w-[32px] min-h-[32px] flex items-center justify-center transition">
                              <i data-lucide="volume-2" class="w-4 h-4"></i>
                            </button>`
                         : ""}
-                      <p class="word-headword font-semibold flex-1 min-w-0 break-words ${seg.t && seg.t.includes("\n") ? "whitespace-pre-line " : ""}${fontClasses}">${renderedText}</p>
+                      <p class="${isSubheading ? "text-emerald-700 dark:text-emerald-300 font-black tracking-tight" : "word-headword font-semibold"} flex-1 min-w-0 break-words ${seg.t && seg.t.includes("\n") ? "whitespace-pre-line " : ""}${fontClasses}">${renderedText}</p>
                     </div>`;
                 })
                 .join("")}
@@ -1839,8 +1873,7 @@
           <div class="flex flex-wrap items-center gap-2 pt-0.5 text-[11px] font-bold word-sub">
             <span class="px-2 py-0.5 rounded-full text-[10px] font-extrabold border ${lvlInfo.badge}">${lvlInfo.label}</span>
             <span>${wordCountNum} ${wordCountNum === 1 ? "word" : "words"}</span>
-            <span>&middot;</span>
-            <span>${totalStoryPages} ${totalStoryPages === 1 ? "page" : "pages"}</span>
+            ${!(isPd && totalStoryPages === 1) ? `<span>&middot;</span><span>${totalStoryPages} ${totalStoryPages === 1 ? "page" : "pages"}</span>` : ""}
             ${bookHasAudio ? `<span>&middot;</span><span class="text-emerald-600 dark:text-emerald-400">Talking Book</span>` : ""}
             ${isPd ? `<span>&middot;</span><span class="text-amber-700 dark:text-amber-400">Public Domain</span>` : ""}
           </div>
