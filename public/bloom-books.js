@@ -15,7 +15,7 @@
 (function () {
   "use strict";
 
-  const ARCHIVE_URL = "/bloom-books.bin?v=4";
+  const ARCHIVE_URL = "/bloom-books.bin?v=6";
   const PROGRESS_STORAGE_KEY = "sugbolingo_books_progress_v1";
   const PREFS_STORAGE_KEY = "sugbolingo_books_prefs_v1";
   const PAGE_SIZE = 24;
@@ -48,6 +48,9 @@
   let currentScrollRatio = 0; // 0..1
   let showCreditsModal = false;
   let fontScale = 1; // 0 = compact, 1 = comfortable, 2 = large
+
+  // Embedded Lesson Final Reading Task state
+  let lessonBookState = null; // { containerEl, book, bookIndex, lessonNum, lessonCode, onFinish, mountToken, clickHandler }
 
   // Continuous scroll tracking state
   let scrollRafId = null;
@@ -225,15 +228,25 @@
     } catch (_) {}
   }
 
+  function getActiveAudioRoot() {
+    if (lessonBookState && lessonBookState.containerEl) return lessonBookState.containerEl;
+    return document.getElementById("booksReaderStage");
+  }
+
+  function getActiveAudioBook() {
+    if (lessonBookState && lessonBookState.book) return lessonBookState.book;
+    return activeBook;
+  }
+
   function updateAudioUiHighlights() {
-    const readerEl = document.getElementById("booksReaderStage");
+    const readerEl = getActiveAudioRoot();
     if (!readerEl) return;
     readerEl.querySelectorAll(".book-sent-row").forEach((row) => {
       const gIdx = Number(row.dataset.globalSeg);
       const isActive = isAudioPlayingFlag && gIdx === activeReadingGlobalSegIdx;
       row.classList.toggle("is-reading-active", isActive);
     });
-    const playBtn = document.getElementById("bookAudioToggleBtn");
+    const playBtn = readerEl.querySelector("#bookAudioToggleBtn");
     if (playBtn) {
       playBtn.setAttribute("aria-pressed", isAudioPlayingFlag ? "true" : "false");
       const label = playBtn.querySelector("[data-audio-label]");
@@ -248,7 +261,7 @@
         refreshIcons(iconWrap);
       }
     }
-    const statusEl = document.getElementById("bookAudioProgressNote");
+    const statusEl = readerEl.querySelector("#bookAudioProgressNote");
     if (statusEl) {
       if (isAudioPlayingFlag && bookAudioSegments.length > 0 && activeReadingGlobalSegIdx >= 0) {
         const segNumber = bookAudioSegments.findIndex((s) => s.globalSegIdx === activeReadingGlobalSegIdx) + 1;
@@ -259,7 +272,7 @@
         statusEl.classList.add("hidden");
       }
     }
-    const errEl = document.getElementById("bookAudioErrorNote");
+    const errEl = readerEl.querySelector("#bookAudioErrorNote");
     if (errEl) {
       errEl.textContent = audioErrorMsg || "";
       errEl.classList.toggle("hidden", !audioErrorMsg);
@@ -328,7 +341,8 @@
       prefetchNextAudio(nextItem.url);
     }
 
-    const activeRow = document.querySelector(`.book-sent-row[data-global-seg="${item.globalSegIdx}"]`);
+    const rootEl = getActiveAudioRoot();
+    const activeRow = rootEl ? rootEl.querySelector(`.book-sent-row[data-global-seg="${item.globalSegIdx}"]`) : null;
     if (activeRow && typeof activeRow.scrollIntoView === "function") {
       try {
         activeRow.scrollIntoView({ behavior: "smooth", block: "center" });
@@ -419,13 +433,14 @@
   }
 
   function playBookAudioFrom(startGlobalSegIdx = null) {
-    if (!activeBook || !bookAudioSegments.length) return;
+    const curBook = getActiveAudioBook();
+    if (!curBook || !bookAudioSegments.length) return;
     let startIdx = 0;
     if (typeof startGlobalSegIdx === "number") {
       const found = bookAudioSegments.findIndex((s) => s.globalSegIdx === startGlobalSegIdx);
       if (found < 0) return;
       startIdx = found;
-    } else if (currentScrollRatio >= 0.06 && activeSectionIdx > 0 && activeSectionIdx < activeBook.pg.length) {
+    } else if (!lessonBookState && currentScrollRatio >= 0.06 && activeSectionIdx > 0 && activeSectionIdx < curBook.pg.length) {
       const fromSection = bookAudioSegments.findIndex((s) => s.pageIdx >= activeSectionIdx);
       startIdx = fromSection >= 0 ? fromSection : 0;
     }
@@ -550,7 +565,7 @@
             ${hasTlTitle ? `<div class="word-sub text-[10.5px] opacity-80 leading-tight line-clamp-1 mt-0.5">${escapeHtml(book.tl)}</div>` : ""}
           </div>
           <div class="flex items-center justify-between gap-1.5 pt-1 text-[10px] font-bold word-sub">
-            <span>${totalPages} ${totalPages === 1 ? "pg" : "pgs"}</span>
+            <span>${typeof book.wc === "number" ? `${book.wc}w · ` : ""}${totalPages} ${totalPages === 1 ? "pg" : "pgs"}</span>
             <span class="truncate opacity-80">${escapeHtml((book.ct && book.ct.licCode) || "CC")}</span>
           </div>
         </div>
@@ -1507,12 +1522,373 @@
     }
   }
 
+  // ---------------------------------------------------------------------------
+  // Embedded Final Reading Task for Lessons 1 to 415
+  // ---------------------------------------------------------------------------
+  let lessonMountSeq = 0;
+
+  function renderEmbeddedLessonBook() {
+    if (!lessonBookState || !lessonBookState.containerEl || !lessonBookState.book) return;
+    const { containerEl, book, lessonNum, lessonCode } = lessonBookState;
+
+    if (window.SugboSentenceGloss && typeof window.SugboSentenceGloss.closePopover === "function") {
+      window.SugboSentenceGloss.closePopover();
+    }
+
+    const totalStoryPages = (book.pg && book.pg.length) || 1;
+    const lvlInfo = LEVEL_META[book.lv] || LEVEL_META[1];
+    const wordCountNum = typeof book.wc === "number"
+      ? book.wc
+      : (book.pg || []).reduce((sum, p) => sum + (p.s || []).reduce((s2, seg) => s2 + (String((seg && seg.t) || "").match(/\S+/g) || []).length, 0), 0);
+    const hasEnTitle = Boolean(book.en && normalizeText(book.en) !== normalizeText(book.t));
+    const hasTlTitle = Boolean(book.tl && normalizeText(book.tl) !== normalizeText(book.t) && normalizeText(book.tl) !== normalizeText(book.en || ""));
+    const bookCtx = buildBookContextString(book);
+    const bookCeb = buildBookCebContext(book);
+    const bookChars = getBookCharacterNames(book);
+    const glossFn = window.SugboSentenceGloss && typeof window.SugboSentenceGloss.renderClickableSentence === "function"
+      ? window.SugboSentenceGloss.renderClickableSentence
+      : null;
+
+    const fontClasses = [
+      "text-base sm:text-lg leading-relaxed",
+      "text-lg sm:text-[21px] leading-[1.75]",
+      "text-xl sm:text-2xl leading-[1.8]",
+    ][fontScale] || "text-lg sm:text-[21px] leading-[1.75]";
+
+    bookAudioSegments = [];
+    let globalSegCounter = 0;
+
+    const sectionsHtml = (book.pg || [])
+      .map((page, pIdx) => {
+        const segs = Array.isArray(page.s) ? page.s : [];
+        const imgs = Array.isArray(page.i) ? page.i : [];
+        const pageCeb = segs.map((x) => x.t).join(" ");
+        const pageEn = cleanTranslationText(page.en);
+        const pageTl = cleanTranslationText(page.tl);
+        const pageImgCtx = extractPageImageContext(imgs);
+        const imgLoadMode = pIdx < 2 ? "eager" : "lazy";
+
+        const imagesHtml = imgs.length
+          ? `
+            <div class="book-illus-wrap ${imgs.length > 1 ? "grid grid-cols-1 sm:grid-cols-2 gap-3" : "flex justify-center"}">
+              ${imgs
+                .map((img) => {
+                  const url = getPageImageUrl(book, img.f);
+                  const altText = img.a || book.t;
+                  return `
+                    <figure class="book-illus-fig rounded-2xl overflow-hidden flex items-center justify-center w-full">
+                      <img
+                        src="${escapeHtml(url)}"
+                        alt="${escapeHtml(altText)}"
+                        loading="${imgLoadMode}"
+                        decoding="async"
+                        referrerpolicy="no-referrer"
+                        onerror="this.closest('figure').classList.add('is-img-failed')"
+                        class="max-h-[44vh] sm:max-h-[48vh] w-auto max-w-full object-contain rounded-xl mx-auto" />
+                    </figure>`;
+                })
+                .join("")}
+            </div>`
+          : "";
+
+        const textHtml = segs.length
+          ? `
+            <div class="space-y-2.5">
+              ${segs
+                .map((seg, sIdx) => {
+                  const gIdx = globalSegCounter++;
+                  if (seg && seg.a) {
+                    bookAudioSegments.push({
+                      globalSegIdx: gIdx,
+                      pageIdx: pIdx,
+                      segIdx: sIdx,
+                      url: getAudioUrl(book, seg.a),
+                    });
+                  }
+                  const renderedText = glossFn
+                    ? glossFn(seg.t, {
+                        preferWolff: true,
+                        diacritized: true,
+                        en: pageEn,
+                        tl: pageTl,
+                        bookCtx,
+                        bookCeb,
+                        pageCeb,
+                        imgCtx: pageImgCtx,
+                        chars: bookChars,
+                      })
+                    : escapeHtml(seg.t);
+                  const isActive = isAudioPlayingFlag && gIdx === activeReadingGlobalSegIdx;
+                  return `
+                    <div class="book-sent-row flex items-start gap-2 rounded-2xl px-2.5 py-1.5 transition ${isActive ? "is-reading-active" : ""}" data-global-seg="${gIdx}" data-page-idx="${pIdx}" data-seg-idx="${sIdx}">
+                      ${seg.a
+                        ? `<button type="button" data-play-global-seg="${gIdx}" aria-label="Play audio from this line"
+                             class="book-seg-audio-btn mt-1 p-1.5 rounded-xl word-sub hover:text-emerald-600 shrink-0 min-w-[32px] min-h-[32px] flex items-center justify-center transition">
+                             <i data-lucide="volume-2" class="w-4 h-4"></i>
+                           </button>`
+                        : ""}
+                      <p class="word-headword font-semibold flex-1 min-w-0 break-words ${fontClasses}">${renderedText}</p>
+                    </div>`;
+                })
+                .join("")}
+            </div>`
+          : "";
+
+        const transHtml = (pageEn || pageTl)
+          ? `
+            <div class="book-trans-box rounded-2xl border px-3.5 py-2.5 space-y-1.5 text-xs sm:text-[13.5px] leading-relaxed">
+              ${pageEn
+                ? `<div class="book-trans-row flex items-baseline gap-2">
+                     <span class="book-trans-label text-[10px] font-extrabold uppercase tracking-wider text-sky-600 dark:text-sky-400 shrink-0 w-12">English</span>
+                     <span class="word-sub flex-1 min-w-0">${escapeHtml(pageEn)}</span>
+                   </div>`
+                : ""}
+              ${pageTl
+                ? `<div class="book-trans-row flex items-baseline gap-2 ${pageEn ? "pt-1.5 border-t border-slate-200/70 dark:border-slate-700/60" : ""}">
+                     <span class="book-trans-label text-[10px] font-extrabold uppercase tracking-wider text-amber-600 dark:text-amber-400 shrink-0 w-12">Tagalog</span>
+                     <span class="word-sub flex-1 min-w-0">${escapeHtml(pageTl)}</span>
+                   </div>`
+                : ""}
+            </div>`
+          : "";
+
+        return `
+          <section class="book-story-section py-5 sm:py-7 first:pt-1 space-y-4" data-book-sec="${pIdx}">
+            ${totalStoryPages > 1
+              ? `<div class="flex items-center justify-between text-[11px] font-mono-num font-bold word-sub opacity-70">
+                   <span>${String(pIdx + 1).padStart(2, "0")} / ${String(totalStoryPages).padStart(2, "0")}</span>
+                 </div>`
+              : ""}
+            ${imagesHtml}
+            ${(textHtml || transHtml)
+              ? `<div class="space-y-2.5 pt-0.5">${textHtml}${transHtml}</div>`
+              : ""}
+          </section>
+        `;
+      })
+      .join("");
+
+    const bookHasAudio = bookAudioSegments.length > 0;
+    const audioBarHtml = bookHasAudio
+      ? `
+        <div class="book-audio-bar flex flex-wrap items-center justify-between gap-2 rounded-2xl border px-3 py-2">
+          <div class="flex items-center gap-2.5">
+            <button type="button" id="bookAudioToggleBtn" aria-pressed="${isAudioPlayingFlag ? "true" : "false"}"
+              class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-extrabold min-h-[38px] transition shadow-sm">
+              <span data-audio-icon class="inline-flex items-center">${isAudioPlayingFlag ? '<i data-lucide="pause" class="w-4 h-4 shrink-0"></i>' : '<i data-lucide="volume-2" class="w-4 h-4 shrink-0"></i>'}</span>
+              <span data-audio-label>${isAudioPlayingFlag ? "Pause Audio" : "Listen to Book"}</span>
+            </button>
+            <span id="bookAudioProgressNote" class="hidden font-mono-num text-[11px] font-bold text-emerald-700 dark:text-emerald-300"></span>
+          </div>
+          <span id="bookAudioErrorNote" class="hidden text-[11px] font-semibold text-rose-600"></span>
+        </div>`
+      : "";
+
+    containerEl.innerHTML = `
+      <div class="book-reader-layout space-y-3.5 fade-in">
+        <!-- Lesson Final Reading Task Header -->
+        <div class="surface-card bg-white rounded-2xl border-2 border-emerald-300 px-4 py-3 sm:px-5 sm:py-3.5 space-y-1.5 shadow-sm">
+          <div class="flex items-center justify-between gap-2">
+            <div class="flex items-center gap-2 min-w-0">
+              <span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-extrabold uppercase tracking-wider bg-emerald-100 text-emerald-800 border border-emerald-200 shrink-0">
+                <i data-lucide="book-open" class="w-3 h-3 shrink-0"></i>
+                <span>Final Reading Task</span>
+              </span>
+              <span class="text-[11px] font-bold word-sub truncate">Lesson ${escapeHtml(lessonCode || String(lessonNum || ""))}</span>
+            </div>
+            <button type="button" id="lessonBookFontScaleBtn" title="Change text size" aria-label="Change text size"
+              class="book-chip-btn px-2.5 py-1.5 rounded-xl text-xs font-extrabold min-h-[36px] min-w-[36px] inline-flex items-center justify-center shrink-0 transition">
+              ${fontScale === 0 ? "A-" : fontScale === 2 ? "A+" : "Aa"}
+            </button>
+          </div>
+          <div class="min-w-0">
+            <h2 class="word-headword text-base sm:text-lg font-black leading-snug break-words">${escapeHtml(book.t)}</h2>
+            ${(hasEnTitle || hasTlTitle)
+              ? `<div class="word-sub text-xs font-medium leading-snug mt-0.5">${escapeHtml([hasEnTitle ? book.en : "", hasTlTitle ? book.tl : ""].filter(Boolean).join(" · "))}</div>`
+              : ""}
+          </div>
+          <div class="flex flex-wrap items-center gap-2 pt-0.5 text-[11px] font-bold word-sub">
+            <span class="px-2 py-0.5 rounded-full text-[10px] font-extrabold border ${lvlInfo.badge}">${lvlInfo.label}</span>
+            <span>${wordCountNum} ${wordCountNum === 1 ? "word" : "words"}</span>
+            <span>&middot;</span>
+            <span>${totalStoryPages} ${totalStoryPages === 1 ? "page" : "pages"}</span>
+            ${bookHasAudio ? `<span>&middot;</span><span class="text-emerald-600 dark:text-emerald-400">Talking Book</span>` : ""}
+          </div>
+        </div>
+
+        <!-- Continuous Story Card -->
+        <article class="book-page-card surface-card bg-white rounded-3xl border-2 border-slate-200 p-4 sm:p-7 space-y-4 shadow-sm">
+          ${audioBarHtml}
+          <div class="flex items-center gap-1.5 text-[11px] word-sub opacity-85 pb-1">
+            <i data-lucide="sparkles" class="w-3.5 h-3.5 text-emerald-500 shrink-0"></i>
+            <span>Read the story to the end. Tap any Cebuano word for its contextual definition.</span>
+          </div>
+          <div class="divide-y divide-transparent">
+            ${sectionsHtml}
+          </div>
+
+          <!-- Credits & Finish Lesson Button -->
+          <section class="book-story-section pt-6 sm:pt-8 space-y-5" data-book-sec="credits">
+            <div class="flex items-center gap-3">
+              <div class="w-11 h-11 rounded-2xl bg-emerald-100 text-emerald-700 flex items-center justify-center shrink-0">
+                <i data-lucide="book-check" class="w-5 h-5"></i>
+              </div>
+              <div class="min-w-0">
+                <div class="text-[11px] font-extrabold uppercase tracking-wider text-emerald-600">End of Story</div>
+                <h3 class="word-headword text-base sm:text-lg font-black leading-tight break-words">Credits &amp; License</h3>
+              </div>
+            </div>
+            ${renderCitationsBody(book)}
+            <div class="pt-3 border-t border-slate-200/80 dark-divider">
+              <button type="button" id="lessonBookFinishBtn"
+                class="duo-btn w-full px-6 py-4 rounded-2xl bg-[#58cc02] hover:bg-[#4ec000] text-white font-extrabold text-sm sm:text-base uppercase tracking-wide border-b-4 border-[#46a302] min-h-[52px] inline-flex items-center justify-center gap-2 shadow-sm">
+                <i data-lucide="check-circle-2" class="w-5 h-5 shrink-0"></i>
+                <span>Finish Lesson</span>
+              </button>
+            </div>
+          </section>
+        </article>
+      </div>
+    `;
+
+    refreshIcons(containerEl);
+    if (isAudioPlayingFlag) {
+      updateAudioUiHighlights();
+    }
+  }
+
+  function unmountLessonBook() {
+    lessonMountSeq++;
+    stopAudio({ silent: true });
+    if (window.SugboSentenceGloss && typeof window.SugboSentenceGloss.closePopover === "function") {
+      window.SugboSentenceGloss.closePopover();
+    }
+    if (lessonBookState) {
+      if (lessonBookState.containerEl && lessonBookState.clickHandler) {
+        lessonBookState.containerEl.removeEventListener("click", lessonBookState.clickHandler);
+      }
+      if (lessonBookState.containerEl) {
+        lessonBookState.containerEl.innerHTML = "";
+      }
+      lessonBookState = null;
+    }
+    if (!activeBook) {
+      bookAudioSegments = [];
+    }
+  }
+
+  async function mountLessonBook({ containerEl, bookIndex, lessonNum, lessonCode, onFinish }) {
+    if (!containerEl) return false;
+    unmountLessonBook();
+    const mySeq = ++lessonMountSeq;
+
+    // Preload Wolff dictionary so contextual word pop-ups work immediately
+    if (window.SugboWolffDict && typeof window.SugboWolffDict.ensureLoaded === "function") {
+      window.SugboWolffDict.ensureLoaded().catch(() => {});
+    }
+
+    containerEl.innerHTML = `
+      <div class="surface-card bg-white rounded-3xl border-2 border-slate-200 p-6 sm:p-8 text-center space-y-3 animate-pulse">
+        <div class="w-12 h-12 mx-auto rounded-2xl bg-emerald-100 dark:bg-emerald-900/40"></div>
+        <div class="h-4 bg-slate-200/80 dark:bg-slate-700/80 rounded w-1/2 mx-auto"></div>
+        <div class="h-3 bg-slate-200/60 dark:bg-slate-700/60 rounded w-2/3 mx-auto"></div>
+      </div>`;
+
+    try {
+      await ensureLoaded();
+    } catch (err) {
+      if (mySeq !== lessonMountSeq) return false;
+      containerEl.innerHTML = `
+        <div class="surface-card bg-white rounded-3xl border-2 border-rose-200 p-6 text-center space-y-3">
+          <div class="word-headword text-base font-black">Could not load story book</div>
+          <p class="word-sub text-xs sm:text-sm">${escapeHtml(err && err.message ? err.message : "Please check your connection.")}</p>
+          <button type="button" id="lessonBookFallbackFinishBtn"
+            class="duo-btn px-6 py-3 rounded-2xl bg-[#58cc02] hover:bg-[#4ec000] text-white font-extrabold text-sm uppercase border-b-4 border-[#46a302]">
+            Finish Lesson
+          </button>
+        </div>`;
+      const fbBtn = containerEl.querySelector("#lessonBookFallbackFinishBtn");
+      if (fbBtn && typeof onFinish === "function") {
+        fbBtn.addEventListener("click", () => {
+          unmountLessonBook();
+          onFinish(null);
+        });
+      }
+      return false;
+    }
+
+    if (mySeq !== lessonMountSeq) return false;
+    const books = (catalogData && catalogData.books) || [];
+    const idx = Math.max(0, Math.min(books.length - 1, Number(bookIndex || 0)));
+    const book = books[idx];
+    if (!book) {
+      if (typeof onFinish === "function") onFinish(null);
+      return false;
+    }
+
+    const clickHandler = (e) => {
+      if (!lessonBookState) return;
+      if (e.target.closest("#lessonBookFontScaleBtn")) {
+        const keepY = window.scrollY || 0;
+        fontScale = (fontScale + 1) % 3;
+        savePrefs();
+        renderEmbeddedLessonBook();
+        requestAnimationFrame(() => window.scrollTo(0, keepY));
+        return;
+      }
+      if (e.target.closest("#bookAudioToggleBtn")) {
+        toggleBookAudio();
+        return;
+      }
+      const playSegBtn = e.target.closest("[data-play-global-seg]");
+      if (playSegBtn) {
+        e.stopPropagation();
+        const gIdx = Number(playSegBtn.dataset.playGlobalSeg);
+        if (isAudioPlayingFlag && activeReadingGlobalSegIdx === gIdx) {
+          stopAudio();
+        } else {
+          playBookAudioFrom(gIdx);
+        }
+        return;
+      }
+      if (e.target.closest("#lessonBookFinishBtn")) {
+        if (window.SugboFX && typeof window.SugboFX.click === "function") window.SugboFX.click();
+        const finishedBook = lessonBookState.book;
+        const finishCb = lessonBookState.onFinish;
+        if (finishedBook) {
+          recordBookProgress(finishedBook, (finishedBook.pg && finishedBook.pg.length) || 1, 1);
+        }
+        unmountLessonBook();
+        if (typeof finishCb === "function") {
+          finishCb(finishedBook);
+        }
+      }
+    };
+
+    lessonBookState = {
+      containerEl,
+      book,
+      bookIndex: idx,
+      lessonNum,
+      lessonCode,
+      onFinish,
+      clickHandler,
+    };
+    containerEl.addEventListener("click", clickHandler);
+    renderEmbeddedLessonBook();
+    window.scrollTo(0, 0);
+    return true;
+  }
+
   window.SugboBooks = {
     renderView,
     ensureLoaded,
     openBook,
     closeReader,
     stopAudio,
+    mountLessonBook,
+    unmountLessonBook,
+    isLessonBookActive: () => Boolean(lessonBookState),
     isReading: () => Boolean(activeBook),
     isAudioPlaying: () => Boolean(isAudioPlayingFlag),
     getBookCount: () => (catalogData && catalogData.books ? catalogData.books.length : 0),

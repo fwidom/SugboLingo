@@ -6750,6 +6750,9 @@
       <!-- Active Checkpoint Mini-Game Mount Container -->
       <div id="lessonCheckpointStage" class="hidden"></div>
 
+      <!-- Final Story Book Reading Task Container (Lessons 1 to 415) -->
+      <div id="lessonBookStage" class="hidden"></div>
+
       <!-- Session Complete Card -->
       <div id="sessionCompleteCard" class="hidden relative overflow-visible surface-card bg-white rounded-3xl border-2 border-emerald-200 p-6 sm:p-7 text-center space-y-4 fade-in">
         <!-- Evil Pirate Captain perched on Pirate Ship completion card (defeated or gloating) -->
@@ -7152,7 +7155,7 @@
   <script src="/games-engine.js?v=36"></script>
   <script src="/sentence-gloss.js?v=24"></script>
   <script src="/wolff-dictionary.js?v=23"></script>
-  <script src="/bloom-books.js?v=6"></script>
+  <script src="/bloom-books.js?v=8"></script>
   <script>
     // =========================================================================
     // EMBEDDED GZIPPED BASE64 DATABASE (5,000 REAL CEBUANO WORDS, 500 LESSONS)
@@ -9739,7 +9742,7 @@
           fx.stopOceanAmbience({ keepMusic: true });
         }
         if (tab === "games" && isMiniGamePlaying) return;
-        if (tab === "books" && window.SugboBooks && typeof window.SugboBooks.isAudioPlaying === "function" && window.SugboBooks.isAudioPlaying()) {
+        if (window.SugboBooks && typeof window.SugboBooks.isAudioPlaying === "function" && window.SugboBooks.isAudioPlaying()) {
           if (typeof fx.stopMusic === "function") fx.stopMusic();
           return;
         }
@@ -9749,6 +9752,9 @@
       } else {
         if (typeof fx.stopOceanAmbience === "function") {
           fx.stopOceanAmbience();
+        }
+        if (window.SugboBooks && ((typeof window.SugboBooks.isAudioPlaying === "function" && window.SugboBooks.isAudioPlaying()) || (typeof window.SugboBooks.isLessonBookActive === "function" && window.SugboBooks.isLessonBookActive()))) {
+          if (typeof fx.stopMusic === "function") fx.stopMusic();
         }
       }
     }
@@ -10614,6 +10620,9 @@
         }
       }
       if (window.SugboGames) window.SugboGames.stopActiveGame();
+      if (window.SugboBooks && typeof window.SugboBooks.unmountLessonBook === "function") {
+        window.SugboBooks.unmountLessonBook();
+      }
       if (window.SugboFX && typeof window.SugboFX.stopMusic === "function") window.SugboFX.stopMusic();
       if (wasSessionTab) {
         deactivatePirateRaidBackdrop(true);
@@ -10626,6 +10635,11 @@
         if (lobbyEl) lobbyEl.classList.add("hidden");
         const pirateLobbyEl = document.getElementById("pirateShipLobbyCard");
         if (pirateLobbyEl) pirateLobbyEl.classList.add("hidden");
+        const bookStageEl = document.getElementById("lessonBookStage");
+        if (bookStageEl) {
+          bookStageEl.classList.add("hidden");
+          bookStageEl.innerHTML = "";
+        }
         const topBar = document.getElementById("sessionTopBar");
         if (topBar) topBar.classList.remove("hidden");
       }
@@ -11518,6 +11532,8 @@
         grammarInjectedByCp,
         grammarCount: Number(sess.grammarCount || 0),
         lessonFinaleDone: Boolean(sess.lessonFinaleDone),
+        lessonBookDone: Boolean(sess.lessonBookDone),
+        activeFinalBook: Boolean(sess.activeFinalBook),
         queue: queueForSave.map(serializeLessonStep).filter(Boolean),
         retryQueue: retryForSave.map(serializeLessonStep).filter(Boolean),
         inMistakeReview: Boolean(sess.inMistakeReview),
@@ -11583,6 +11599,7 @@
         Boolean(snap.activeCheckpoint) ||
         Boolean(snap.inMistakeReview) ||
         Boolean(snap.lessonFinaleDone) ||
+        Boolean(snap.activeFinalBook) ||
         (Array.isArray(snap.retryQueue) && snap.retryQueue.length > 0);
       return hasProgress ? snap : null;
     }
@@ -11656,6 +11673,8 @@
         grammarByCheckpoint,
         grammarCount: Number(snap.grammarCount || rawGrammarQs.length),
         lessonFinaleDone: Boolean(snap.lessonFinaleDone),
+        lessonBookDone: Boolean(snap.lessonBookDone),
+        activeFinalBook: Boolean(snap.activeFinalBook),
         queue,
         retryQueue,
         inMistakeReview: Boolean(snap.inMistakeReview),
@@ -11763,6 +11782,8 @@
         grammarByCheckpoint,
         grammarCount: rawGrammarQs.length,
         lessonFinaleDone: false,
+        lessonBookDone: false,
+        activeFinalBook: false,
         queue: initialQueue,
         retryQueue: [],
         inMistakeReview: false,
@@ -11944,6 +11965,14 @@
         cpStage.classList.add("hidden");
         cpStage.innerHTML = "";
       }
+      if (window.SugboBooks && typeof window.SugboBooks.unmountLessonBook === "function") {
+        window.SugboBooks.unmountLessonBook();
+      }
+      const bookStage = document.getElementById("lessonBookStage");
+      if (bookStage) {
+        bookStage.classList.add("hidden");
+        bookStage.innerHTML = "";
+      }
       document.getElementById("sessionPromptCard").classList.remove("hidden");
       document.getElementById("revealPanel").classList.add("hidden");
       const grIntroEl = document.getElementById("lessonGrammarIntroCard");
@@ -11957,7 +11986,8 @@
       switchTab("session");
       const promptCardEl = document.getElementById("sessionPromptCard");
       const willShowGrammarIntro = Boolean(session && session.showGrammarIntro && session.lessonGrammar && grIntroEl);
-      const willShowPromptNow = Boolean(session && !session.activeCheckpoint && !willShowGrammarIntro);
+      const willShowFinalBook = Boolean(session && session.type === "lesson" && session.activeFinalBook && !session.lessonBookDone);
+      const willShowPromptNow = Boolean(session && !session.activeCheckpoint && !willShowGrammarIntro && !willShowFinalBook);
       if (session && session.isPirateRaid) {
         activatePirateRaidBackdrop(session.raidOrigin);
         if (window.SugboFX && typeof window.SugboFX.startMusic === "function") {
@@ -11971,7 +12001,7 @@
       } else {
         deactivatePirateRaidBackdrop(true);
         deactivateBoatSeaBackdrop(true);
-        if (session && session.type === "lesson" && !session.activeCheckpoint && window.SugboFX && typeof window.SugboFX.startMusic === "function") {
+        if (session && session.type === "lesson" && !session.activeCheckpoint && !willShowFinalBook && window.SugboFX && typeof window.SugboFX.startMusic === "function") {
           window.SugboFX.startMusic("lesson_focus");
         }
       }
@@ -11980,6 +12010,11 @@
         if (promptCardEl) promptCardEl.classList.remove("has-prompt-mascot");
         renderActiveCheckpointIntroCard(false);
         return;
+      }
+      if (willShowFinalBook) {
+        hideSessionMascot("piratePromptMascot");
+        if (promptCardEl) promptCardEl.classList.remove("has-prompt-mascot");
+        if (triggerLessonFinalBook()) return;
       }
       if (willShowGrammarIntro) {
         hideSessionMascot("piratePromptMascot");
@@ -12121,6 +12156,11 @@
             if (session.grammarByCheckpoint && session.grammarByCheckpoint[7] && !session.grammarByCheckpoint[7].injected) {
               session.grammarByCheckpoint[7].injected = true;
               session.queue.push(session.grammarByCheckpoint[7].step);
+            } else if (session.lessonNum >= 1 && session.lessonNum <= 415 && !session.lessonBookDone) {
+              if (triggerLessonFinalBook()) return;
+              session.lessonBookDone = true;
+              finishSession();
+              return;
             } else {
               finishSession();
               return;
@@ -12130,6 +12170,11 @@
           if (session.grammarByCheckpoint && session.grammarByCheckpoint[7] && !session.grammarByCheckpoint[7].injected) {
             session.grammarByCheckpoint[7].injected = true;
             session.queue.push(session.grammarByCheckpoint[7].step);
+          } else if (session.lessonNum >= 1 && session.lessonNum <= 415 && !session.lessonBookDone) {
+            if (triggerLessonFinalBook()) return;
+            session.lessonBookDone = true;
+            finishSession();
+            return;
           } else {
             finishSession();
             return;
@@ -13035,6 +13080,63 @@
       return true;
     }
 
+    function triggerLessonFinalBook() {
+      if (
+        !session ||
+        session.type !== "lesson" ||
+        !session.lessonNum ||
+        session.lessonNum < 1 ||
+        session.lessonNum > 415 ||
+        session.lessonBookDone ||
+        !window.SugboBooks ||
+        typeof window.SugboBooks.mountLessonBook !== "function"
+      ) {
+        return false;
+      }
+      const stageEl = document.getElementById("lessonBookStage");
+      if (!stageEl) return false;
+
+      session.activeFinalBook = true;
+      session.activeCheckpoint = null;
+      delete document.body.dataset.checkpointGame;
+
+      if (window.SugboGames) window.SugboGames.stopActiveGame();
+      if (window.SugboFX && typeof window.SugboFX.stopMusic === "function") {
+        window.SugboFX.stopMusic();
+      }
+
+      document.getElementById("sessionProgressBar").style.width = "96%";
+      document.getElementById("sessionCounter").textContent = "Final Story";
+      const grIntro = document.getElementById("lessonGrammarIntroCard");
+      if (grIntro) grIntro.classList.add("hidden");
+      document.getElementById("sessionPromptCard").classList.add("hidden");
+      document.getElementById("revealPanel").classList.add("hidden");
+      document.getElementById("lessonCheckpointCard").classList.add("hidden");
+      const cpStage = document.getElementById("lessonCheckpointStage");
+      if (cpStage) {
+        cpStage.classList.add("hidden");
+        cpStage.innerHTML = "";
+      }
+      stageEl.classList.remove("hidden");
+
+      persistActiveLessonProgress(true);
+      window.SugboBooks.mountLessonBook({
+        containerEl: stageEl,
+        bookIndex: session.lessonNum - 1,
+        lessonNum: session.lessonNum,
+        lessonCode: formatLessonCode(session.lessonNum),
+        onFinish: () => {
+          if (!session) return;
+          session.activeFinalBook = false;
+          session.lessonBookDone = true;
+          stageEl.classList.add("hidden");
+          stageEl.innerHTML = "";
+          finishSession();
+        },
+      });
+      return true;
+    }
+
     function triggerReviewFinaleGame() {
       if (!session || session.type !== "srs" || session.reviewFinaleDone || !window.SugboGames) {
         return false;
@@ -13349,6 +13451,14 @@
       if (cpStage) {
         cpStage.classList.add("hidden");
         cpStage.innerHTML = "";
+      }
+      if (window.SugboBooks && typeof window.SugboBooks.unmountLessonBook === "function") {
+        window.SugboBooks.unmountLessonBook();
+      }
+      const bookStage = document.getElementById("lessonBookStage");
+      if (bookStage) {
+        bookStage.classList.add("hidden");
+        bookStage.innerHTML = "";
       }
 
       const comp = document.getElementById("sessionCompleteCard");
@@ -15278,7 +15388,7 @@
           if (e.key === "Escape") ggModal.classList.add("hidden");
           return;
         }
-        if (state.activeTab !== "session" || !session || session.activeCheckpoint) return;
+        if (state.activeTab !== "session" || !session || session.activeCheckpoint || session.activeFinalBook) return;
         if (session.showGrammarIntro) {
           if (e.key === "Enter") {
             e.preventDefault();
